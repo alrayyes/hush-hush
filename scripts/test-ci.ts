@@ -22,7 +22,11 @@ type Workflow = {
 		{
 			if?: string;
 			needs?: string | string[];
-			steps?: { id?: string; with?: Record<string, string> }[];
+			steps?: {
+				id?: string;
+				uses?: string;
+				with?: Record<string, string>;
+			}[];
 		}
 	>;
 };
@@ -329,6 +333,20 @@ if (!sameSet(asList(ci.jobs.pages?.needs), pagesWants)) {
 		`ci.yml: pages.needs should be every other job: ${pagesWants.join(", ")}`,
 	);
 }
+
+// Each attempt of `pages` uploads an artifact, and they pile up on the run. The
+// deploy refuses two with one name, so the name has to differ per attempt and
+// the deploy has to ask for the one this attempt uploaded.
+const pageStep = (action: string) =>
+	ci.jobs.pages?.steps?.find((s) => s.uses?.startsWith(`actions/${action}@`));
+const uploaded = pageStep("upload-pages-artifact")?.with?.name;
+const deployed = pageStep("deploy-pages")?.with?.artifact_name;
+if (!uploaded?.includes("${{ github.run_attempt }}"))
+	fail("ci.yml: the pages artifact's name needs ${{ github.run_attempt }}");
+if (uploaded !== deployed)
+	fail(
+		`ci.yml: pages uploads ${uploaded ?? "github-pages"} but deploys ${deployed ?? "github-pages"}`,
+	);
 
 // The aggregator (when there is one) waits on every merge-gating job and may
 // only skip the filtered ones. `pages` is the deploy and `lighthouse` warns.
