@@ -28,6 +28,8 @@ for whoever runs it.
   the same pinned `jdkato/vale` image CI does, so you can skip installing it.
   Don't `go install` it: that needs a Go toolchain and breaks when Vale moves
   its module path.
+  `.vale.ini` pins each style package to a release URL, so bump them by hand;
+  `bun run test:ci` fails on an unpinned one.
 
   `ltex-cli-plus` needs nothing installed: the hook fetches and caches it
   on first use.
