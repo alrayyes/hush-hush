@@ -21,10 +21,18 @@ git config --global --add safe.directory "$(pwd)"
 
 # Vale ships no opinions of its own; the styles it checks against are
 # downloaded rather than committed. Without them it reports nothing at all and
-# exits 0, which reads exactly like a pass.
-if [ ! -d styles/Google ] || [ ! -d styles/proselint ]; then
+# exits 0, which reads exactly like a pass. The stamp holds the `Packages` line
+# they were fetched for, so a changed pin fetches again and nothing else does.
+stamp=styles/.synced-packages
+packages=$(grep '^Packages' .vale.ini)
+if [ ! -d styles/Google ] || [ ! -d styles/proselint ] ||
+  [ "$packages" != "$(cat "$stamp" 2>/dev/null)" ]; then
   echo "Fetching Vale's style packages"
-  scripts/vale.sh sync
+  # Cleared first: a sync that fails partway leaves styles no pin describes.
+  mkdir -p styles
+  : >"$stamp"
+  scripts/vale.sh sync || exit 1
+  printf '%s\n' "$packages" >"$stamp"
 fi
 
 # The prose this repository wrote. A bare `vale .` also reads the generated
