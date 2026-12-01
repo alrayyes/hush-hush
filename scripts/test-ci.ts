@@ -177,6 +177,9 @@ const cases: [path: string, expected: string[]][] = [
 	// The reports assembly script and its test run under `bun run test:ci`.
 	["scripts/build-reports.sh", ["ci-config"]],
 	["scripts/test-build-reports.sh", ["ci-config"]],
+	// So does the test of when the prose lint fetches Vale's styles.
+	["scripts/lint-prose.sh", ["ci-config"]],
+	["scripts/test-lint-prose.sh", ["ci-config"]],
 ];
 
 for (const [path, expected] of cases) {
