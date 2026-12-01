@@ -3,7 +3,7 @@
   "private": true,
   "description": "Not a JavaScript project. This exists so commitlint can resolve the shared config it extends, which bunx alone cannot do, and so Prettier, markdownlint and Redocly are pinned like everything else.",
   "scripts": {
-    "format:check": "prettier --check \"**/*.{md,yml,yaml}\"",
+    "format:check": "prettier --check \"**/*.{md,yml,yaml}\" \"scripts/**/*.ts\"",
     "lint:api": "redocly lint",
     "lint:md": "markdownlint-cli2",
     "lint:mechanics": "./scripts/lint-mechanics.sh",

@@ -56,7 +56,9 @@ pre-commit:
     # produced. The other order has markdownlint fixing something Prettier is
     # about to overwrite.
     - name: prettier
-      glob: "*.{md,yml,yaml}"
+      glob:
+        - "*.{md,yml,yaml}"
+        - "scripts/*.ts"
       run: bunx prettier --write {staged_files}
       stage_fixed: true
 
@@ -318,6 +320,7 @@ pre-push:
     - name: prettier
       glob: &prose-files
         - "*.{md,yml,yaml}"
+        - "scripts/*.ts"
         - "styles/**"
         - ".vale.ini"
         - ".markdownlint*"
