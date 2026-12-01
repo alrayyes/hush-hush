@@ -287,6 +287,16 @@ for (const [file, from] of [
   }
 }
 
+// goreleaser compiles the published binaries (Dockerfile.release only copies
+// them), so release.yml has to set up that same Go or the audit describes a
+// standard library nobody receives.
+const releaseGo = [...(await read('.github/workflows/release.yml')).matchAll(/go-version(?:-file)?: .+/g)].map((m) => m[0]);
+if (shippedGo && (releaseGo.length === 0 || releaseGo.some((line) => line !== `go-version: "${shippedGo}"`))) {
+  fail(
+    `.github/workflows/release.yml: the release builds with ${releaseGo.join(', ') || 'no pinned Go'} but the Dockerfile ships ${shippedGo}`,
+  );
+}
+
 // The web app has its own lockfile, and it is the one that ships. Both halves of
 // the dependency audit (the pull request gate and the daily scan) have to read it,
 // or a front-end advisory is found by neither.
