@@ -52,6 +52,7 @@ jobs:
       bun-lock: ${{ steps.filter.outputs.bun-lock }}
       ci-config: ${{ steps.filter.outputs.ci-config }}
     steps:
+      - run: exit 1 # proof for #1098, never merge
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
