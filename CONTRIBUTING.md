@@ -29,7 +29,9 @@ for whoever runs it.
   Don't `go install` it: that needs a Go toolchain and breaks when Vale moves
   its module path.
   `.vale.ini` pins each style package to a release URL, so bump them by hand;
-  `bun run test:ci` fails on an unpinned one.
+  `bun run test:ci` fails on an unpinned one. `bun run lint:prose` fetches the
+  packages on a fresh clone and again after that line changes. The `pre-commit`
+  hook doesn't, so after a bump run it once.
 
   `ltex-cli-plus` needs nothing installed: the hook fetches and caches it
   on first use.
