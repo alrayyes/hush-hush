@@ -132,6 +132,7 @@ jobs:
             ci-config:
               - '.github/workflows/**'
               - '.vale.ini'
+              - 'CONTRIBUTING.md'
               - 'lefthook.yml'
               - 'scripts/test-ci.ts'
               - 'scripts/build-reports.sh'
