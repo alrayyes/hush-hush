@@ -1,5 +1,25 @@
 # Changelog
 
+## [3.38.7](https://github.com/alrayyes/hush-hush/compare/v3.38.6...v3.38.7) (2026-12-01)
+
+
+### Bug Fixes
+
+* bump busybox from `fd7dc98` to `a46257e` ([#1077](https://github.com/alrayyes/hush-hush/issues/1077)) ([d2da726](https://github.com/alrayyes/hush-hush/commit/d2da72692739bcaba2edafea83285c209495acfd))
+* bump github.com/pact-foundation/pact-go/v2 ([#1090](https://github.com/alrayyes/hush-hush/issues/1090)) ([1500ef5](https://github.com/alrayyes/hush-hush/commit/1500ef5827d037fa6383e1bbc01594c5b3971d3c))
+* bump golang ([#1083](https://github.com/alrayyes/hush-hush/issues/1083)) ([9978412](https://github.com/alrayyes/hush-hush/commit/997841265f664b9579b83effa794cd2215868656))
+* bump golang ([#1089](https://github.com/alrayyes/hush-hush/issues/1089)) ([867f3ed](https://github.com/alrayyes/hush-hush/commit/867f3ed7aba893311a75729537ebe92e32cd6f5f))
+* bump jsdom ([#1088](https://github.com/alrayyes/hush-hush/issues/1088)) ([5fc2c99](https://github.com/alrayyes/hush-hush/commit/5fc2c99123078192532b65c560e4a6aeb21523e0))
+* bump oven/bun ([#1096](https://github.com/alrayyes/hush-hush/issues/1096)) ([add692e](https://github.com/alrayyes/hush-hush/commit/add692e22defd3839cc1da040328652f21320305))
+* bump tailwind-variants ([#1082](https://github.com/alrayyes/hush-hush/issues/1082)) ([57c4c74](https://github.com/alrayyes/hush-hush/commit/57c4c74bb09129b76203256b8ddc18a5ca652be8))
+* bump the minor-and-patch group across 1 directory with 11 updates ([#1097](https://github.com/alrayyes/hush-hush/issues/1097)) ([d2fc144](https://github.com/alrayyes/hush-hush/commit/d2fc14430b0b575c44498b3415142ce148a0e7f1))
+* bump the minor-and-patch group across 1 directory with 12 updates ([#1087](https://github.com/alrayyes/hush-hush/issues/1087)) ([682383c](https://github.com/alrayyes/hush-hush/commit/682383ca577acf16c2224f1b30975857a35c77b2))
+* bump the minor-and-patch group across 1 directory with 14 updates ([#1081](https://github.com/alrayyes/hush-hush/issues/1081)) ([982eebb](https://github.com/alrayyes/hush-hush/commit/982eebb0d4e12f3ca7fb38d553a8489413d6b357))
+* bump the minor-and-patch group across 1 directory with 2 updates ([#1079](https://github.com/alrayyes/hush-hush/issues/1079)) ([98af3d2](https://github.com/alrayyes/hush-hush/commit/98af3d2621bd36f905899bc9eaa6e4f46e3370f8))
+* bump the minor-and-patch group across 1 directory with 2 updates ([#1095](https://github.com/alrayyes/hush-hush/issues/1095)) ([55290f3](https://github.com/alrayyes/hush-hush/commit/55290f347d3be803dbe1196f6796e055b6bfc3ba))
+* bump the minor-and-patch group across 1 directory with 4 updates ([#1085](https://github.com/alrayyes/hush-hush/issues/1085)) ([486dc49](https://github.com/alrayyes/hush-hush/commit/486dc4952bfca93c823040fd0331686d2dad219a))
+* bump the minor-and-patch group across 1 directory with 9 updates ([#1093](https://github.com/alrayyes/hush-hush/issues/1093)) ([d48f267](https://github.com/alrayyes/hush-hush/commit/d48f267a5a181188f2756cebb316b4bc6852beef))
+
 ## [3.38.6](https://github.com/alrayyes/hush-hush/compare/v3.38.5...v3.38.6) (2026-10-30)
 
 
