@@ -326,7 +326,9 @@ if (moduleVersion && installed && moduleVersion !== installed) {
 const packageLines = [...(await read('.vale.ini')).matchAll(/^[ \t]*Packages[ \t]*=(.*)$/gm)];
 if (packageLines.length !== 1) fail(`.vale.ini: needs exactly one Packages line, not ${packageLines.length}`);
 const releaseUrl = /^https:\/\/.+\/releases\/download\/v\d+\.\d+\.\d+\/[A-Za-z-]+\.zip$/;
-for (const name of packageLines.flatMap((m) => m[1].split(',')).map((p) => p.trim()).filter(Boolean)) {
+const valePackages = packageLines.flatMap((m) => m[1].split(',')).map((p) => p.trim()).filter(Boolean);
+if (valePackages.length === 0) fail('.vale.ini: the Packages line is empty');
+for (const name of valePackages) {
   if (!releaseUrl.test(name)) fail(`.vale.ini: ${name} is not pinned to a versioned release URL`);
 }
 
