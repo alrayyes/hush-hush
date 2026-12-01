@@ -101,7 +101,8 @@ const cases: [path: string, expected: string[]][] = [
   ['.spectral.yaml', ['api', 'prose']],
   ['docs/api/index.html', ['api']],
   ['.markdownlint-cli2.yaml', ['prose']],
-  ['.vale.ini', ['prose']],
+  // Its package pins are checked under `bun run test:ci` too.
+  ['.vale.ini', ['prose', 'ci-config']],
   ['styles/config/vocabularies/House/accept.txt', ['prose']],
   // prettier reads .editorconfig, so the prose job's result can change with it.
   ['.editorconfig', ['prose']],
@@ -317,6 +318,18 @@ const moduleVersion = goMod.match(/pact-foundation\/pact-go\/v2 (v[0-9.]+)/)?.[1
 const installed = (await read('.github/workflows/ci.yml')).match(/pact-go\/v2@(v[0-9.]+)/)?.[1];
 if (moduleVersion && installed && moduleVersion !== installed) {
   fail(`ci.yml installs pact-go ${installed} but go.mod has ${moduleVersion}`);
+}
+
+// `vale sync` fetches the latest release of a bare package name, so an upstream
+// rule change can fail the style check on an unchanged tree. Exactly one line:
+// Vale reads a later `Packages` over an earlier one.
+const packageLines = [...(await read('.vale.ini')).matchAll(/^[ \t]*Packages[ \t]*=(.*)$/gm)];
+if (packageLines.length !== 1) fail(`.vale.ini: needs exactly one Packages line, not ${packageLines.length}`);
+const releaseUrl = /^https:\/\/.+\/releases\/download\/v\d+\.\d+\.\d+\/[A-Za-z-]+\.zip$/;
+const valePackages = packageLines.flatMap((m) => m[1].split(',')).map((p) => p.trim()).filter(Boolean);
+if (valePackages.length === 0) fail('.vale.ini: the Packages line is empty');
+for (const name of valePackages) {
+  if (!releaseUrl.test(name)) fail(`.vale.ini: ${name} is not pinned to a versioned release URL`);
 }
 
 // ---- result -----------------------------------------------------------------
