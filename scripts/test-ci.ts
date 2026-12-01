@@ -84,7 +84,7 @@ const cases: [path: string, expected: string[]][] = [
   ['pacts/hush-hush-cli-hush-hush-server.json', [...GO, 'container-integration']],
   ['integration/container_test.go', [...GO, 'container-integration']],
   ['README.md', ['prose']],
-  ['CONTRIBUTING.md', ['prose']],
+  ['CONTRIBUTING.md', ['prose', 'ci-config']],
   ['CHANGELOG.md', ['web', 'prose']],
   ['LICENSE', ['web']],
   ['Dockerfile', ['dockerfile', 'container-integration', 'ci-config']],
@@ -318,6 +318,10 @@ const moduleVersion = goMod.match(/pact-foundation\/pact-go\/v2 (v[0-9.]+)/)?.[1
 const installed = (await read('.github/workflows/ci.yml')).match(/pact-go\/v2@(v[0-9.]+)/)?.[1];
 if (moduleVersion && installed && moduleVersion !== installed) {
   fail(`ci.yml installs pact-go ${installed} but go.mod has ${moduleVersion}`);
+}
+const documented = (await read('CONTRIBUTING.md')).match(/pact-go\/v2@(v[0-9.]+)/)?.[1];
+if (documented !== moduleVersion) {
+  fail(`CONTRIBUTING.md installs pact-go ${documented} but go.mod has ${moduleVersion}`);
 }
 
 // `vale sync` fetches the latest release of a bare package name, so an upstream

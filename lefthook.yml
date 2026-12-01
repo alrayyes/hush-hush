@@ -388,6 +388,7 @@ pre-push:
         - "package.json"
         - "bun.lock"
         - ".vale.ini"
+        - "CONTRIBUTING.md"
       run: bun run test:ci
 
     # A strict superset of a bare `docker build`: testcontainers-go builds
