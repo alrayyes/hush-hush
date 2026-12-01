@@ -124,11 +124,11 @@ and gate the job on that output. Otherwise it runs on every pull request.
 `scripts/test-ci.ts` (`bun run test:ci`, run by CI's `ci-config` job and the
 pre-push hook) tests that wiring. It has one case per path saying which jobs
 should run, checks the pre-push hook runs the same ones, and checks the lists
-that go stale quietly: the `needs:` lists, the `golang` image pins, and the
-`pact-go` version against `go.mod`. When you add a job or
-a filter, add a case for it. A job reads more than its name suggests, which is
-how `.editorconfig` went unlisted for the prose job even though prettier reads
-it.
+that go stale quietly: the `needs:` lists, the `golang` image pins, the Go
+version the audit and release jobs set up against the `Dockerfile`, and the
+`pact-go` version against `go.mod`. When you add a job or a filter, add a case
+for it. A job reads more than its name suggests, which is how `.editorconfig`
+went unlisted for the prose job even though prettier reads it.
 
 The pre-push hook filters the same way. Each job in `lefthook.yml`'s `pre-push`
 section carries a `glob:` copied from the matching filter, with a comment
