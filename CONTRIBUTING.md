@@ -116,9 +116,14 @@ A pull request only runs the CI jobs whose files it touched. The first job in
 `ci.yml`, `changes`, works out which kinds of file changed (Go, the web UI, the
 API spec, prose, Docker and so on), and every other job skips itself unless one
 of them did. A README fix runs the prose checks and the commit lint, not the Go
-build. Editing `ci.yml` itself runs everything. A skipped job reports success,
-so the required checks on `main` stay satisfied. The secret scan, the PR title
+build. Editing `ci.yml` itself runs everything. The secret scan, the PR title
 and commit lint, and the release are never filtered.
+
+GitHub counts a skipped job as a passed one, so a filtered job doesn't hold up
+a merge. That includes jobs skipped because `changes` failed. The `all-green`
+job closes that hole: it's a required check on `main`, and it fails when any job
+it waits for fails, or when `changes` doesn't succeed. Most of the jobs it waits
+for are still listed as required checks of their own too.
 
 When you add a job, list the files it covers in the filters under `changes`
 and gate the job on that output. Otherwise it runs on every pull request.
