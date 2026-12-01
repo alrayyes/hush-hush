@@ -131,6 +131,7 @@ jobs:
             # and the versions it compares.
             ci-config:
               - '.github/workflows/**'
+              - '.vale.ini'
               - 'lefthook.yml'
               - 'scripts/test-ci.ts'
               - 'scripts/build-reports.sh'
