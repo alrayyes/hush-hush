@@ -752,11 +752,11 @@ jobs:
             --to "${{ github.event.pull_request.head.sha }}" \
             --verbose
 
-  # The one required check for this workflow (rules/ci.md, "A job that `needs`
-  # a skipped job is skipped too"). Branch protection lists this instead of
-  # each job, so renaming or splitting a job above can't leave an orphaned
-  # required context behind, and a failed `changes` job fails this one rather
-  # than turning everything it gates green by skipping it.
+  # The required check that covers this whole workflow (rules/ci.md, "A job that
+  # `needs` a skipped job is skipped too"): a failed `changes` job fails this one
+  # rather than turning everything it gates green by skipping it. Branch
+  # protection still lists most of the jobs above as well, so renaming one means
+  # updating that list too.
   #
   # `always()` so it reports even when a need failed. alls-green fails on a
   # failed or cancelled need and on a skipped one that isn't allowed: every
