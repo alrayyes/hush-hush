@@ -89,6 +89,7 @@ jobs:
             # change what the prose job reports.
             prose:
               - '**/*.{md,yml,yaml}'
+              - 'scripts/**/*.ts'
               - 'styles/**'
               - '.vale.ini'
               - '.markdownlint*'

@@ -19,7 +19,7 @@ for whoever runs it.
 - **[bun](https://bun.sh) 1.3.x** for the tooling that isn't Go — commitlint,
   Prettier, markdownlint, [Redocly](https://redocly.com/docs/cli), and the
   [lefthook](https://lefthook.dev) that runs the git hooks. There's a
-  `package.json`, but nothing here is JavaScript; it exists only so those
+  `package.json`, but the project isn't JavaScript; it exists only so those
   tools resolve and stay pinned. `cmd/hush-hush/web` is a **second, separate**
   bun project — the actual web UI frontend — with its own `package.json` and
   `bun install`; see [its own README](cmd/hush-hush/web/README.md).
@@ -65,6 +65,10 @@ bun run lint:prose         # vale
 bun run lint:mechanics     # ltex-cli-plus
 bun run test:ci            # the pipeline's own wiring (see "Which CI jobs run")
 ```
+
+Prettier formats Markdown, YAML and `scripts/*.ts`, taking its indentation from
+`.editorconfig`. `pre-commit` rewrites a staged file, and `format:check` fails on
+one.
 
 The check that reads an uploaded value's age header
 (`internal/api/ciphertext.go`) is fuzzed, since it parses whatever bytes a
