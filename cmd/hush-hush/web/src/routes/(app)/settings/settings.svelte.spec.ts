@@ -1,4 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import type { ConsumerTokenMetadata, TokenMetadata } from '#lib/api.js';
 import Settings from './+page.svelte';
@@ -122,24 +123,30 @@ beforeEach(() => {
 	stub.listConsumerDirectory.mockResolvedValue([]);
 });
 
+// Only the tab the address names is shown (#1149).
+const showTab = (tab: string) => {
+	stub.url = new URL(`http://localhost/settings?tab=${tab}`);
+};
+
 const row = (screen: Awaited<ReturnType<typeof render>>, name: RegExp) =>
 	screen.getByRole('row', { name });
 
 // alrayyes/hush-hush#1132: a revoked or expired token says so under its expiry
 // date, so neither table spends a column on a word that reads Active on almost
 // every row.
-test('neither token table has a Status column', async () => {
+test.each([
+	['tokens', /live token/],
+	['consumer-tokens', /live read token/],
+])('the %s table has no Status column', async (name, description) => {
+	showTab(name);
 	const screen = await render(Settings, { data });
+	const table = row(screen, description).element().closest('table');
+	const headers = [...(table?.querySelectorAll('th') ?? [])].map((th) =>
+		th.textContent?.trim(),
+	);
 
-	for (const description of [/live token/, /live read token/]) {
-		const table = row(screen, description).element().closest('table');
-		const headers = [...(table?.querySelectorAll('th') ?? [])].map((th) =>
-			th.textContent?.trim(),
-		);
-
-		expect(headers).not.toContain('Status');
-		expect(headers).toContain('Expires');
-	}
+	expect(headers).not.toContain('Status');
+	expect(headers).toContain('Expires');
 });
 
 // alrayyes/hush-hush#1132: nobody acts on the minute a token was made or runs
@@ -150,6 +157,7 @@ test('token tables show Created and Expires as dates and Last used with its time
 		description: 'used token',
 		last_used_at: '2026-06-01T09:37:00Z',
 	});
+	showTab('tokens');
 	const screen = await render(Settings, {
 		data: { ...data, tokens: [used] },
 	});
@@ -166,6 +174,7 @@ test('token tables show Created and Expires as dates and Last used with its time
 });
 
 test('a token the server calls active shows Rotate and Revoke, whatever the browser clock says', async () => {
+	showTab('tokens');
 	const screen = await render(Settings, { data });
 	const live = row(screen, /live token/);
 
@@ -181,6 +190,7 @@ test('a token the server calls active shows Rotate and Revoke, whatever the brow
 });
 
 test('an expired token reads Expired and offers only Delete permanently', async () => {
+	showTab('tokens');
 	const screen = await render(Settings, { data });
 	const expired = row(screen, /expired token/);
 
@@ -199,6 +209,7 @@ test('an expired token reads Expired and offers only Delete permanently', async 
 });
 
 test('a revoked token reads Revoked and offers only Delete permanently', async () => {
+	showTab('tokens');
 	const screen = await render(Settings, { data });
 	const revoked = row(screen, /revoked token/);
 
@@ -215,6 +226,7 @@ test('a revoked token reads Revoked and offers only Delete permanently', async (
 
 test('Delete permanently asks first, then purges that token and reloads the page data', async () => {
 	stub.purgeToken.mockResolvedValue(undefined);
+	showTab('tokens');
 	const screen = await render(Settings, { data });
 
 	await row(screen, /expired token/)
@@ -245,6 +257,7 @@ test('a purge the server refuses is shown in the dialog and keeps it open', asyn
 			'token must be revoked or expired before it can be purged',
 		),
 	);
+	showTab('tokens');
 	const screen = await render(Settings, { data });
 
 	await row(screen, /expired token/)
@@ -264,6 +277,7 @@ test('a purge the server refuses is shown in the dialog and keeps it open', asyn
 
 // The consumer token table is a second copy of the same markup (#536).
 test('a consumer token the server calls active shows Rotate and Revoke, whatever the browser clock says', async () => {
+	showTab('consumer-tokens');
 	const screen = await render(Settings, { data });
 	const live = row(screen, /live read token/);
 
@@ -279,6 +293,7 @@ test('a consumer token the server calls active shows Rotate and Revoke, whatever
 });
 
 test('an expired consumer token reads Expired and offers only Delete permanently', async () => {
+	showTab('consumer-tokens');
 	const screen = await render(Settings, { data });
 	const dead = row(screen, /dead read token/);
 
@@ -371,7 +386,8 @@ const cardActions = [
 
 test.each(cardActions)(
 	'a %s token card: %s %#',
-	async (_kind, list, text, button, role, title, confirm, call, id) => {
+	async (kind, list, text, button, role, title, confirm, call, id) => {
+		showTab(kind === 'bearer' ? 'tokens' : 'consumer-tokens');
 		stub[call].mockResolvedValue({ ...live, value: 'raw' });
 		const screen = await render(Settings, { data });
 		const card = screen
@@ -390,22 +406,24 @@ test.each(cardActions)(
 	},
 );
 
-test('a card shows the status the server sent, and a consumer token its id', async () => {
+test.each([
+	['tokens', 'Bearer token list', /expired token/],
+	['consumer-tokens', 'Consumer token list', /dead read token/],
+])('a %s card shows the status the server sent', async (name, list, text) => {
+	showTab(name);
 	const screen = await render(Settings, { data });
-	const bearer = screen
-		.getByRole('list', { name: 'Bearer token list' })
+	const card = screen
+		.getByRole('list', { name: list })
 		.getByRole('listitem')
-		.filter({ hasText: /expired token/ });
-	const consumer = screen
-		.getByRole('list', { name: 'Consumer token list' })
-		.getByRole('listitem')
-		.filter({ hasText: /dead read token/ });
+		.filter({ hasText: text });
 
-	await expect.poll(() => bearer.element().textContent).toContain('Expired');
-	await expect.poll(() => consumer.element().textContent).toContain('Expired');
-	await expect
-		.element(consumer.getByTestId('token-id'))
-		.toHaveTextContent('bbbbbbbbbbbbbbbb');
+	await expect.poll(() => card.element().textContent).toContain('Expired');
+
+	if (name === 'consumer-tokens') {
+		await expect
+			.element(card.getByTestId('token-id'))
+			.toHaveTextContent('bbbbbbbbbbbbbbbb');
+	}
 });
 
 // alrayyes/Hush-Hush#896: the Settings lists page on their own, 10 at a time,
@@ -440,75 +458,77 @@ const settingsPager = (
 const rowsLike = (screen: Awaited<ReturnType<typeof render>>, text: RegExp) =>
 	screen.getByRole('row').filter({ hasText: text });
 
-test('each list shows 10 rows under its own pager, and a list that fits one page has none', async () => {
+const pagedLists = [
+	['tokens', 'Bearer tokens pages', /pager bearer/, 'token_page'],
+	[
+		'consumer-tokens',
+		'Consumer tokens pages',
+		/pager consumer/,
+		'consumer_token_page',
+	],
+] as const;
+
+test.each(pagedLists)(
+	'the %s list shows 10 rows under its own pager',
+	async (name, label, rows) => {
+		showTab(name);
+		const screen = await render(Settings, { data: pagedData });
+
+		await expect
+			.poll(() => settingsPager(screen, label).element().textContent)
+			.toContain('Showing 1–10 of 12');
+		await expect.poll(() => rowsLike(screen, rows).elements().length).toBe(10);
+	},
+);
+
+test('a list that fits one page has no pager', async () => {
 	const screen = await render(Settings, { data: pagedData });
 
-	await expect
-		.poll(
-			() => settingsPager(screen, 'Bearer tokens pages').element().textContent,
-		)
-		.toContain('Showing 1–10 of 12');
-	await expect
-		.poll(
-			() =>
-				settingsPager(screen, 'Consumer tokens pages').element().textContent,
-		)
-		.toContain('Showing 1–10 of 12');
-	await expect
-		.poll(() => rowsLike(screen, /pager bearer/).elements().length)
-		.toBe(10);
-	await expect
-		.poll(() => rowsLike(screen, /pager consumer/).elements().length)
-		.toBe(10);
 	expect(settingsPager(screen, 'Passkeys pages').query()).toBeNull();
 });
 
-test('a list takes its page from its own parameter and leaves the other where it is', async () => {
-	stub.url = new URL('http://localhost/settings?token_page=2');
-	const screen = await render(Settings, { data: pagedData });
+test.each(pagedLists)(
+	'the %s list takes its page from its own parameter',
+	async (name, label, rows, param) => {
+		stub.url = new URL(`http://localhost/settings?tab=${name}&${param}=2`);
+		const screen = await render(Settings, { data: pagedData });
 
-	await expect
-		.poll(
-			() => settingsPager(screen, 'Bearer tokens pages').element().textContent,
-		)
-		.toContain('Showing 11–12 of 12');
-	await expect
-		.poll(
-			() =>
-				settingsPager(screen, 'Consumer tokens pages').element().textContent,
-		)
-		.toContain('Showing 1–10 of 12');
-	await expect
-		.poll(() => rowsLike(screen, /pager bearer/).elements().length)
-		.toBe(2);
-});
+		await expect
+			.poll(() => settingsPager(screen, label).element().textContent)
+			.toContain('Showing 11–12 of 12');
+		await expect.poll(() => rowsLike(screen, rows).elements().length).toBe(2);
+	},
+);
 
-test('the consumer list shows its own second page', async () => {
-	stub.url = new URL('http://localhost/settings?consumer_token_page=2');
-	const screen = await render(Settings, { data: pagedData });
+test.each([
+	['consumer-tokens', 'token_page', 'Consumer tokens pages'],
+	['tokens', 'consumer_token_page', 'Bearer tokens pages'],
+])(
+	'the %s list stays on page 1 when %s moves another list',
+	async (tab, param, label) => {
+		stub.url = new URL(`http://localhost/settings?tab=${tab}&${param}=2`);
+		const screen = await render(Settings, { data: pagedData });
 
-	await expect
-		.poll(() => rowsLike(screen, /pager consumer/).elements().length)
-		.toBe(2);
-	await expect
-		.poll(() => rowsLike(screen, /pager bearer/).elements().length)
-		.toBe(10);
-});
+		await expect
+			.poll(() => settingsPager(screen, label).element().textContent)
+			.toContain('Showing 1–10 of 12');
+	},
+);
 
 test.each([
 	[
 		'bearer',
-		'consumer_token_page=2',
+		'tab=tokens&consumer_token_page=2',
 		'Bearer tokens pages',
 		'Page 2',
-		'/settings?consumer_token_page=2&token_page=2',
+		'/settings?tab=tokens&consumer_token_page=2&token_page=2',
 	],
 	[
 		'consumer',
-		'token_page=2',
+		'tab=consumer-tokens&token_page=2',
 		'Consumer tokens pages',
 		'Next',
-		'/settings?token_page=2&consumer_token_page=2',
+		'/settings?tab=consumer-tokens&token_page=2&consumer_token_page=2',
 	],
 ])(
 	"the %s list's page links keep the other list's position",
@@ -523,21 +543,22 @@ test.each([
 );
 
 test.each([
-	['Bearer tokens pages', 'Next'],
-	['Consumer tokens pages', 'Next'],
-])('paging %s does not jump the page back to the top', async (label, link) => {
+	['tokens', 'Bearer tokens pages'],
+	['consumer-tokens', 'Consumer tokens pages'],
+])('paging %s does not jump the page back to the top', async (name, label) => {
+	showTab(name);
 	const screen = await render(Settings, { data: pagedData });
 
 	await expect
-		.element(settingsPager(screen, label).getByRole('link', { name: link }))
+		.element(settingsPager(screen, label).getByRole('link', { name: 'Next' }))
 		.toHaveAttribute('data-sveltekit-reset', 'false');
 });
 
 test.each([
-	['token_page', 'Bearer tokens pages'],
-	['consumer_token_page', 'Consumer tokens pages'],
-])('a %s past the end shows the last page', async (param, label) => {
-	stub.url = new URL(`http://localhost/settings?${param}=99`);
+	['token_page', 'Bearer tokens pages', 'tokens'],
+	['consumer_token_page', 'Consumer tokens pages', 'consumer-tokens'],
+])('a %s past the end shows the last page', async (param, label, name) => {
+	stub.url = new URL(`http://localhost/settings?tab=${name}&${param}=99`);
 	const screen = await render(Settings, { data: pagedData });
 
 	await expect
@@ -555,21 +576,17 @@ test('filtered to one consumer, the list fits one page and shows no pager', asyn
 	expect(settingsPager(screen, 'Consumer tokens pages').query()).toBeNull();
 });
 
-test('the phone cards page the same way', async () => {
+test.each([
+	['tokens', 'Bearer token list', 'Bearer tokens pages'],
+	['consumer-tokens', 'Consumer token list', 'Consumer tokens pages'],
+])('the %s phone cards page the same way', async (name, list, label) => {
+	showTab(name);
 	const screen = await render(Settings, { data: pagedData });
+	const cards = screen.getByRole('list', { name: list }).getByRole('listitem');
 
-	const bearerCards = screen
-		.getByRole('list', { name: 'Bearer token list' })
-		.getByRole('listitem');
-	const consumerCards = screen
-		.getByRole('list', { name: 'Consumer token list' })
-		.getByRole('listitem');
-	await expect.poll(() => bearerCards.elements().length).toBe(10);
-	await expect.poll(() => consumerCards.elements().length).toBe(10);
+	await expect.poll(() => cards.elements().length).toBe(10);
 	await expect
-		.poll(
-			() => settingsPager(screen, 'Bearer tokens pages').element().textContent,
-		)
+		.poll(() => settingsPager(screen, label).element().textContent)
 		.toContain('Page 1 of 2');
 });
 
@@ -592,6 +609,7 @@ const pickConsumer = async (
 };
 
 test('the lifetime defaults to 90 days, between 1 and 365, and says so', async () => {
+	showTab('consumer-tokens');
 	const screen = await render(Settings, { data });
 	const dialog = await openConsumerTokenDialog(screen);
 
@@ -607,6 +625,7 @@ test('the lifetime defaults to 90 days, between 1 and 365, and says so', async (
 });
 
 test('picking a consumer takes the picker away, with no key hint', async () => {
+	showTab('consumer-tokens');
 	const screen = await render(Settings, { data });
 	const dialog = await openConsumerTokenDialog(screen);
 	expect(
@@ -626,6 +645,7 @@ test('picking a consumer takes the picker away, with no key hint', async () => {
 });
 
 test('repeating an active token warns, naming it, and Create becomes Create anyway', async () => {
+	showTab('consumer-tokens');
 	const screen = await render(Settings, {
 		data: {
 			...data,
@@ -664,6 +684,7 @@ test('creating sends the consumer, description and lifetime, and shows the value
 	});
 	const writeText = vi.fn().mockResolvedValue(undefined);
 	vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(writeText);
+	showTab('consumer-tokens');
 	const screen = await render(Settings, { data });
 	const dialog = await openConsumerTokenDialog(screen);
 	await pickConsumer(screen, 'ci-runner');
@@ -739,6 +760,8 @@ test('a consumer filter shows as a chip, and its button takes it out of the addr
 	expect((url as URL).pathname).toBe('/settings');
 	expect((url as URL).searchParams.has('consumer')).toBe(false);
 	expect((url as URL).searchParams.has('consumer_token_page')).toBe(false);
+	// Dropping the filter leaves the reader on the tab they were on.
+	expect((url as URL).searchParams.get('tab')).toBe('consumer-tokens');
 	expect(options).toEqual({ replace: true, reset: false });
 });
 
@@ -749,6 +772,7 @@ test('rotating a consumer token shows the new value once, and Copy writes it', a
 	});
 	const writeText = vi.fn().mockResolvedValue(undefined);
 	vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(writeText);
+	showTab('consumer-tokens');
 	const screen = await render(Settings, { data });
 	await screen
 		.getByRole('list', { name: 'Consumer token list' })
@@ -775,6 +799,7 @@ test('rotating a consumer token shows the new value once, and Copy writes it', a
 });
 
 test('deleting a dead consumer token permanently warns the audit log will not resolve it', async () => {
+	showTab('consumer-tokens');
 	const screen = await render(Settings, { data });
 	await screen
 		.getByRole('list', { name: 'Consumer token list' })
@@ -789,4 +814,55 @@ test('deleting a dead consumer token permanently warns the audit log will not re
 	await expect
 		.poll(() => dialog.element().textContent?.replace(/\s+/g, ' '))
 		.toContain('Audit-log entries referencing it will show as unresolvable');
+});
+
+// alrayyes/hush-hush#1149: one list at a time, picked by a tab the address
+// remembers.
+test.each([
+	['', 'Passkeys'],
+	['?tab=tokens', 'Bearer tokens'],
+	['?tab=consumer-tokens', 'Consumer tokens'],
+	['?tab=nonsense', 'Passkeys'],
+])('the address "%s" shows only the %s panel', async (query, label) => {
+	stub.url = new URL(`http://localhost/settings${query}`);
+	const screen = await render(Settings, { data });
+
+	await expect
+		.element(screen.getByRole('tab', { name: label }))
+		.toHaveAttribute('aria-selected', 'true');
+	expect(screen.getByRole('tabpanel').all()).toHaveLength(1);
+	await expect
+		.element(screen.getByRole('tabpanel', { name: label }))
+		.toBeVisible();
+});
+
+test('choosing a tab puts it in the address, asking to keep focus and scroll', async () => {
+	const screen = await render(Settings, { data });
+
+	await screen.getByRole('tab', { name: 'Bearer tokens' }).click();
+
+	const [url, options] = stub.goto.mock.lastCall ?? [];
+	expect(String(url)).toBe('/settings?tab=tokens');
+	expect(options).toEqual({ replace: true, reset: false });
+});
+
+test('arrow keys, Home and End move between the tabs', async () => {
+	showTab('tokens');
+	const screen = await render(Settings, { data });
+	const tab = (name: string) => screen.getByRole('tab', { name });
+
+	(tab('Bearer tokens').element() as HTMLElement).focus();
+
+	for (const [key, name, href] of [
+		['{ArrowRight}', 'Consumer tokens', '/settings?tab=consumer-tokens'],
+		['{ArrowRight}', 'Passkeys', '/settings'],
+		['{ArrowLeft}', 'Consumer tokens', '/settings?tab=consumer-tokens'],
+		['{Home}', 'Passkeys', '/settings'],
+		['{End}', 'Consumer tokens', '/settings?tab=consumer-tokens'],
+	] as const) {
+		await userEvent.keyboard(key);
+
+		await expect.element(tab(name)).toHaveFocus();
+		expect(String(stub.goto.mock.lastCall?.[0])).toBe(href);
+	}
 });

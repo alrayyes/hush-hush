@@ -157,6 +157,14 @@ bar appears once the list outgrows the smallest option, and stays when one page
 holds everything, so a size picked too big can be undone. The other lists offer
 no choice.
 
+Settings shows one list at a time, behind three tabs: passkeys, bearer tokens,
+and consumer tokens. The address says which (`?tab=tokens` or
+`?tab=consumer-tokens`, and no value or an unknown one means passkeys), so a tab
+survives a reload and can be linked. A link that only names a consumer
+(`?consumer=`) opens the consumer tokens. The parsing and the links are in
+`src/lib/settings-tabs.ts`, and the tabs themselves are
+`src/lib/components/ui/tabs/`, built on bits-ui.
+
 The three Settings lists (passkeys, bearer tokens, consumer tokens) page 10 at
 a time and each keeps its own page in the address (`passkey_page`, `token_page`,
 `consumer_token_page`), so paging one leaves the others where they are. They

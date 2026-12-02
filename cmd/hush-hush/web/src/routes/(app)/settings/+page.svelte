@@ -22,6 +22,7 @@ import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
 import * as Dialog from '#lib/components/ui/dialog/index.js';
 import { Input } from '#lib/components/ui/input/index.js';
 import { Label } from '#lib/components/ui/label/index.js';
+import * as Tabs from '#lib/components/ui/tabs/index.js';
 import { formatDate, formatTimestamp } from '#lib/datetime.js';
 import Pager from '#lib/Pager.svelte';
 import { slicePage } from '#lib/pageMath.js';
@@ -30,6 +31,11 @@ import {
 	parseListPage,
 	SETTINGS_PAGE_SIZE,
 } from '#lib/settings-paging.js';
+import {
+	parseSettingsTab,
+	SETTINGS_TABS,
+	settingsTabHref,
+} from '#lib/settings-tabs.js';
 import TokenCard from '#lib/TokenCard.svelte';
 import {
 	findDuplicateToken,
@@ -249,18 +255,25 @@ const pagedConsumerTokens = $derived(
 	slicePage(filteredConsumerTokens, consumerTokenPage, SETTINGS_PAGE_SIZE),
 );
 
+// One list shows at a time, and the address says which (#1149).
+const activeTab = $derived(parseSettingsTab(page.url.searchParams));
+
+function selectTab(value: string) {
+	const tab = parseSettingsTab(new URLSearchParams({ tab: value }));
+	void goto(settingsTabHref(page.url.searchParams, tab), {
+		replace: true,
+		reset: false,
+	});
+}
+
 function clearConsumerFilter() {
 	const url = new URL(page.url.href);
+	// Without the filter the address would no longer pick this tab by itself.
+	url.searchParams.set('tab', 'consumer-tokens');
 	url.searchParams.delete('consumer');
 	url.searchParams.delete('consumer_token_page');
 	void goto(url, { replace: true, reset: false });
 }
-
-$effect(() => {
-	if (consumerFilter) {
-		document.getElementById('consumer-tokens')?.scrollIntoView();
-	}
-});
 
 let createConsumerTokenOpen = $state(false);
 let consumerTokenConsumer: string[] = $state([]);
@@ -431,550 +444,558 @@ async function confirmPurgeConsumerToken() {
 <main class="mx-auto my-8 max-w-240 px-4">
 	<h1>Settings</h1>
 
-	<section class="mb-12">
-		<header class="flex flex-wrap items-center justify-between gap-2">
-			<h2>Passkeys</h2>
-			<Dialog.Root bind:open={addOpen}>
-				<Dialog.Trigger class={buttonVariants({ variant: 'default' })}>
-					Add passkey
-				</Dialog.Trigger>
-				<Dialog.Content>
-					<Dialog.Header>
-						<Dialog.Title>Add a passkey</Dialog.Title>
-					</Dialog.Header>
-					<form onsubmit={submitAdd}>
-						<div class="space-y-4">
-							<div class="space-y-1">
-								<Label for="add-nickname">Nickname (optional)</Label>
-								<Input id="add-nickname" class="w-full" bind:value={addNickname} />
+	<Tabs.Root bind:value={() => activeTab, selectTab}>
+		<Tabs.List aria-label="Settings sections">
+			{#each SETTINGS_TABS as tab (tab.id)}
+				<Tabs.Trigger value={tab.id}>{tab.label}</Tabs.Trigger>
+			{/each}
+		</Tabs.List>
+
+		<Tabs.Content value="passkeys">
+			<header class="flex flex-wrap items-center justify-end gap-2">
+				<h2 class="sr-only">Passkeys</h2>
+				<Dialog.Root bind:open={addOpen}>
+					<Dialog.Trigger class={buttonVariants({ variant: 'default' })}>
+						Add passkey
+					</Dialog.Trigger>
+					<Dialog.Content>
+						<Dialog.Header>
+							<Dialog.Title>Add a passkey</Dialog.Title>
+						</Dialog.Header>
+						<form onsubmit={submitAdd}>
+							<div class="space-y-4">
+								<div class="space-y-1">
+									<Label for="add-nickname">Nickname (optional)</Label>
+									<Input id="add-nickname" class="w-full" bind:value={addNickname} />
+								</div>
+
+								{#if addError}
+									<p role="alert" class="text-error">{addError}</p>
+								{/if}
 							</div>
 
-							{#if addError}
-								<p role="alert" class="text-error">{addError}</p>
-							{/if}
-						</div>
+							<Dialog.Footer class="mt-4">
+								<Dialog.Close class={buttonVariants({ variant: 'outline' })}>
+									Cancel
+								</Dialog.Close>
+								<Button type="submit" disabled={addPending}>
+									{addPending ? 'Waiting for your browser…' : 'Register'}
+								</Button>
+							</Dialog.Footer>
+						</form>
+					</Dialog.Content>
+				</Dialog.Root>
+			</header>
 
-						<Dialog.Footer class="mt-4">
-							<Dialog.Close class={buttonVariants({ variant: 'outline' })}>
-								Cancel
-							</Dialog.Close>
-							<Button type="submit" disabled={addPending}>
-								{addPending ? 'Waiting for your browser…' : 'Register'}
-							</Button>
-						</Dialog.Footer>
-					</form>
-				</Dialog.Content>
-			</Dialog.Root>
-		</header>
+			<aside
+				aria-label="Recovery phrase"
+				class="my-4 space-y-2 rounded-lg border border-border p-4 text-sm"
+			>
+				<p class="m-0">
+					A recovery phrase was shown once, when you first registered. The server keeps no copy of it.
+				</p>
+				<p class="m-0 text-text-muted">
+					If you lose every passkey and never saved the phrase, your account's writer identity can't
+					be recovered. Store the phrase offline.
+				</p>
+			</aside>
 
-		<aside
-			aria-label="Recovery phrase"
-			class="my-4 space-y-2 rounded-lg border border-border p-4 text-sm"
-		>
-			<p class="m-0">
-				A recovery phrase was shown once, when you first registered. The server keeps no copy of it.
-			</p>
-			<p class="m-0 text-text-muted">
-				If you lose every passkey and never saved the phrase, your account's writer identity can't
-				be recovered. Store the phrase offline.
-			</p>
-		</aside>
-
-		<ul aria-label="Passkey list" class="m-0 list-none space-y-3 p-0 md:hidden">
-			{#each pagedCredentials as credential (credential.id)}
-				<li class="space-y-2 rounded-lg border border-border bg-background p-4">
-					<span class="block min-w-0 break-words font-semibold">{credential.nickname ?? ''}</span>
-					<dl class="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-						<dt class="text-text-muted">Added</dt>
-						<dd class="m-0">
-							<time datetime={credential.created_at} title={credential.created_at}>
-								{formatDate(credential.created_at)}
-							</time>
-						</dd>
-						<dt class="text-text-muted">Last used</dt>
-						<dd class="m-0">
-							{#if credential.last_used_at}
-								<time datetime={credential.last_used_at} title={credential.last_used_at}>
-									{formatTimestamp(credential.last_used_at)}
-								</time>
-							{:else}
-								never
-							{/if}
-						</dd>
-					</dl>
-					<div class="flex flex-wrap gap-3">
-						<Button
-							variant="outline"
-							class="min-h-11 min-w-11"
-							onclick={() => openRename(credential.id, credential.nickname)}
-						>
-							Rename
-						</Button>
-						<Button
-							variant="destructive"
-							class="min-h-11 min-w-11"
-							onclick={() => openDeleteCredential(credential.id)}
-						>
-							Delete
-						</Button>
-					</div>
-				</li>
-			{/each}
-		</ul>
-
-		<table class="responsive-table hidden md:table">
-			<thead>
-				<tr>
-					<th scope="col" class="px-4 py-3">Nickname</th>
-					<th scope="col" class="px-4 py-3">Added</th>
-					<th scope="col" class="px-4 py-3">Last used</th>
-					<th scope="col" class="px-4 py-3">Actions</th>
-				</tr>
-			</thead>
-			<tbody>
+			<ul aria-label="Passkey list" class="m-0 list-none space-y-3 p-0 md:hidden">
 				{#each pagedCredentials as credential (credential.id)}
-					<tr>
-						<td data-label="Nickname">{credential.nickname ?? ''}</td>
-						<td data-label="Added">
-							<time datetime={credential.created_at} title={credential.created_at}>
-								{formatDate(credential.created_at)}
-							</time>
-						</td>
-						<td data-label="Last used" class="whitespace-nowrap">
-							{#if credential.last_used_at}
-								<time datetime={credential.last_used_at} title={credential.last_used_at}>
-									{formatTimestamp(credential.last_used_at)}
+					<li class="space-y-2 rounded-lg border border-border bg-background p-4">
+						<span class="block min-w-0 break-words font-semibold">{credential.nickname ?? ''}</span>
+						<dl class="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+							<dt class="text-text-muted">Added</dt>
+							<dd class="m-0">
+								<time datetime={credential.created_at} title={credential.created_at}>
+									{formatDate(credential.created_at)}
 								</time>
-							{:else}
-								never
-							{/if}
-						</td>
-						<td data-label="Actions" class="row-actions">
-							<div class="flex flex-wrap items-center justify-end gap-3 lg:flex-nowrap">
-								<Button
-									variant="outline"
-									size="sm"
-									onclick={() => openRename(credential.id, credential.nickname)}
-								>
-									Rename
-								</Button>
-								<Button
-									variant="destructive"
-									size="sm"
-									onclick={() => openDeleteCredential(credential.id)}
-								>
-									Delete
-								</Button>
-							</div>
-						</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
-
-		<Pager
-			page={passkeyPage}
-			total={data.credentials.length}
-			pageSize={SETTINGS_PAGE_SIZE}
-			href={(n) => listPageHref(page.url.searchParams, 'passkeys', n)}
-			label="Passkeys pages"
-			keepScroll
-		/>
-	</section>
-
-	<section class="mb-12">
-		<header class="flex flex-wrap items-center justify-between gap-2">
-			<h2>Bearer tokens</h2>
-			<Dialog.Root
-				bind:open={createTokenOpen}
-				onOpenChange={(open) => {
-					if (!open) resetTokenForm();
-				}}
-			>
-				<Dialog.Trigger class={buttonVariants({ variant: 'default' })}>
-					New token
-				</Dialog.Trigger>
-				<Dialog.Content>
-					{#if createdToken}
-						<Dialog.Header>
-							<Dialog.Title>Token created</Dialog.Title>
-						</Dialog.Header>
-						<div class="space-y-4">
-							<p role="alert" class="font-bold text-warning">
-								This value is shown once. It will not be shown again - store it now.
-							</p>
-							<CopyableValue value={createdToken.value} label="Token value" noun="token" />
+							</dd>
+							<dt class="text-text-muted">Last used</dt>
+							<dd class="m-0">
+								{#if credential.last_used_at}
+									<time datetime={credential.last_used_at} title={credential.last_used_at}>
+										{formatTimestamp(credential.last_used_at)}
+									</time>
+								{:else}
+									never
+								{/if}
+							</dd>
+						</dl>
+						<div class="flex flex-wrap gap-3">
+							<Button
+								variant="outline"
+								class="min-h-11 min-w-11"
+								onclick={() => openRename(credential.id, credential.nickname)}
+							>
+								Rename
+							</Button>
+							<Button
+								variant="destructive"
+								class="min-h-11 min-w-11"
+								onclick={() => openDeleteCredential(credential.id)}
+							>
+								Delete
+							</Button>
 						</div>
-						<Dialog.Footer>
-							<Button onclick={closeCreateToken}>Done</Button>
-						</Dialog.Footer>
-					{:else}
-						<Dialog.Header>
-							<Dialog.Title>Create a token</Dialog.Title>
-						</Dialog.Header>
-						<form onsubmit={submitCreateToken}>
-							<div class="space-y-4">
-								<div class="space-y-1">
-									<Label for="token-description">Description</Label>
-									<Input
-										id="token-description"
-										class="w-full"
-										bind:value={tokenDescription}
-										required
-									/>
-								</div>
-
-								<div class="space-y-1">
-									<Label for="token-ttl">Valid for (days)</Label>
-									<Input
-										id="token-ttl"
-										aria-describedby="token-ttl-hint"
-										class="w-full"
-										type="number"
-										min={TTL_DAYS.min}
-										max={TTL_DAYS.max}
-										bind:value={tokenTTLDays}
-										required
-									/>
-								<p id="token-ttl-hint" class="text-sm text-text-muted">
-										From {TTL_DAYS.min} to {TTL_DAYS.max} days.
-								</p>
-								</div>
-
-								{#if tokenError}
-									<p role="alert" class="text-error">{tokenError}</p>
-								{/if}
-							</div>
-
-							<Dialog.Footer class="mt-4">
-								<Dialog.Close class={buttonVariants({ variant: 'outline' })}>
-									Cancel
-								</Dialog.Close>
-								<Button type="submit">Create</Button>
-							</Dialog.Footer>
-						</form>
-					{/if}
-				</Dialog.Content>
-			</Dialog.Root>
-		</header>
-
-		<ul aria-label="Bearer token list" class="m-0 list-none space-y-3 p-0 md:hidden">
-			{#each pagedTokens as token (token.id)}
-				<TokenCard
-					{token}
-					subtitle={token.owner ?? 'cli'}
-					onrotate={() => openRotate(token.id)}
-					onrevoke={() => openRevoke(token.id)}
-					onpurge={() => openPurge(token.id)}
-				/>
-			{/each}
-		</ul>
-
-		<table class="responsive-table hidden md:table">
-			<thead>
-				<tr>
-					<th scope="col" class="px-4 py-3">Description</th>
-					<th scope="col" class="px-4 py-3">Owner</th>
-					<th scope="col" class="px-4 py-3">Created</th>
-					<th scope="col" class="px-4 py-3">Expires</th>
-					<th scope="col" class="px-4 py-3">Last used</th>
-					<th scope="col" class="px-4 py-3">Actions</th>
-				</tr>
-			</thead>
-			<tbody>
-				{#each pagedTokens as token (token.id)}
-					<tr>
-						<td data-label="Description">{token.description}</td>
-						<td data-label="Owner">{token.owner ?? 'cli'}</td>
-						<td data-label="Created" class="whitespace-nowrap">
-							<time datetime={token.created_at} title={token.created_at}>
-								{formatDate(token.created_at)}
-							</time>
-						</td>
-						<!-- The cards show the same time left as a badge
-							(lib/TokenCard.svelte); e2e/layout-parity.ts fails if they drift
-							(alrayyes/hush-hush#577). -->
-						<td data-label="Expires" class="whitespace-nowrap">
-							<time datetime={token.expires_at} title={token.expires_at}>
-								{formatDate(token.expires_at)}
-							</time>
-							{#if tokenRemaining(token)}
-								<span
-									class="block text-sm {tokenIsDead(token) ? 'text-error' : 'text-text-muted'}"
-								>
-									{tokenRemaining(token)}
-								</span>
-							{/if}
-						</td>
-						<td data-label="Last used" class="xl:whitespace-nowrap">
-							{#if token.last_used_at}
-								<time datetime={token.last_used_at} title={token.last_used_at}>
-									{formatTimestamp(token.last_used_at)}
-								</time>
-							{:else}
-								never
-							{/if}
-						</td>
-						<td data-label="Actions" class="row-actions">
-							<div class="flex flex-wrap items-center justify-end gap-3 lg:flex-nowrap">
-								{#if token.allowed_actions?.includes('rotate')}
-									<Button variant="outline" size="sm" onclick={() => openRotate(token.id)}>
-										Rotate
-									</Button>
-								{/if}
-								{#if token.allowed_actions?.includes('revoke')}
-									<Button variant="destructive" size="sm" onclick={() => openRevoke(token.id)}>
-										Revoke
-									</Button>
-								{/if}
-								{#if token.allowed_actions?.includes('purge')}
-									<Button variant="destructive" size="sm" onclick={() => openPurge(token.id)}>
-										Delete permanently
-									</Button>
-								{/if}
-							</div>
-						</td>
-					</tr>
+					</li>
 				{/each}
-			</tbody>
-		</table>
-
-		<Pager
-			page={tokenPage}
-			total={data.tokens.length}
-			pageSize={SETTINGS_PAGE_SIZE}
-			href={(n) => listPageHref(page.url.searchParams, 'tokens', n)}
-			label="Bearer tokens pages"
-			keepScroll
-		/>
-	</section>
-
-	<section class="mb-12">
-		<header class="flex flex-wrap items-center justify-between gap-2">
-			<h2 id="consumer-tokens">Consumer tokens</h2>
-			<Dialog.Root
-				bind:open={createConsumerTokenOpen}
-				onOpenChange={(open) => {
-					if (!open) resetConsumerTokenForm();
-				}}
-			>
-				<Dialog.Trigger class={buttonVariants({ variant: 'default' })}>
-					New consumer token
-				</Dialog.Trigger>
-				<Dialog.Content>
-					{#if createdConsumerToken}
-						<Dialog.Header>
-							<Dialog.Title>Token created</Dialog.Title>
-						</Dialog.Header>
-						<div class="space-y-4">
-							<p role="alert" class="font-bold text-warning">
-								This value is shown once. It will not be shown again - store it now.
-							</p>
-							<CopyableValue value={createdConsumerToken.value} label="Token value" noun="token" />
-						</div>
-						<Dialog.Footer>
-							<Button onclick={closeCreateConsumerToken}>Done</Button>
-						</Dialog.Footer>
-					{:else}
-						<Dialog.Header>
-							<Dialog.Title>Create a consumer token</Dialog.Title>
-						</Dialog.Header>
-						<form onsubmit={submitCreateConsumerToken}>
-							<div class="space-y-4">
-								<div class="space-y-1">
-									<Label for="consumer-token-consumer">Consumer</Label>
-									<ConsumerCombobox
-										id="consumer-token-consumer"
-										bind:value={consumerTokenConsumer}
-										max={1}
-										showKeyStatus={false}
-									/>
-								</div>
-
-								<div class="space-y-1">
-									<Label for="consumer-token-description">Description</Label>
-									<Input
-										id="consumer-token-description"
-										class="w-full"
-										bind:value={consumerTokenDescription}
-										required
-									/>
-								</div>
-
-								<div class="space-y-1">
-									<Label for="consumer-token-ttl">Valid for (days)</Label>
-									<Input
-										id="consumer-token-ttl"
-										aria-describedby="consumer-token-ttl-hint"
-										class="w-full"
-										type="number"
-										min={TTL_DAYS.min}
-										max={TTL_DAYS.max}
-										bind:value={consumerTokenTTLDays}
-										required
-									/>
-								<p id="consumer-token-ttl-hint" class="text-sm text-text-muted">
-										From {TTL_DAYS.min} to {TTL_DAYS.max} days.
-								</p>
-								</div>
-
-								{#if duplicateConsumerToken}
-									<p role="alert" class="text-warning">
-										{duplicateConsumerToken.consumer} already has an active token with
-										this description: ID {duplicateConsumerToken.id}, created
-										<time
-											datetime={duplicateConsumerToken.created_at}
-											title={duplicateConsumerToken.created_at}
-										>
-											{formatTimestamp(duplicateConsumerToken.created_at)}
-										</time>. Create another only if you mean to have two.
-									</p>
-								{/if}
-
-								{#if consumerTokenError}
-									<p role="alert" class="text-error">{consumerTokenError}</p>
-								{/if}
-							</div>
-
-							<Dialog.Footer class="mt-4">
-								<Dialog.Close class={buttonVariants({ variant: 'outline' })}>
-									Cancel
-								</Dialog.Close>
-								<Button type="submit" disabled={consumerTokenConsumer.length === 0}>
-									{duplicateConsumerToken ? 'Create anyway' : 'Create'}
-								</Button>
-							</Dialog.Footer>
-						</form>
-					{/if}
-				</Dialog.Content>
-			</Dialog.Root>
-		</header>
-
-		{#if consumerFilter}
-			<ul class="mb-4 flex list-none flex-wrap gap-2 p-0">
-				<li class="rounded-2xl bg-border-subtle px-2 py-1 text-sm">
-					consumer: {consumerFilter}
-					<Button
-						variant="ghost"
-						size="icon-xs"
-						class="ml-1 h-auto w-auto p-0"
-						onclick={clearConsumerFilter}
-						aria-label="Remove consumer filter"
-					>
-						&times;
-					</Button>
-				</li>
 			</ul>
-		{/if}
 
-		<ul aria-label="Consumer token list" class="m-0 list-none space-y-3 p-0 md:hidden">
-			{#each pagedConsumerTokens as token (token.id)}
-				<TokenCard
-					{token}
-					subtitle={token.consumer}
-					showId
-					onrotate={() => openRotateConsumerToken(token.id)}
-					onrevoke={() => openRevokeConsumerToken(token.id)}
-					onpurge={() => openPurgeConsumerToken(token.id)}
-				/>
-			{/each}
-		</ul>
-
-		<table class="responsive-table hidden md:table">
-			<thead>
-				<tr>
-					<th scope="col" class="px-4 py-3">Consumer</th>
-					<th scope="col" class="px-4 py-3">Description</th>
-					<th scope="col" class="px-4 py-3">Created</th>
-					<th scope="col" class="px-4 py-3">Expires</th>
-					<th scope="col" class="px-4 py-3">Last used</th>
-					<th scope="col" class="px-4 py-3">Actions</th>
-				</tr>
-			</thead>
-			<tbody>
-				{#each pagedConsumerTokens as token (token.id)}
+			<table class="responsive-table hidden md:table">
+				<thead>
 					<tr>
-						<td data-label="Consumer" class="xl:whitespace-nowrap">{token.consumer}</td>
-						<td data-label="Description">
-							{token.description}
-							<span class="block text-xs text-text-muted">
-								ID <code data-testid="token-id" class="font-mono select-all">{token.id}</code>
-							</span>
-						</td>
-						<td data-label="Created" class="whitespace-nowrap">
-							<time datetime={token.created_at} title={token.created_at}>
-								{formatDate(token.created_at)}
-							</time>
-						</td>
-						<!-- The cards show the same time left as a badge
-							(lib/TokenCard.svelte); e2e/layout-parity.ts fails if they drift
-							(alrayyes/hush-hush#577). -->
-						<td data-label="Expires" class="whitespace-nowrap">
-							<time datetime={token.expires_at} title={token.expires_at}>
-								{formatDate(token.expires_at)}
-							</time>
-							{#if tokenRemaining(token)}
-								<span
-									class="block text-sm {tokenIsDead(token) ? 'text-error' : 'text-text-muted'}"
-								>
-									{tokenRemaining(token)}
-								</span>
-							{/if}
-						</td>
-						<td data-label="Last used" class="xl:whitespace-nowrap">
-							{#if token.last_used_at}
-								<time datetime={token.last_used_at} title={token.last_used_at}>
-									{formatTimestamp(token.last_used_at)}
+						<th scope="col" class="px-4 py-3">Nickname</th>
+						<th scope="col" class="px-4 py-3">Added</th>
+						<th scope="col" class="px-4 py-3">Last used</th>
+						<th scope="col" class="px-4 py-3">Actions</th>
+					</tr>
+				</thead>
+				<tbody>
+					{#each pagedCredentials as credential (credential.id)}
+						<tr>
+							<td data-label="Nickname">{credential.nickname ?? ''}</td>
+							<td data-label="Added">
+								<time datetime={credential.created_at} title={credential.created_at}>
+									{formatDate(credential.created_at)}
 								</time>
-							{:else}
-								never
-							{/if}
-						</td>
-						<td data-label="Actions" class="row-actions">
-							<div class="flex flex-wrap items-center justify-end gap-3 lg:flex-nowrap">
-								{#if token.allowed_actions?.includes('rotate')}
+							</td>
+							<td data-label="Last used" class="whitespace-nowrap">
+								{#if credential.last_used_at}
+									<time datetime={credential.last_used_at} title={credential.last_used_at}>
+										{formatTimestamp(credential.last_used_at)}
+									</time>
+								{:else}
+									never
+								{/if}
+							</td>
+							<td data-label="Actions" class="row-actions">
+								<div class="flex flex-wrap items-center justify-end gap-3 lg:flex-nowrap">
 									<Button
 										variant="outline"
 										size="sm"
-										onclick={() => openRotateConsumerToken(token.id)}
+										onclick={() => openRename(credential.id, credential.nickname)}
 									>
-										Rotate
+										Rename
 									</Button>
-								{/if}
-								{#if token.allowed_actions?.includes('revoke')}
 									<Button
 										variant="destructive"
 										size="sm"
-										onclick={() => openRevokeConsumerToken(token.id)}
+										onclick={() => openDeleteCredential(credential.id)}
 									>
-										Revoke
+										Delete
 									</Button>
-								{/if}
-								{#if token.allowed_actions?.includes('purge')}
-									<Button
-										variant="destructive"
-										size="sm"
-										onclick={() => openPurgeConsumerToken(token.id)}
-									>
-										Delete permanently
-									</Button>
-								{/if}
-							</div>
-						</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
+								</div>
+							</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
 
-		<Pager
-			page={consumerTokenPage}
-			total={filteredConsumerTokens.length}
-			pageSize={SETTINGS_PAGE_SIZE}
-			href={(n) => listPageHref(page.url.searchParams, 'consumerTokens', n)}
-			label="Consumer tokens pages"
-			keepScroll
-		/>
-	</section>
+			<Pager
+				page={passkeyPage}
+				total={data.credentials.length}
+				pageSize={SETTINGS_PAGE_SIZE}
+				href={(n) => listPageHref(page.url.searchParams, 'passkeys', n)}
+				label="Passkeys pages"
+				keepScroll
+			/>
+		</Tabs.Content>
+
+		<Tabs.Content value="tokens">
+			<header class="flex flex-wrap items-center justify-end gap-2">
+				<h2 class="sr-only">Bearer tokens</h2>
+				<Dialog.Root
+					bind:open={createTokenOpen}
+					onOpenChange={(open) => {
+						if (!open) resetTokenForm();
+					}}
+				>
+					<Dialog.Trigger class={buttonVariants({ variant: 'default' })}>
+						New token
+					</Dialog.Trigger>
+					<Dialog.Content>
+						{#if createdToken}
+							<Dialog.Header>
+								<Dialog.Title>Token created</Dialog.Title>
+							</Dialog.Header>
+							<div class="space-y-4">
+								<p role="alert" class="font-bold text-warning">
+									This value is shown once. It will not be shown again - store it now.
+								</p>
+								<CopyableValue value={createdToken.value} label="Token value" noun="token" />
+							</div>
+							<Dialog.Footer>
+								<Button onclick={closeCreateToken}>Done</Button>
+							</Dialog.Footer>
+						{:else}
+							<Dialog.Header>
+								<Dialog.Title>Create a token</Dialog.Title>
+							</Dialog.Header>
+							<form onsubmit={submitCreateToken}>
+								<div class="space-y-4">
+									<div class="space-y-1">
+										<Label for="token-description">Description</Label>
+										<Input
+											id="token-description"
+											class="w-full"
+											bind:value={tokenDescription}
+											required
+										/>
+									</div>
+
+									<div class="space-y-1">
+										<Label for="token-ttl">Valid for (days)</Label>
+										<Input
+											id="token-ttl"
+											aria-describedby="token-ttl-hint"
+											class="w-full"
+											type="number"
+											min={TTL_DAYS.min}
+											max={TTL_DAYS.max}
+											bind:value={tokenTTLDays}
+											required
+										/>
+									<p id="token-ttl-hint" class="text-sm text-text-muted">
+											From {TTL_DAYS.min} to {TTL_DAYS.max} days.
+									</p>
+									</div>
+
+									{#if tokenError}
+										<p role="alert" class="text-error">{tokenError}</p>
+									{/if}
+								</div>
+
+								<Dialog.Footer class="mt-4">
+									<Dialog.Close class={buttonVariants({ variant: 'outline' })}>
+										Cancel
+									</Dialog.Close>
+									<Button type="submit">Create</Button>
+								</Dialog.Footer>
+							</form>
+						{/if}
+					</Dialog.Content>
+				</Dialog.Root>
+			</header>
+
+			<ul aria-label="Bearer token list" class="m-0 list-none space-y-3 p-0 md:hidden">
+				{#each pagedTokens as token (token.id)}
+					<TokenCard
+						{token}
+						subtitle={token.owner ?? 'cli'}
+						onrotate={() => openRotate(token.id)}
+						onrevoke={() => openRevoke(token.id)}
+						onpurge={() => openPurge(token.id)}
+					/>
+				{/each}
+			</ul>
+
+			<table class="responsive-table hidden md:table">
+				<thead>
+					<tr>
+						<th scope="col" class="px-4 py-3">Description</th>
+						<th scope="col" class="px-4 py-3">Owner</th>
+						<th scope="col" class="px-4 py-3">Created</th>
+						<th scope="col" class="px-4 py-3">Expires</th>
+						<th scope="col" class="px-4 py-3">Last used</th>
+						<th scope="col" class="px-4 py-3">Actions</th>
+					</tr>
+				</thead>
+				<tbody>
+					{#each pagedTokens as token (token.id)}
+						<tr>
+							<td data-label="Description">{token.description}</td>
+							<td data-label="Owner">{token.owner ?? 'cli'}</td>
+							<td data-label="Created" class="whitespace-nowrap">
+								<time datetime={token.created_at} title={token.created_at}>
+									{formatDate(token.created_at)}
+								</time>
+							</td>
+							<!-- The cards show the same time left as a badge
+								(lib/TokenCard.svelte); e2e/layout-parity.ts fails if they drift
+								(alrayyes/hush-hush#577). -->
+							<td data-label="Expires" class="whitespace-nowrap">
+								<time datetime={token.expires_at} title={token.expires_at}>
+									{formatDate(token.expires_at)}
+								</time>
+								{#if tokenRemaining(token)}
+									<span
+										class="block text-sm {tokenIsDead(token) ? 'text-error' : 'text-text-muted'}"
+									>
+										{tokenRemaining(token)}
+									</span>
+								{/if}
+							</td>
+							<td data-label="Last used" class="xl:whitespace-nowrap">
+								{#if token.last_used_at}
+									<time datetime={token.last_used_at} title={token.last_used_at}>
+										{formatTimestamp(token.last_used_at)}
+									</time>
+								{:else}
+									never
+								{/if}
+							</td>
+							<td data-label="Actions" class="row-actions">
+								<div class="flex flex-wrap items-center justify-end gap-3 lg:flex-nowrap">
+									{#if token.allowed_actions?.includes('rotate')}
+										<Button variant="outline" size="sm" onclick={() => openRotate(token.id)}>
+											Rotate
+										</Button>
+									{/if}
+									{#if token.allowed_actions?.includes('revoke')}
+										<Button variant="destructive" size="sm" onclick={() => openRevoke(token.id)}>
+											Revoke
+										</Button>
+									{/if}
+									{#if token.allowed_actions?.includes('purge')}
+										<Button variant="destructive" size="sm" onclick={() => openPurge(token.id)}>
+											Delete permanently
+										</Button>
+									{/if}
+								</div>
+							</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+
+			<Pager
+				page={tokenPage}
+				total={data.tokens.length}
+				pageSize={SETTINGS_PAGE_SIZE}
+				href={(n) => listPageHref(page.url.searchParams, 'tokens', n)}
+				label="Bearer tokens pages"
+				keepScroll
+			/>
+		</Tabs.Content>
+
+		<Tabs.Content value="consumer-tokens">
+			<header class="flex flex-wrap items-center justify-end gap-2">
+				<h2 class="sr-only">Consumer tokens</h2>
+				<Dialog.Root
+					bind:open={createConsumerTokenOpen}
+					onOpenChange={(open) => {
+						if (!open) resetConsumerTokenForm();
+					}}
+				>
+					<Dialog.Trigger class={buttonVariants({ variant: 'default' })}>
+						New consumer token
+					</Dialog.Trigger>
+					<Dialog.Content>
+						{#if createdConsumerToken}
+							<Dialog.Header>
+								<Dialog.Title>Token created</Dialog.Title>
+							</Dialog.Header>
+							<div class="space-y-4">
+								<p role="alert" class="font-bold text-warning">
+									This value is shown once. It will not be shown again - store it now.
+								</p>
+								<CopyableValue value={createdConsumerToken.value} label="Token value" noun="token" />
+							</div>
+							<Dialog.Footer>
+								<Button onclick={closeCreateConsumerToken}>Done</Button>
+							</Dialog.Footer>
+						{:else}
+							<Dialog.Header>
+								<Dialog.Title>Create a consumer token</Dialog.Title>
+							</Dialog.Header>
+							<form onsubmit={submitCreateConsumerToken}>
+								<div class="space-y-4">
+									<div class="space-y-1">
+										<Label for="consumer-token-consumer">Consumer</Label>
+										<ConsumerCombobox
+											id="consumer-token-consumer"
+											bind:value={consumerTokenConsumer}
+											max={1}
+											showKeyStatus={false}
+										/>
+									</div>
+
+									<div class="space-y-1">
+										<Label for="consumer-token-description">Description</Label>
+										<Input
+											id="consumer-token-description"
+											class="w-full"
+											bind:value={consumerTokenDescription}
+											required
+										/>
+									</div>
+
+									<div class="space-y-1">
+										<Label for="consumer-token-ttl">Valid for (days)</Label>
+										<Input
+											id="consumer-token-ttl"
+											aria-describedby="consumer-token-ttl-hint"
+											class="w-full"
+											type="number"
+											min={TTL_DAYS.min}
+											max={TTL_DAYS.max}
+											bind:value={consumerTokenTTLDays}
+											required
+										/>
+									<p id="consumer-token-ttl-hint" class="text-sm text-text-muted">
+											From {TTL_DAYS.min} to {TTL_DAYS.max} days.
+									</p>
+									</div>
+
+									{#if duplicateConsumerToken}
+										<p role="alert" class="text-warning">
+											{duplicateConsumerToken.consumer} already has an active token with
+											this description: ID {duplicateConsumerToken.id}, created
+											<time
+												datetime={duplicateConsumerToken.created_at}
+												title={duplicateConsumerToken.created_at}
+											>
+												{formatTimestamp(duplicateConsumerToken.created_at)}
+											</time>. Create another only if you mean to have two.
+										</p>
+									{/if}
+
+									{#if consumerTokenError}
+										<p role="alert" class="text-error">{consumerTokenError}</p>
+									{/if}
+								</div>
+
+								<Dialog.Footer class="mt-4">
+									<Dialog.Close class={buttonVariants({ variant: 'outline' })}>
+										Cancel
+									</Dialog.Close>
+									<Button type="submit" disabled={consumerTokenConsumer.length === 0}>
+										{duplicateConsumerToken ? 'Create anyway' : 'Create'}
+									</Button>
+								</Dialog.Footer>
+							</form>
+						{/if}
+					</Dialog.Content>
+				</Dialog.Root>
+			</header>
+
+			{#if consumerFilter}
+				<ul class="mb-4 flex list-none flex-wrap gap-2 p-0">
+					<li class="rounded-2xl bg-border-subtle px-2 py-1 text-sm">
+						consumer: {consumerFilter}
+						<Button
+							variant="ghost"
+							size="icon-xs"
+							class="ml-1 h-auto w-auto p-0"
+							onclick={clearConsumerFilter}
+							aria-label="Remove consumer filter"
+						>
+							&times;
+						</Button>
+					</li>
+				</ul>
+			{/if}
+
+			<ul aria-label="Consumer token list" class="m-0 list-none space-y-3 p-0 md:hidden">
+				{#each pagedConsumerTokens as token (token.id)}
+					<TokenCard
+						{token}
+						subtitle={token.consumer}
+						showId
+						onrotate={() => openRotateConsumerToken(token.id)}
+						onrevoke={() => openRevokeConsumerToken(token.id)}
+						onpurge={() => openPurgeConsumerToken(token.id)}
+					/>
+				{/each}
+			</ul>
+
+			<table class="responsive-table hidden md:table">
+				<thead>
+					<tr>
+						<th scope="col" class="px-4 py-3">Consumer</th>
+						<th scope="col" class="px-4 py-3">Description</th>
+						<th scope="col" class="px-4 py-3">Created</th>
+						<th scope="col" class="px-4 py-3">Expires</th>
+						<th scope="col" class="px-4 py-3">Last used</th>
+						<th scope="col" class="px-4 py-3">Actions</th>
+					</tr>
+				</thead>
+				<tbody>
+					{#each pagedConsumerTokens as token (token.id)}
+						<tr>
+							<td data-label="Consumer" class="xl:whitespace-nowrap">{token.consumer}</td>
+							<td data-label="Description">
+								{token.description}
+								<span class="block text-xs text-text-muted">
+									ID <code data-testid="token-id" class="font-mono select-all">{token.id}</code>
+								</span>
+							</td>
+							<td data-label="Created" class="whitespace-nowrap">
+								<time datetime={token.created_at} title={token.created_at}>
+									{formatDate(token.created_at)}
+								</time>
+							</td>
+							<!-- The cards show the same time left as a badge
+								(lib/TokenCard.svelte); e2e/layout-parity.ts fails if they drift
+								(alrayyes/hush-hush#577). -->
+							<td data-label="Expires" class="whitespace-nowrap">
+								<time datetime={token.expires_at} title={token.expires_at}>
+									{formatDate(token.expires_at)}
+								</time>
+								{#if tokenRemaining(token)}
+									<span
+										class="block text-sm {tokenIsDead(token) ? 'text-error' : 'text-text-muted'}"
+									>
+										{tokenRemaining(token)}
+									</span>
+								{/if}
+							</td>
+							<td data-label="Last used" class="xl:whitespace-nowrap">
+								{#if token.last_used_at}
+									<time datetime={token.last_used_at} title={token.last_used_at}>
+										{formatTimestamp(token.last_used_at)}
+									</time>
+								{:else}
+									never
+								{/if}
+							</td>
+							<td data-label="Actions" class="row-actions">
+								<div class="flex flex-wrap items-center justify-end gap-3 lg:flex-nowrap">
+									{#if token.allowed_actions?.includes('rotate')}
+										<Button
+											variant="outline"
+											size="sm"
+											onclick={() => openRotateConsumerToken(token.id)}
+										>
+											Rotate
+										</Button>
+									{/if}
+									{#if token.allowed_actions?.includes('revoke')}
+										<Button
+											variant="destructive"
+											size="sm"
+											onclick={() => openRevokeConsumerToken(token.id)}
+										>
+											Revoke
+										</Button>
+									{/if}
+									{#if token.allowed_actions?.includes('purge')}
+										<Button
+											variant="destructive"
+											size="sm"
+											onclick={() => openPurgeConsumerToken(token.id)}
+										>
+											Delete permanently
+										</Button>
+									{/if}
+								</div>
+							</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+
+			<Pager
+				page={consumerTokenPage}
+				total={filteredConsumerTokens.length}
+				pageSize={SETTINGS_PAGE_SIZE}
+				href={(n) => listPageHref(page.url.searchParams, 'consumerTokens', n)}
+				label="Consumer tokens pages"
+				keepScroll
+			/>
+		</Tabs.Content>
+	</Tabs.Root>
 </main>
 
 <Dialog.Root bind:open={renameOpen}>
