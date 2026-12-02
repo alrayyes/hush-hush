@@ -9,6 +9,7 @@ import Overview from './+page.svelte';
 // loads at and see where the page sends the reader.
 const router = vi.hoisted(() => ({
 	url: new URL('http://localhost/'),
+	navigating: { to: null as { url: URL } | null },
 	goto: vi.fn(),
 	invalidate: vi.fn(),
 }));
@@ -18,6 +19,7 @@ vi.mock('$app/navigation', () => ({
 	invalidate: router.invalidate,
 }));
 vi.mock('$app/state', () => ({
+	navigating: router.navigating,
 	page: {
 		get url() {
 			return router.url;
@@ -75,6 +77,7 @@ beforeEach(() => {
 	// The consumer picker reads the directory when the create dialog opens.
 	api.listConsumerDirectory.mockResolvedValue([]);
 	router.url = new URL('http://localhost/');
+	router.navigating.to = null;
 });
 
 // alrayyes/hush-hush#893: narrowing the list sends the reader back to page 1,
@@ -953,4 +956,23 @@ test.each([
 	await screen.getByRole('button', { name: button }).first().click();
 
 	expect(router.goto).toHaveBeenCalledWith(href, { reset: false });
+});
+
+// Applying filters reads the list again, and the page keeps the old address
+// until that lands.
+test('a sort press while another is still loading counts from that one', async () => {
+	router.navigating.to = {
+		url: new URL('http://localhost/?used_by=ci&sort=id&size=50'),
+	};
+	const screen = await render(Overview, { data });
+
+	await screen
+		.getByRole('columnheader', { name: 'Id', exact: true })
+		.getByRole('button')
+		.click();
+
+	expect(router.goto).toHaveBeenCalledWith(
+		'/?used_by=ci&size=50&sort=id&order=desc',
+		{ replace: true, reset: false },
+	);
 });

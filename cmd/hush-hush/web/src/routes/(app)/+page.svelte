@@ -37,6 +37,7 @@ import {
 	type ObjectColumn,
 	type ObjectFilters,
 	objectFiltersToSearch,
+	parseObjectFilters,
 	parsePage,
 } from '#lib/object-filters.js';
 import Pager from '#lib/Pager.svelte';
@@ -54,7 +55,7 @@ import {
 } from '#lib/tags.js';
 import { normalizeValue, valueFieldAttributes } from '#lib/value-field.js';
 import { goto, invalidate } from '$app/navigation';
-import { page } from '$app/state';
+import { navigating, page } from '$app/state';
 import type { PageData } from './$types';
 
 let { data }: { data: PageData } = $props();
@@ -121,12 +122,18 @@ function searchFor(
 	return `/${objectFiltersToSearch(filters, n, size, order)}`;
 }
 
-// A new order starts at its first page, and replaces the history entry.
+// A new order starts at its first page, and replaces the history entry. Applying
+// filters reads the list again, so a press counts from the address that's on its
+// way, if it's still this page's.
 function sortBy(column: ObjectColumn) {
-	void goto(searchFor(data.filters, 1, pageSize, nextSort(sort, column)), {
-		replace: true,
-		reset: false,
-	});
+	const to = navigating.to?.url;
+	const pending =
+		to?.pathname === page.url.pathname ? to.searchParams : undefined;
+	const filters = pending ? parseObjectFilters(pending) : data.filters;
+	const size = pending ? parsePageSize(pending, SECRETS_SIZES) : pageSize;
+	const from = pending ? parseSort(pending, OBJECT_COLUMNS) : sort;
+	const href = searchFor(filters, 1, size, nextSort(from, column));
+	void goto(href, { replace: true, reset: false });
 }
 
 function pageHref(n: number): string {

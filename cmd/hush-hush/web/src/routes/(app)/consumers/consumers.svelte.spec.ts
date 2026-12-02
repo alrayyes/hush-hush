@@ -468,3 +468,27 @@ test('a second press while the first is still loading asks for the reverse', asy
 		reset: false,
 	});
 });
+
+test('a press while a filter is still loading keeps that filter', async () => {
+	stub.navigating.to = { url: new URL('http://localhost/consumers?q=home') };
+	const screen = await render(Consumers, { data });
+
+	await header(screen, 'Secrets').getByRole('button').click();
+
+	expect(stub.goto).toHaveBeenCalledWith('/consumers?q=home&sort=secrets', {
+		replace: true,
+		reset: false,
+	});
+});
+
+test('a press while leaving for another page counts from this one', async () => {
+	stub.navigating.to = { url: new URL('http://localhost/?q=home&sort=id') };
+	const screen = await render(Consumers, { data: { ...data, q: 'key' } });
+
+	await header(screen, 'Secrets').getByRole('button').click();
+
+	expect(stub.goto).toHaveBeenCalledWith('/consumers?q=key&sort=secrets', {
+		replace: true,
+		reset: false,
+	});
+});
