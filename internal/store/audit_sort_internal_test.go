@@ -49,6 +49,20 @@ func TestSortedAuditQueriesReadAnIndex(t *testing.T) {
 	}
 }
 
+// A listing runs this twice per object, so it has to stay inside one name's
+// entries. An index on action alone looks just as good to SQLite, and walks
+// every entry of that action.
+func TestLatestActorReadsOneNamesEntries(t *testing.T) {
+	t.Parallel()
+
+	s, err := Open(filepath.Join(t.TempDir(), "audit.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, s.Close()) })
+
+	plan := queryPlan(t, s, latestActorQuery, []any{"name", string(AuditActionUpdate), 0})
+	require.Contains(t, plan, "idx_audit_log_object_id")
+}
+
 func queryPlan(t *testing.T, s *Store, query string, args []any) string {
 	t.Helper()
 
