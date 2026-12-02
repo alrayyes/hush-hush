@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.38.11](https://github.com/alrayyes/hush-hush/compare/v3.38.10...v3.38.11) (2026-12-02)
+
+
+### Bug Fixes
+
+* bump the golang builder image to ce59b41 in every pin ([#1143](https://github.com/alrayyes/hush-hush/issues/1143)) ([53b9fb0](https://github.com/alrayyes/hush-hush/commit/53b9fb030682d5a723f5092e4c06acdb5f7df286)), closes [#1142](https://github.com/alrayyes/hush-hush/issues/1142)
+
 ## [3.38.10](https://github.com/alrayyes/hush-hush/compare/v3.38.9...v3.38.10) (2026-12-02)
 
 
