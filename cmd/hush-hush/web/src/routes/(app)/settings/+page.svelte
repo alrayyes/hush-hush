@@ -26,17 +26,27 @@ import * as Tabs from '#lib/components/ui/tabs/index.js';
 import { formatDate, formatTimestamp } from '#lib/datetime.js';
 import Pager from '#lib/Pager.svelte';
 import { slicePage } from '#lib/pageMath.js';
+import SortHeader from '#lib/SortHeader.svelte';
 import {
 	listPageHref,
 	parseListPage,
 	SETTINGS_PAGE_SIZE,
+	type SettingsList,
 } from '#lib/settings-paging.js';
+import {
+	CONSUMER_TOKEN_SORT_VALUES,
+	CREDENTIAL_SORT_VALUES,
+	listSortHref,
+	parseListSort,
+	TOKEN_SORT_VALUES,
+} from '#lib/settings-sort.js';
 import {
 	parseSettingsTab,
 	SETTINGS_TABS,
 	settingsTabHref,
 } from '#lib/settings-tabs.js';
 import TokenCard from '#lib/TokenCard.svelte';
+import { sortRows } from '#lib/table-sort.js';
 import {
 	findDuplicateToken,
 	TTL_DAYS,
@@ -245,15 +255,55 @@ const tokenPage = $derived(parseListPage(page.url.searchParams, 'tokens'));
 const consumerTokenPage = $derived(
 	parseListPage(page.url.searchParams, 'consumerTokens'),
 );
+
+// Each list sorts on its own too (#1131), the whole list before it is paged.
+const passkeySort = $derived(parseListSort(page.url.searchParams, 'passkeys'));
+const tokenSort = $derived(parseListSort(page.url.searchParams, 'tokens'));
+const consumerTokenSort = $derived(
+	parseListSort(page.url.searchParams, 'consumerTokens'),
+);
 const pagedCredentials = $derived(
-	slicePage(data.credentials, passkeyPage, SETTINGS_PAGE_SIZE),
+	slicePage(
+		sortRows(data.credentials, passkeySort, CREDENTIAL_SORT_VALUES),
+		passkeyPage,
+		SETTINGS_PAGE_SIZE,
+	),
 );
 const pagedTokens = $derived(
-	slicePage(data.tokens, tokenPage, SETTINGS_PAGE_SIZE),
+	slicePage(
+		sortRows(data.tokens, tokenSort, TOKEN_SORT_VALUES),
+		tokenPage,
+		SETTINGS_PAGE_SIZE,
+	),
 );
 const pagedConsumerTokens = $derived(
-	slicePage(filteredConsumerTokens, consumerTokenPage, SETTINGS_PAGE_SIZE),
+	slicePage(
+		sortRows(
+			filteredConsumerTokens,
+			consumerTokenSort,
+			CONSUMER_TOKEN_SORT_VALUES,
+		),
+		consumerTokenPage,
+		SETTINGS_PAGE_SIZE,
+	),
 );
+
+function sortList<List extends SettingsList>(
+	list: List,
+	column: Parameters<typeof listSortHref<List>>[2],
+) {
+	void goto(listSortHref(page.url.searchParams, list, column), {
+		replace: true,
+		reset: false,
+	});
+}
+
+function orderOf(
+	sort: { column: string; order: 'asc' | 'desc' } | undefined,
+	column: string,
+) {
+	return sort?.column === column ? sort.order : undefined;
+}
 
 // One list shows at a time, and the address says which (#1149).
 const activeTab = $derived(parseSettingsTab(page.url.searchParams));
@@ -545,10 +595,22 @@ async function confirmPurgeConsumerToken() {
 			<table class="responsive-table hidden md:table">
 				<thead>
 					<tr>
-						<th scope="col" class="px-4 py-3">Nickname</th>
-						<th scope="col" class="px-4 py-3">Added</th>
-						<th scope="col" class="px-4 py-3">Last used</th>
-						<th scope="col" class="px-4 py-3">Actions</th>
+						<SortHeader
+							label="Nickname"
+							order={orderOf(passkeySort, 'nickname')}
+							onsort={() => sortList('passkeys', 'nickname')}
+						/>
+						<SortHeader
+							label="Added"
+							order={orderOf(passkeySort, 'added')}
+							onsort={() => sortList('passkeys', 'added')}
+						/>
+						<SortHeader
+							label="Last used"
+							order={orderOf(passkeySort, 'last_used')}
+							onsort={() => sortList('passkeys', 'last_used')}
+						/>
+						<th scope="col" class="px-3 py-3 xl:px-4">Actions</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -693,12 +755,32 @@ async function confirmPurgeConsumerToken() {
 			<table class="responsive-table hidden md:table">
 				<thead>
 					<tr>
-						<th scope="col" class="px-4 py-3">Description</th>
-						<th scope="col" class="px-4 py-3">Owner</th>
-						<th scope="col" class="px-4 py-3">Created</th>
-						<th scope="col" class="px-4 py-3">Expires</th>
-						<th scope="col" class="px-4 py-3">Last used</th>
-						<th scope="col" class="px-4 py-3">Actions</th>
+						<SortHeader
+							label="Description"
+							order={orderOf(tokenSort, 'description')}
+							onsort={() => sortList('tokens', 'description')}
+						/>
+						<SortHeader
+							label="Owner"
+							order={orderOf(tokenSort, 'owner')}
+							onsort={() => sortList('tokens', 'owner')}
+						/>
+						<SortHeader
+							label="Created"
+							order={orderOf(tokenSort, 'created')}
+							onsort={() => sortList('tokens', 'created')}
+						/>
+						<SortHeader
+							label="Expires"
+							order={orderOf(tokenSort, 'expires')}
+							onsort={() => sortList('tokens', 'expires')}
+						/>
+						<SortHeader
+							label="Last used"
+							order={orderOf(tokenSort, 'last_used')}
+							onsort={() => sortList('tokens', 'last_used')}
+						/>
+						<th scope="col" class="px-3 py-3 xl:px-4">Actions</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -903,12 +985,32 @@ async function confirmPurgeConsumerToken() {
 			<table class="responsive-table hidden md:table">
 				<thead>
 					<tr>
-						<th scope="col" class="px-4 py-3">Consumer</th>
-						<th scope="col" class="px-4 py-3">Description</th>
-						<th scope="col" class="px-4 py-3">Created</th>
-						<th scope="col" class="px-4 py-3">Expires</th>
-						<th scope="col" class="px-4 py-3">Last used</th>
-						<th scope="col" class="px-4 py-3">Actions</th>
+						<SortHeader
+							label="Consumer"
+							order={orderOf(consumerTokenSort, 'consumer')}
+							onsort={() => sortList('consumerTokens', 'consumer')}
+						/>
+						<SortHeader
+							label="Description"
+							order={orderOf(consumerTokenSort, 'description')}
+							onsort={() => sortList('consumerTokens', 'description')}
+						/>
+						<SortHeader
+							label="Created"
+							order={orderOf(consumerTokenSort, 'created')}
+							onsort={() => sortList('consumerTokens', 'created')}
+						/>
+						<SortHeader
+							label="Expires"
+							order={orderOf(consumerTokenSort, 'expires')}
+							onsort={() => sortList('consumerTokens', 'expires')}
+						/>
+						<SortHeader
+							label="Last used"
+							order={orderOf(consumerTokenSort, 'last_used')}
+							onsort={() => sortList('consumerTokens', 'last_used')}
+						/>
+						<th scope="col" class="px-3 py-3 xl:px-4">Actions</th>
 					</tr>
 				</thead>
 				<tbody>

@@ -9,6 +9,7 @@ import Overview from './+page.svelte';
 // loads at and see where the page sends the reader.
 const router = vi.hoisted(() => ({
 	url: new URL('http://localhost/'),
+	navigating: { to: null as { url: URL } | null },
 	goto: vi.fn(),
 	invalidate: vi.fn(),
 }));
@@ -18,6 +19,7 @@ vi.mock('$app/navigation', () => ({
 	invalidate: router.invalidate,
 }));
 vi.mock('$app/state', () => ({
+	navigating: router.navigating,
 	page: {
 		get url() {
 			return router.url;
@@ -75,6 +77,7 @@ beforeEach(() => {
 	// The consumer picker reads the directory when the create dialog opens.
 	api.listConsumerDirectory.mockResolvedValue([]);
 	router.url = new URL('http://localhost/');
+	router.navigating.to = null;
 });
 
 // alrayyes/hush-hush#893: narrowing the list sends the reader back to page 1,
@@ -839,4 +842,137 @@ test('a consumer with no registered key is marked, and one with a key is not', a
 
 	await expect.poll(() => dialog.element().textContent).toContain('(no key)');
 	expect(dialog.element().textContent?.match(/\(no key\)/g)).toHaveLength(1);
+});
+
+// alrayyes/hush-hush#1131: every data column of the Secrets table sorts.
+const sortData = {
+	...data,
+	objects: [
+		{
+			...secret('bravo', ['zulu']),
+			description: 'second',
+			created_at: '2026-03-01T00:00:00Z',
+			updated_at: '2026-03-02T00:00:00Z',
+		},
+		{
+			...secret('alpha', ['mike']),
+			description: 'third',
+			created_at: '2026-01-01T00:00:00Z',
+			updated_at: '2026-05-02T00:00:00Z',
+		},
+		{
+			...secret('charlie', []),
+			description: 'first',
+			created_at: '2026-02-01T00:00:00Z',
+			updated_at: '2026-04-02T00:00:00Z',
+		},
+	],
+};
+const rowIds = (screen: { container: Element }) =>
+	[...screen.container.querySelectorAll('tbody tr td:first-child span[title]')]
+		.map((cell) => cell.getAttribute('title'))
+		.filter((title) => title !== null);
+
+test.each([
+	['', ['bravo', 'alpha', 'charlie']],
+	['?sort=id', ['alpha', 'bravo', 'charlie']],
+	['?sort=description', ['charlie', 'bravo', 'alpha']],
+	['?sort=tags', ['alpha', 'bravo', 'charlie']],
+	['?sort=tags&order=desc', ['bravo', 'alpha', 'charlie']],
+	['?sort=created', ['alpha', 'charlie', 'bravo']],
+	['?sort=updated&order=desc', ['alpha', 'charlie', 'bravo']],
+])('at %j the rows read %j', async (search, expected) => {
+	router.url = new URL(`http://localhost/${search}`);
+
+	const screen = await render(Overview, { data: sortData });
+
+	await expect.poll(() => rowIds(screen)).toEqual(expected);
+});
+
+test('every Secrets column but Actions has a sort button', async () => {
+	const screen = await render(Overview, { data: sortData });
+	const header = (name: string) =>
+		screen.getByRole('columnheader', { name, exact: true });
+
+	for (const name of ['Id', 'Description', 'Tags', 'Created', 'Updated']) {
+		await expect
+			.element(header(name).getByRole('button', { name }))
+			.toBeVisible();
+	}
+	expect(header('Actions').getByRole('button').query()).toBeNull();
+});
+
+test('a Secrets header asks for its order from page 1, keeping the filters', async () => {
+	router.url = new URL('http://localhost/?page=2&size=50&sort=created');
+	const screen = await render(Overview, {
+		data: { ...data, filters: { usedBy: ['a'] } },
+	});
+	const created = screen.getByRole('columnheader', {
+		name: 'Created',
+		exact: true,
+	});
+
+	await expect.element(created).toHaveAttribute('aria-sort', 'ascending');
+	await created.getByRole('button').click();
+
+	expect(router.goto).toHaveBeenCalledWith(
+		'/?used_by=a&size=50&sort=created&order=desc',
+		{ replace: true, reset: false },
+	);
+});
+
+test('the pager links keep the order', async () => {
+	router.url = new URL('http://localhost/?sort=id&order=desc');
+	const screen = await render(Overview, { data });
+
+	await expect
+		.element(screen.getByRole('link', { name: 'Page 2' }))
+		.toHaveAttribute('href', '/?page=2&sort=id&order=desc');
+});
+
+test('picking a page size keeps the order', async () => {
+	router.url = new URL('http://localhost/?sort=id&order=desc');
+	const screen = await render(Overview, { data });
+
+	await sizeSelect(screen).click();
+	await screen.getByRole('option', { name: '50', exact: true }).click();
+
+	await vi.waitFor(() =>
+		expect(router.goto).toHaveBeenCalledWith('/?size=50&sort=id&order=desc', {
+			reset: false,
+		}),
+	);
+});
+
+test.each([
+	['Apply filters', '/?used_by=ci&sort=id&order=desc'],
+	['Clear filters', '/?sort=id&order=desc'],
+])('%s keeps the order', async (button, href) => {
+	router.url = new URL('http://localhost/?used_by=ci&sort=id&order=desc');
+	const screen = await render(Overview, {
+		data: { ...data, filters: { usedBy: ['ci'] } },
+	});
+
+	await screen.getByRole('button', { name: button }).first().click();
+
+	expect(router.goto).toHaveBeenCalledWith(href, { reset: false });
+});
+
+// Applying filters reads the list again, and the page keeps the old address
+// until that lands.
+test('a sort press while another is still loading counts from that one', async () => {
+	router.navigating.to = {
+		url: new URL('http://localhost/?used_by=ci&sort=id&size=50'),
+	};
+	const screen = await render(Overview, { data });
+
+	await screen
+		.getByRole('columnheader', { name: 'Id', exact: true })
+		.getByRole('button')
+		.click();
+
+	expect(router.goto).toHaveBeenCalledWith(
+		'/?used_by=ci&size=50&sort=id&order=desc',
+		{ replace: true, reset: false },
+	);
 });

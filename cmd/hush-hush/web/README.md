@@ -157,6 +157,10 @@ bar appears once the list outgrows the smallest option, and stays when one page
 holds everything, so a size picked too big can be undone. The other lists offer
 no choice.
 
+The audit log is paged by cursor, so the address holds its two orders apart.
+`?time=asc` is the server's own order over the whole log, and `?sort=` with
+`?order=` sorts the loaded rows on top of it (`src/lib/audit-sort.ts`).
+
 Settings shows one list at a time, behind three tabs: passkeys, bearer tokens,
 and consumer tokens. The address says which (`?tab=tokens` or
 `?tab=consumer-tokens`, and no value or an unknown one means passkeys), so a tab
@@ -164,6 +168,13 @@ survives a reload and can be linked. A link that only names a consumer
 (`?consumer=`) opens the consumer tokens. The parsing and the links are in
 `src/lib/settings-tabs.ts`, and the tabs themselves are
 `src/lib/components/ui/tabs/`, built on bits-ui.
+
+A table column that can be sorted has a `SortHeader.svelte` button, and the order
+is in the address (`?sort=secrets&order=desc`), so a reload or a shared link
+keeps it. The parsing and the ordering are in `src/lib/table-sort.ts`. The
+consumers API pages by name only, so a chosen order reads every matching consumer
+and cuts the pages in the browser. Each Settings list keeps its order under its
+own prefix (`?token_sort=owner`), set in `src/lib/settings-sort.ts`.
 
 The three Settings lists (passkeys, bearer tokens, consumer tokens) page 10 at
 a time and each keeps its own page in the address (`passkey_page`, `token_page`,

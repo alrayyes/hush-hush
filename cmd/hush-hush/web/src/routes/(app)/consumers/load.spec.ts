@@ -5,6 +5,7 @@ import { load } from './+page';
 // reduces the consumer tokens to a count per consumer. The API calls are
 // stood in for, so a test decides what the server answers.
 const api = vi.hoisted(() => ({
+	listConsumerDirectory: vi.fn(),
 	listConsumersPage: vi.fn(),
 	listConsumerTokens: vi.fn(),
 }));
@@ -33,6 +34,7 @@ const answer = (total: number, consumers: unknown[] = []) => {
 };
 
 beforeEach(() => {
+	api.listConsumerDirectory.mockReset();
 	api.listConsumersPage.mockReset();
 	api.listConsumerTokens.mockReset();
 });
@@ -122,4 +124,49 @@ test('it counts consumer tokens per consumer', async () => {
 		['a', 2],
 		['b', 1],
 	]);
+});
+
+// The server pages by name, so another order needs the whole directory.
+test('a sort reads every consumer, orders them and shows the asked page', async () => {
+	const all = Array.from({ length: 22 }, (_, i) => ({
+		name: `consumer ${String(i)}`,
+		secret_count: i,
+	}));
+	api.listConsumerDirectory.mockResolvedValue(all);
+	api.listConsumerTokens.mockResolvedValue([]);
+
+	const data = await run('/consumers?q=consumer&sort=secrets&order=desc&page=2')
+		.result;
+
+	expect(api.listConsumerDirectory).toHaveBeenCalledWith('consumer');
+	expect(api.listConsumersPage).not.toHaveBeenCalled();
+	expect(data.total).toBe(22);
+	expect(data.consumers).toEqual([all[1], all[0]]);
+});
+
+test('the tokens column sorts by each consumer token count', async () => {
+	api.listConsumerDirectory.mockResolvedValue([
+		{ name: 'none', secret_count: 0 },
+		{ name: 'two', secret_count: 0 },
+	]);
+	api.listConsumerTokens.mockResolvedValue([
+		{ consumer: 'two' },
+		{ consumer: 'two' },
+	]);
+
+	const data = await run('/consumers?sort=tokens&order=desc').result;
+
+	expect(data.consumers).toMatchObject([{ name: 'two' }, { name: 'none' }]);
+});
+
+test('a sorted page past the end keeps the sort in its redirect', async () => {
+	api.listConsumerDirectory.mockResolvedValue([{ name: 'a', secret_count: 0 }]);
+	api.listConsumerTokens.mockResolvedValue([]);
+
+	await expect(
+		run('/consumers?sort=consumer&page=9').result,
+	).rejects.toMatchObject({
+		status: 307,
+		location: '/consumers?sort=consumer',
+	});
 });

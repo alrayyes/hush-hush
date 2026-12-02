@@ -380,7 +380,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	// That a tag the API would refuse and a value of only whitespace stop the
 	// submit is overview.svelte.spec.ts's.
 	await page.locator('#create-value').fill(`  \n${plaintextValue}\t \n`);
-	await page.getByRole('button', { name: 'Create' }).click();
+	await page.getByRole('button', { name: 'Create', exact: true }).click();
 	await page.getByRole('button', { name: 'New secret' }).waitFor();
 
 	// The row has to exist before a second page reads it: the Create click
@@ -949,7 +949,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	// owner-recipient inclusion at create time" requirement, tested here
 	// in isolation from any consumer recipient).
 	await page.getByLabel('Keep a readable copy for yourself').click();
-	await page.getByRole('button', { name: 'Create' }).click();
+	await page.getByRole('button', { name: 'Create', exact: true }).click();
 	await page.getByRole('button', { name: 'New secret' }).waitFor();
 
 	const grafanaRow = page.getByRole('row', { name: /grafana_admin_password/ });

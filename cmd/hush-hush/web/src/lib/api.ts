@@ -248,21 +248,24 @@ export async function listConsumersPage(
 // /consumers/ verbatim, so there's no %2F-escaping for this client to get
 // right or wrong either.
 
-// listConsumerDirectory returns every consumer entry - name, secret
-// count, and registered public key when one is set - across every page,
+// listConsumerDirectory returns every consumer entry (those matching q, when
+// given) - name, secret count, and registered public key when one is set -
+// across every page,
 // looping past GET /consumers's own page_size cap if the directory
 // is bigger than that. The create/edit form's ConsumerCombobox uses this
 // (rather than listConsumers's plain name array) to resolve each
 // selected consumer into a real age sealing recipient
 // (specs/consumers/spec.md's "Secret form offers existing consumers and
 // accepts a new one" requirement).
-export async function listConsumerDirectory(): Promise<ConsumerEntry[]> {
+export async function listConsumerDirectory(
+	q?: string,
+): Promise<ConsumerEntry[]> {
 	const pageSize = CONSUMERS_PAGE_SIZE_MAX;
 	const entries: ConsumerEntry[] = [];
 	let page = 1;
 
 	for (;;) {
-		const result = await listConsumersPage({ page, page_size: pageSize });
+		const result = await listConsumersPage({ q, page, page_size: pageSize });
 		entries.push(...result.consumers);
 
 		if (result.consumers.length === 0 || entries.length >= result.total) {

@@ -1,6 +1,4 @@
 <script lang="ts">
-import ArrowDownIcon from '@lucide/svelte/icons/arrow-down';
-import ArrowUpIcon from '@lucide/svelte/icons/arrow-up';
 import CheckIcon from '@lucide/svelte/icons/check';
 import CopyIcon from '@lucide/svelte/icons/copy';
 import { onDestroy } from 'svelte';
@@ -21,6 +19,12 @@ import {
 	pagerState,
 	turnPage,
 } from '#lib/audit-paging.js';
+import {
+	AUDIT_SORT_VALUES,
+	type AuditColumn,
+	parseAuditSort,
+	withAuditSort,
+} from '#lib/audit-sort.js';
 import CursorPager from '#lib/CursorPager.svelte';
 import { createCopier } from '#lib/clipboard.js';
 import { Button } from '#lib/components/ui/button/index.js';
@@ -29,6 +33,8 @@ import { Label } from '#lib/components/ui/label/index.js';
 import * as Select from '#lib/components/ui/select/index.js';
 import { formatTimestamp } from '#lib/datetime.js';
 import { AUDIT_SIZES, parsePageSize } from '#lib/pageSize.js';
+import SortHeader from '#lib/SortHeader.svelte';
+import { nextSort, type Sort, sortRows } from '#lib/table-sort.js';
 import { afterNavigate, replaceState } from '$app/navigation';
 import { page } from '$app/state';
 import type { PageData } from './$types';
@@ -72,7 +78,7 @@ let applied = {
 	caller: '',
 	from: '',
 	to: '',
-	order: 'desc' as AuditOrder,
+	order: data.order,
 };
 
 // Read when a request starts, not when it ends: a From or To still being typed
@@ -105,10 +111,15 @@ function restoreControls() {
 let cursorStack: (number | undefined)[] = $state([]);
 let currentAfter: number | undefined = $state(undefined);
 
-// Newest first, like the load function's own first page: an operator reads
-// an audit log for what just happened (alrayyes/hush-hush#753). The cursor
-// that pages onward depends on it, see cursorParams.
-let order: AuditOrder = $state('desc');
+// Newest first unless the address says otherwise: an operator reads an audit
+// log for what just happened (alrayyes/hush-hush#753). The cursor that pages
+// onward depends on it, see cursorParams.
+let order: AuditOrder = $state(data.order);
+
+// The column the loaded rows are sorted by, over the server's order (#1131).
+// `entries` stays as the server sent it, since the cursors come from it.
+let columnSort: Sort<AuditColumn> | undefined = $state(data.sort);
+const shown = $derived(sortRows(entries, columnSort, AUDIT_SORT_VALUES));
 
 function currentQuery(after: number | undefined): AuditLogQuery {
 	return {
@@ -155,6 +166,8 @@ async function go(move: PageMove) {
 	} catch (err) {
 		if (!isCurrent()) return;
 		restoreControls();
+		// The address belongs to whatever page is showing by now.
+		if (!gone) writeAddress();
 		loadError =
 			err instanceof ApiError ? err.message : 'Failed to load the audit log.';
 	} finally {
@@ -166,24 +179,33 @@ function resetToFirstPage() {
 	void go('first');
 }
 
+// Rewrites the address in place from the size and the sort on screen, so a
+// reload or a copied link shows the same.
+function writeAddress() {
+	const url = new URL(page.url.href);
+	url.search = withAuditSort(url.searchParams, order, columnSort).toString();
+	if (size === AUDIT_SIZES[0]) url.searchParams.delete('size');
+	else url.searchParams.set('size', String(size));
+	replaceState(url, page.state);
+}
+
 function changeSize(next: number) {
 	size = next;
-	const url = new URL(page.url.href);
-	if (next === AUDIT_SIZES[0]) url.searchParams.delete('size');
-	else url.searchParams.set('size', String(next));
-	replaceState(url, page.state);
+	writeAddress();
 	resetToFirstPage();
 }
 
 // replaceState is shallow, so it isn't a navigation and doesn't land here. A
-// link or back/forward is: if the address now asks for another size, follow it.
+// link or back/forward is: if the address now asks for another size or order,
+// follow it. Only the server's own order and the size need a new read.
 afterNavigate((navigation) => {
-	const fromAddress = parsePageSize(
-		(navigation.to?.url ?? page.url).searchParams,
-		AUDIT_SIZES,
-	);
-	if (fromAddress === size) return;
-	size = fromAddress;
+	const params = (navigation.to?.url ?? page.url).searchParams;
+	const nextSize = parsePageSize(params, AUDIT_SIZES);
+	const next = parseAuditSort(params);
+	columnSort = next.sort;
+	if (nextSize === size && next.order === order) return;
+	size = nextSize;
+	order = next.order;
 	resetToFirstPage();
 });
 
@@ -193,9 +215,28 @@ function step(direction: PageStep) {
 
 const pager = $derived(pagerState(order, cursorStack.length > 0, hasMore));
 
-function toggleOrder() {
+function sortByColumn(column: AuditColumn) {
+	columnSort = nextSort(columnSort, column);
+	writeAddress();
+}
+
+// Over a column sort, Timestamp only takes that sort off, which shows the
+// server's order again. Otherwise it flips that order.
+function sortByTime() {
+	if (columnSort) {
+		columnSort = undefined;
+		writeAddress();
+
+		return;
+	}
+
 	order = flipOrder(order);
+	writeAddress();
 	resetToFirstPage();
+}
+
+function orderOf(column: AuditColumn) {
+	return columnSort?.column === column ? columnSort.order : undefined;
 }
 
 function clearFilter(name: 'object' | 'actor' | 'caller' | 'from' | 'to') {
@@ -234,7 +275,11 @@ const curlCommand = $derived.by(() => {
 // timer that reverts it; a newer copy replaces an older timer.
 let copied = $state(false);
 const copier = createCopier<true>((copiedNow) => (copied = copiedNow === true));
-onDestroy(copier.dispose);
+let gone = false;
+onDestroy(() => {
+	gone = true;
+	copier.dispose();
+});
 
 const actionPillClass: Record<string, string> = {
 	create: 'border-accent text-accent',
@@ -254,11 +299,11 @@ function downloadBlob(content: string, mimeType: string, filename: string) {
 }
 
 function exportJSON() {
-	downloadBlob(toJSON(entries), 'application/json', 'audit-log.json');
+	downloadBlob(toJSON(shown), 'application/json', 'audit-log.json');
 }
 
 function exportCSV() {
-	downloadBlob(toCSV(entries), 'text/csv', 'audit-log.csv');
+	downloadBlob(toCSV(shown), 'text/csv', 'audit-log.csv');
 }
 </script>
 
@@ -445,7 +490,7 @@ function exportCSV() {
 	{/if}
 
 	<ul aria-label="Audit events" class="m-0 list-none space-y-3 p-0 md:hidden">
-		{#each entries as entry (entry.id)}
+		{#each shown as entry (entry.id)}
 			<li class="space-y-2 rounded-lg border border-border bg-background p-4">
 				<div class="flex items-start justify-between gap-2">
 					<span class="min-w-0 font-mono font-semibold break-words">{entry.object_id}</span>
@@ -476,36 +521,23 @@ function exportCSV() {
 		{/each}
 	</ul>
 
+	<p class="mb-2 hidden text-sm text-text-muted md:block">
+		Timestamp sorts all entries. Object, Action and Actor sort only the rows loaded on this page.
+	</p>
+
 	<table class="responsive-table hidden md:table" aria-busy={loading}>
 		<thead>
 			<tr>
-				<th scope="col" class="px-4 py-3">Object</th>
-				<th scope="col" class="px-4 py-3">Action</th>
-				<th scope="col" class="px-4 py-3">Actor</th>
-				<th scope="col" class="px-4 py-3">Caller</th>
-				<th scope="col" class="px-4 py-3">IP</th>
-				<th
-					scope="col"
-					class="px-4 py-3"
-					aria-sort={order === 'desc' ? 'descending' : 'ascending'}
-				>
-					<button
-						type="button"
-						class="inline-flex min-h-11 cursor-pointer items-center gap-1 border-0 bg-transparent p-0 font-semibold text-inherit"
-						onclick={toggleOrder}
-					>
-						Timestamp
-						{#if order === 'desc'}
-							<ArrowDownIcon aria-hidden="true" class="size-4" />
-						{:else}
-							<ArrowUpIcon aria-hidden="true" class="size-4" />
-						{/if}
-					</button>
-				</th>
+				<SortHeader label="Object" order={orderOf('object')} onsort={() => sortByColumn('object')} />
+				<SortHeader label="Action" order={orderOf('action')} onsort={() => sortByColumn('action')} />
+				<SortHeader label="Actor" order={orderOf('actor')} onsort={() => sortByColumn('actor')} />
+				<th scope="col" class="px-3 py-3 xl:px-4">Caller</th>
+				<th scope="col" class="px-3 py-3 xl:px-4">IP</th>
+				<SortHeader label="Timestamp" order={columnSort ? undefined : order} onsort={sortByTime} />
 			</tr>
 		</thead>
 		<tbody>
-			{#each entries as entry (entry.id)}
+			{#each shown as entry (entry.id)}
 				<tr>
 					<td data-label="Object">{entry.object_id}</td>
 					<td data-label="Action">{entry.action}</td>

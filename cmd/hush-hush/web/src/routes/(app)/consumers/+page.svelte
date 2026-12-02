@@ -18,13 +18,18 @@ import { Input } from '#lib/components/ui/input/index.js';
 import { Label } from '#lib/components/ui/label/index.js';
 import {
 	CONSUMERS_PAGE_SIZE,
+	type ConsumerColumn,
 	consumersHref,
+	parseConsumersQuery,
 	secretsOverviewHref,
 	tokensHref,
 	truncateKey,
 } from '#lib/consumers.js';
 import Pager from '#lib/Pager.svelte';
+import SortHeader from '#lib/SortHeader.svelte';
+import { nextSort } from '#lib/table-sort.js';
 import { goto, invalidate } from '$app/navigation';
+import { navigating } from '$app/state';
 import type { PageData } from './$types';
 
 let { data }: { data: PageData } = $props();
@@ -38,7 +43,26 @@ let { data }: { data: PageData } = $props();
 let filterInput = $state(data.q);
 
 function applyFilter() {
-	void goto(consumersHref(1, filterInput.trim()), { reset: false });
+	void goto(consumersHref(1, filterInput.trim(), data.sort), { reset: false });
+}
+
+// A new order starts at its first page, and replaces the history entry so Back
+// leaves the page rather than undoing sorts one at a time.
+function sortBy(column: ConsumerColumn) {
+	// Reading every consumer takes a moment, so a press counts from the filter
+	// and order that are on their way, not the ones still showing.
+	const to = navigating.to?.url;
+	const from = to?.pathname.endsWith('/consumers')
+		? parseConsumersQuery(to)
+		: data;
+	void goto(consumersHref(1, from.q, nextSort(from.sort, column)), {
+		replace: true,
+		reset: false,
+	});
+}
+
+function orderOf(column: ConsumerColumn) {
+	return data.sort?.column === column ? data.sort.order : undefined;
 }
 
 // Which card's copy button is showing its "Copied" state, and the timer
@@ -325,11 +349,11 @@ async function confirmDelete() {
 		<table class="responsive-table hidden md:table">
 			<thead>
 				<tr>
-					<th scope="col" class="px-4 py-3">Consumer</th>
-					<th scope="col" class="px-4 py-3">Secrets</th>
-					<th scope="col" class="px-4 py-3">Tokens</th>
-					<th scope="col" class="px-4 py-3">Public key</th>
-					<th scope="col" class="px-4 py-3">Actions</th>
+					<SortHeader label="Consumer" order={orderOf('consumer')} onsort={() => sortBy('consumer')} />
+					<SortHeader label="Secrets" order={orderOf('secrets')} onsort={() => sortBy('secrets')} />
+					<SortHeader label="Tokens" order={orderOf('tokens')} onsort={() => sortBy('tokens')} />
+					<th scope="col" class="px-3 py-3 xl:px-4">Public key</th>
+					<th scope="col" class="px-3 py-3 xl:px-4">Actions</th>
 				</tr>
 			</thead>
 			<tbody>
@@ -402,7 +426,7 @@ async function confirmDelete() {
 		page={data.page}
 		total={data.total}
 		pageSize={CONSUMERS_PAGE_SIZE}
-		href={(n) => consumersHref(n, data.q)}
+		href={(n) => consumersHref(n, data.q, data.sort)}
 		label="Consumers pages"
 	/>
 </main>
