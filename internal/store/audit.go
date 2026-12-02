@@ -290,7 +290,7 @@ func (s *Store) QueryAuditLogFilterOptions(ctx context.Context) (AuditLogFilterO
 func queryDistinctColumn(ctx context.Context, db *sql.DB, query string) ([]string, error) {
 	rows, err := db.QueryContext(ctx, query)
 	if err != nil {
-		return nil, fmt.Errorf("query distinct column: %w", err)
+		return nil, fmt.Errorf("select values: %w", explainSQLiteError(err))
 	}
 	defer func() { _ = rows.Close() }()
 
@@ -318,11 +318,14 @@ func queryDistinctActors(ctx context.Context, db *sql.DB) ([]AuditActorOption, e
 	rows, err := db.QueryContext(ctx,
 		`SELECT DISTINCT actor_type, actor_id FROM audit_log ORDER BY actor_type, actor_id`)
 	if err != nil {
-		return nil, fmt.Errorf("query distinct actors: %w", err)
+		return nil, fmt.Errorf("select actors: %w", explainSQLiteError(err))
 	}
 	defer func() { _ = rows.Close() }()
 
 	var actors []AuditActorOption
+
+	noneSeen := false
+
 	for rows.Next() {
 		var actorType, actorID sql.NullString
 		if err := rows.Scan(&actorType, &actorID); err != nil {
@@ -337,7 +340,12 @@ func queryDistinctActors(ctx context.Context, db *sql.DB) ([]AuditActorOption, e
 		case "consumer_token":
 			actors = append(actors, AuditActorOption{Value: actorID.String, Label: "consumer-token:" + actorID.String})
 		default:
-			actors = append(actors, AuditActorOption{Value: actorFilterNone, Label: actorFilterNone})
+			// Entries with no verified actor all mean "none", however many
+			// distinct rows they come from: the web UI keys options by value.
+			if !noneSeen {
+				actors = append(actors, AuditActorOption{Value: actorFilterNone, Label: actorFilterNone})
+				noneSeen = true
+			}
 		}
 	}
 
