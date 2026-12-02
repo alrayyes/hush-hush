@@ -95,7 +95,7 @@ test('the Settings lists page on their own and the address carries both position
 		}
 
 		await page.setViewportSize({ width: 1280, height: 900 });
-		await page.goto('/settings');
+		await page.goto('/settings?tab=tokens');
 		const bearerPager = page.getByRole('navigation', {
 			name: 'Bearer tokens pages',
 		});
@@ -104,18 +104,25 @@ test('the Settings lists page on their own and the address carries both position
 		});
 		await bearerPager.getByRole('link', { name: 'Page 2' }).click();
 		await expect(page).toHaveURL(/[?&]token_page=2(&|$)/);
+		const bearerTab = page.getByRole('tab', { name: 'Bearer tokens' });
+		const consumerTab = page.getByRole('tab', { name: 'Consumer tokens' });
+		await consumerTab.click();
+		// A tab holds one list, and its last page is short, so the window is
+		// made short too: otherwise there would be nothing left to scroll.
+		await page.setViewportSize({ width: 1280, height: 360 });
 		await consumerPager.getByRole('link', { name: 'Next' }).click();
 		await expect(page).toHaveURL(/token_page=2/);
 		await expect(page).toHaveURL(/consumer_token_page=2/);
 
-		// The consumer pager is below the fold, so clicking it scrolled the page.
+		// The pager is below the fold, so clicking it scrolled the page.
 		// Paging it doesn't jump back to the top.
 		expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 
 		// Both positions survive a reload.
 		await page.reload();
-		await expect(bearerPager).toContainText('Showing 11');
 		await expect(consumerPager).toContainText('Showing 11');
+		await bearerTab.click();
+		await expect(bearerPager).toContainText('Showing 11');
 
 		// alrayyes/hush-hush#1132 and #1150: the tables show from 768px, and none
 		// of the widths from there up may scroll the page sideways with the
@@ -132,65 +139,77 @@ test('the Settings lists page on their own and the address carries both position
 
 			return Math.floor(index / 10) + 1;
 		};
-		const used = `/settings?token_page=${await pageOf('/tokens', bearerID)}&consumer_token_page=${await pageOf('/consumer-tokens', longID)}`;
+		const used = `token_page=${await pageOf('/tokens', bearerID)}&consumer_token_page=${await pageOf('/consumer-tokens', longID)}`;
+		const tabs = ['passkeys', 'tokens', 'consumer-tokens'];
 
 		for (const width of [768, 900, 1024, 1280]) {
 			await page.setViewportSize({ width, height: 900 });
-			await page.goto(used);
-			// The rows arrive after the page, and an empty page always fits.
-			const name = page.getByRole('cell', { name: LONG_CONSUMER, exact: true });
-			await expect(name).toBeVisible();
-			const bearerUsed = page
-				.getByRole('row')
-				.filter({
-					has: page.getByRole('cell', {
-						name: 'pager bearer 00',
-						exact: true,
-					}),
-				})
-				.locator('td[data-label="Last used"] time');
-			await expect(bearerUsed).toBeVisible();
-			expect(
-				await page.evaluate(
-					() =>
-						document.documentElement.scrollWidth <=
-						document.documentElement.clientWidth,
-				),
-				`no horizontal scroll at ${String(width)}px`,
-			).toBe(true);
 
-			if (width === 1280) {
-				const lines = (el: Element) => {
-					const range = document.createRange();
-					range.selectNodeContents(el);
-
-					return new Set(
-						[...range.getClientRects()].map((r) => Math.round(r.top)),
-					).size;
-				};
-				const row = page.getByRole('row').filter({ has: name });
-				await expect(
-					row.locator('td[data-label="Last used"] time'),
-				).toBeVisible();
-				expect(await name.evaluate(lines), 'consumer name').toBe(1);
+			for (const tab of tabs) {
+				await page.goto(`/settings?tab=${tab}&${used}`);
+				// The rows arrive after the page, and an empty page always fits.
+				const rows = page.getByRole('tabpanel').locator('tbody tr');
+				const row =
+					tab === 'passkeys'
+						? rows.first()
+						: rows.filter({
+								has: page.getByRole('cell', {
+									name: tab === 'tokens' ? 'pager bearer 00' : LONG_CONSUMER,
+									exact: true,
+								}),
+							});
+				const lastUsed = row.locator('td[data-label="Last used"] time');
+				// The signed-in passkey's row is enough; the token tables are only
+				// at their widest once a used token's dates are in them.
+				await expect(tab === 'passkeys' ? row : lastUsed).toBeVisible();
 				expect(
-					await row.locator('td[data-label="Last used"] time').evaluate(lines),
-					'last used',
-				).toBe(1);
+					await page.evaluate(
+						() =>
+							document.documentElement.scrollWidth <=
+							document.documentElement.clientWidth,
+					),
+					`no horizontal scroll on ${tab} at ${String(width)}px`,
+				).toBe(true);
+
+				if (tab === 'consumer-tokens' && width === 1280) {
+					const lines = (el: Element) => {
+						const range = document.createRange();
+						range.selectNodeContents(el);
+
+						return new Set(
+							[...range.getClientRects()].map((r) => Math.round(r.top)),
+						).size;
+					};
+					const name = row.getByRole('cell', {
+						name: LONG_CONSUMER,
+						exact: true,
+					});
+					expect(await name.evaluate(lines), 'consumer name').toBe(1);
+					expect(await lastUsed.evaluate(lines), 'last used').toBe(1);
+				}
 			}
 		}
 
-		// The paged state, in both themes.
-		for (const theme of ['light', 'dark']) {
-			await page.evaluate(
-				(t) => document.documentElement.setAttribute('data-theme', t),
-				theme,
+		// The paged state of each list, in both themes.
+		for (const tab of tabs) {
+			await page.goto(
+				`/settings?tab=${tab}&token_page=2&consumer_token_page=2`,
 			);
-			await page.waitForFunction(() => document.getAnimations().length === 0);
-			const results = await new AxeBuilder({ page })
-				.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-				.analyze();
-			expect(results.violations, theme).toEqual([]);
+			await expect(
+				page.getByRole('tabpanel').locator('tbody tr').first(),
+			).toBeVisible();
+
+			for (const theme of ['light', 'dark']) {
+				await page.evaluate(
+					(t) => document.documentElement.setAttribute('data-theme', t),
+					theme,
+				);
+				await page.waitForFunction(() => document.getAnimations().length === 0);
+				const results = await new AxeBuilder({ page })
+					.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+					.analyze();
+				expect(results.violations, `${tab} ${theme}`).toEqual([]);
+			}
 		}
 	} finally {
 		// Leave the lists as they were, for whatever runs next.

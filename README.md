@@ -184,7 +184,8 @@ Every create, read and delete, filterable and exportable.
 
 #### Settings
 
-Passkeys, bearer tokens and consumer tokens.
+Passkeys, bearer tokens, and consumer tokens, each on its own tab. The pictures
+show the passkeys tab.
 
 ![Settings, light mode](docs/screenshots/settings-light.png)
 ![Settings, dark mode](docs/screenshots/settings-dark.png)
