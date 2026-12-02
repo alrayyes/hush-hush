@@ -683,3 +683,36 @@ test('a read that fails after the page is gone leaves the address alone', async 
 
 	expect(stub.replaceState).toHaveBeenCalledTimes(writes);
 });
+
+// Back, forward and links reach a page that stays mounted through
+// afterNavigate, so the column sort and the server order follow the address.
+test('following a link to a column sort reorders the rows without fetching', async () => {
+	const screen = await render(AuditLog, { data: mixed });
+	const onNavigate = stub.afterNavigate.mock.calls[0]?.[0];
+
+	onNavigate({
+		to: { url: new URL('http://localhost/audit-log?sort=object') },
+	});
+
+	await expect
+		.poll(() => objects(screen))
+		.toEqual(['alpha', 'bravo', 'charlie']);
+	expect(stub.queryAuditLog).not.toHaveBeenCalled();
+});
+
+test('following a link to the other time order reads in that order', async () => {
+	stub.queryAuditLog.mockResolvedValue(oldestFirst);
+	const screen = await render(AuditLog, { data });
+	const onNavigate = stub.afterNavigate.mock.calls[0]?.[0];
+
+	onNavigate({ to: { url: new URL('http://localhost/audit-log?time=asc') } });
+
+	await vi.waitFor(() =>
+		expect(stub.queryAuditLog).toHaveBeenCalledWith(
+			expect.objectContaining({ order: 'asc' }),
+		),
+	);
+	await expect
+		.element(screen.getByRole('columnheader', { name: 'Timestamp' }))
+		.toHaveAttribute('aria-sort', 'ascending');
+});

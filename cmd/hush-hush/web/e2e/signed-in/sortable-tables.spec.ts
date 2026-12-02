@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import * as age from 'age-encryption';
 import { expectTouchTargets } from '../layout-parity';
 
@@ -14,6 +14,14 @@ const seal = async (text: string) => {
 	);
 
 	return btoa(String.fromCharCode(...(await encrypter.encrypt(text))));
+};
+
+// From the header after it, so the keys alone reach the button and show focus.
+const tabBackTo = async (page: Page, after: Locator, button: Locator) => {
+	await after.focus();
+	await page.keyboard.press('Shift+Tab');
+	await expect(button).toBeFocused();
+	await expect(button).toHaveCSS('outline-style', 'solid');
 };
 
 const expectNoViolations = async (page: Page) => {
@@ -120,13 +128,21 @@ test('the Secrets table sorts from its headers and keeps the filter', async ({
 		const id = page.getByRole('columnheader', { name: 'Id', exact: true });
 		const ids = page.locator('tbody tr td:first-child > span[title]');
 
-		await id.getByRole('button').click();
+		await tabBackTo(
+			page,
+			page
+				.getByRole('columnheader', { name: 'Description', exact: true })
+				.getByRole('button'),
+			id.getByRole('button'),
+		);
+		await page.keyboard.press('Enter');
 		await expect(page).toHaveURL(/\?used_by=sortable%2Fsecrets&sort=id$/);
 		await id.getByRole('button').press('Enter');
 		await expect(page).toHaveURL(/&sort=id&order=desc$/);
 		await page.reload();
 		await expect(id).toHaveAttribute('aria-sort', 'descending');
 		await expect(ids).toHaveText(['sorted_bravo', 'sorted_alpha']);
+		await expectTouchTargets([id.getByRole('button')]);
 		await expectNoViolations(page);
 	} finally {
 		for (const slug of slugs) {
@@ -150,8 +166,17 @@ test('a Settings table sorts from its headers and stays on its tab', async ({
 	const csrf = (await context.cookies()).find((c) => c.name === 'csrf_token');
 	const headers = { 'X-CSRF-Token': csrf?.value ?? '' };
 	const ids: string[] = [];
+	const consumer = 'sortable/settings';
+	let consumerTokenId = '';
 
 	try {
+		const minted = await page.request.post('/consumer-tokens', {
+			headers,
+			data: { consumer, description: 'sortable', ttl_seconds: 86_400 },
+		});
+		expect(minted.ok(), await minted.text()).toBe(true);
+		consumerTokenId = ((await minted.json()) as { id: string }).id;
+
 		// Digits sort ahead of letters and zzz behind the rest, so these two are the
 		// ends of the list whatever other journeys have left in it.
 		for (const description of ['000 sortable', 'zzz sortable']) {
@@ -174,7 +199,10 @@ test('a Settings table sorts from its headers and stays on its tab', async ({
 			.locator('tbody tr td:first-child')
 			.first();
 
-		await header.getByRole('button').click();
+		const column = (name: string) =>
+			page.getByRole('columnheader', { name, exact: true }).getByRole('button');
+		await tabBackTo(page, column('Owner'), header.getByRole('button'));
+		await page.keyboard.press('Enter');
 		await expect(page).toHaveURL(/\?tab=tokens&token_sort=description$/);
 		await expect(first).toHaveText('000 sortable');
 		await header.getByRole('button').press('Enter');
@@ -184,6 +212,27 @@ test('a Settings table sorts from its headers and stays on its tab', async ({
 		await expect(first).toHaveText('zzz sortable');
 		await expectTouchTargets([header.getByRole('button')]);
 		await expectNoViolations(page);
+
+		// The other two tabs are tables of their own: each by key, with axe.
+		for (const [tab, name, next, param] of [
+			['passkeys', 'Nickname', 'Added', 'passkey_sort=nickname'],
+			[
+				'consumer-tokens',
+				'Consumer',
+				'Description',
+				'consumer_token_sort=consumer',
+			],
+		]) {
+			await page.goto(`/settings?tab=${tab}`);
+			await tabBackTo(page, column(next), column(name));
+			await page.keyboard.press('Enter');
+			await expect(page).toHaveURL(new RegExp(`[?&]${param}$`));
+			await expect(
+				page.getByRole('columnheader', { name, exact: true }),
+			).toHaveAttribute('aria-sort', 'ascending');
+			await expectTouchTargets([column(name)]);
+			await expectNoViolations(page);
+		}
 
 		// The widest the table gets: every header with its icon.
 		await page.setViewportSize({ width: 768, height: 900 });
@@ -206,6 +255,18 @@ test('a Settings table sorts from its headers and stays on its tab', async ({
 			const revoked = await page.request.delete(`/tokens/${id}`, { headers });
 			expect([200, 204, 404]).toContain(revoked.status());
 		}
+		if (consumerTokenId) {
+			const revoked = await page.request.delete(
+				`/consumer-tokens/${consumerTokenId}`,
+				{ headers },
+			);
+			expect([200, 204, 404]).toContain(revoked.status());
+		}
+		const removed = await page.request.delete(
+			`/consumers/${encodeURIComponent(consumer)}`,
+			{ headers },
+		);
+		expect([200, 204, 404, 409]).toContain(removed.status());
 	}
 });
 

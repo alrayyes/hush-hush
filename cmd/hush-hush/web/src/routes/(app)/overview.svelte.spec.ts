@@ -918,11 +918,39 @@ test('a Secrets header asks for its order from page 1, keeping the filters', asy
 	);
 });
 
-test('paging and clearing the filters keep the order', async () => {
+test('the pager links keep the order', async () => {
 	router.url = new URL('http://localhost/?sort=id&order=desc');
 	const screen = await render(Overview, { data });
 
 	await expect
 		.element(screen.getByRole('link', { name: 'Page 2' }))
 		.toHaveAttribute('href', '/?page=2&sort=id&order=desc');
+});
+
+test('picking a page size keeps the order', async () => {
+	router.url = new URL('http://localhost/?sort=id&order=desc');
+	const screen = await render(Overview, { data });
+
+	await sizeSelect(screen).click();
+	await screen.getByRole('option', { name: '50', exact: true }).click();
+
+	await vi.waitFor(() =>
+		expect(router.goto).toHaveBeenCalledWith('/?size=50&sort=id&order=desc', {
+			reset: false,
+		}),
+	);
+});
+
+test.each([
+	['Apply filters', '/?used_by=ci&sort=id&order=desc'],
+	['Clear filters', '/?sort=id&order=desc'],
+])('%s keeps the order', async (button, href) => {
+	router.url = new URL('http://localhost/?used_by=ci&sort=id&order=desc');
+	const screen = await render(Overview, {
+		data: { ...data, filters: { usedBy: ['ci'] } },
+	});
+
+	await screen.getByRole('button', { name: button }).first().click();
+
+	expect(router.goto).toHaveBeenCalledWith(href, { reset: false });
 });

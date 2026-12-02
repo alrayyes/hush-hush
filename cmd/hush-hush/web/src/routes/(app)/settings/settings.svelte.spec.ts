@@ -945,3 +945,37 @@ test.each([
 		}
 	},
 );
+
+test.each([
+	['', 'passkey', ['Nickname', 'Added', 'Last used']],
+	[
+		'tab=tokens&',
+		'token',
+		['Description', 'Owner', 'Created', 'Expires', 'Last used'],
+	],
+	[
+		'tab=consumer-tokens&',
+		'consumer_token',
+		['Consumer', 'Description', 'Created', 'Expires', 'Last used'],
+	],
+])(
+	'with ?%s the sorted %s header alone says its order',
+	async (tab, prefix, columns) => {
+		for (const name of columns) {
+			const column = name.toLowerCase().replace(' ', '_');
+			stub.url = new URL(
+				`http://localhost/settings?${tab}${prefix}_sort=${column}&${prefix}_order=desc`,
+			);
+			const screen = await render(Settings, { data: sortable });
+
+			const marked = [
+				...screen.container.querySelectorAll(
+					'[role="tabpanel"]:not([hidden]) th[aria-sort]',
+				),
+			].map((th) => [th.textContent?.trim(), th.getAttribute('aria-sort')]);
+
+			expect(marked).toEqual([[name, 'descending']]);
+			await screen.unmount();
+		}
+	},
+);
