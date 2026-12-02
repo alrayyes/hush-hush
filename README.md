@@ -170,7 +170,8 @@ consumers and recent activity.
 #### Consumers
 
 The age public keys that can read secrets. Register or replace a
-consumer's key here.
+consumer's key here. Select the Consumer, Secrets or Tokens column header to
+sort by it, and again to reverse the order.
 
 ![Consumers, light mode](docs/screenshots/consumers-light.png)
 ![Consumers, dark mode](docs/screenshots/consumers-dark.png)

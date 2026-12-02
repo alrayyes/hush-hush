@@ -4,34 +4,51 @@
 // already uses for attribution.ts and audit-export.ts: the page itself
 // is exercised by the Playwright journey test instead.
 
+import { parseSort, type Sort, withSort } from './table-sort';
+
 export const CONSUMERS_PAGE_SIZE = 20;
+
+// The columns of the consumers table a reader can sort by.
+export const CONSUMER_COLUMNS = ['consumer', 'secrets', 'tokens'] as const;
+
+export type ConsumerColumn = (typeof CONSUMER_COLUMNS)[number];
 
 export interface ConsumersQuery {
 	page: number;
 	q: string;
+	sort?: Sort<ConsumerColumn>;
 }
 
-// parseConsumersQuery reads the consumers page's own page/q state back
-// out of a URL - the single source of truth for both, so a reload or a
+// parseConsumersQuery reads the consumers page's own page, q and sort back
+// out of a URL - the single source of truth for them, so a reload or a
 // shared link reproduces the same filtered page.
 export function parseConsumersQuery(url: URL): ConsumersQuery {
 	const pageParam = Number(url.searchParams.get('page'));
 	const page = Number.isInteger(pageParam) && pageParam > 0 ? pageParam : 1;
 	const q = url.searchParams.get('q') ?? '';
 
-	return { page, q };
+	const sort = parseSort(url.searchParams, CONSUMER_COLUMNS);
+
+	return { page, q, sort };
 }
 
-// consumersHref builds the href for a given page/filter combination,
+// consumersHref builds the href for a given page, filter and sort,
 // omitting a default page number or an empty filter rather than writing
 // every page link as a needlessly noisy URL.
-export function consumersHref(page: number, q: string): string {
-	const params = new URLSearchParams();
+export function consumersHref(
+	page: number,
+	q: string,
+	sort?: Sort<ConsumerColumn>,
+): string {
+	let params = new URLSearchParams();
 	if (q !== '') {
 		params.set('q', q);
 	}
 	if (page !== 1) {
 		params.set('page', String(page));
+	}
+	if (sort) {
+		params = withSort(params, sort);
 	}
 
 	const qs = params.toString();

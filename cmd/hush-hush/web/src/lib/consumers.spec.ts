@@ -159,3 +159,22 @@ describe('variantLabel', () => {
 		expect(label).not.toContain('c50');
 	});
 });
+
+describe('the consumers sort in the address', () => {
+	const read = (query: string) =>
+		parseConsumersQuery(new URL(`https://example.com/consumers?${query}`));
+
+	it('reads a sortable column and its order', () => {
+		expect(read('sort=secrets&order=desc').sort).toEqual({
+			column: 'secrets',
+			order: 'desc',
+		});
+		expect(read('sort=public_key').sort).toBeUndefined();
+	});
+
+	it('is kept by a link, next to the filter and the page', () => {
+		expect(consumersHref(2, 'home', { column: 'tokens', order: 'desc' })).toBe(
+			'/consumers?q=home&page=2&sort=tokens&order=desc',
+		);
+	});
+});

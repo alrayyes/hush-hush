@@ -165,6 +165,12 @@ survives a reload and can be linked. A link that only names a consumer
 `src/lib/settings-tabs.ts`, and the tabs themselves are
 `src/lib/components/ui/tabs/`, built on bits-ui.
 
+A table column that can be sorted has a `SortHeader.svelte` button, and the order
+is in the address (`?sort=secrets&order=desc`), so a reload or a shared link
+keeps it. The parsing and the ordering are in `src/lib/table-sort.ts`. The
+consumers API pages by name only, so a chosen order reads every matching consumer
+and cuts the pages in the browser.
+
 The three Settings lists (passkeys, bearer tokens, consumer tokens) page 10 at
 a time and each keeps its own page in the address (`passkey_page`, `token_page`,
 `consumer_token_page`), so paging one leaves the others where they are. They
