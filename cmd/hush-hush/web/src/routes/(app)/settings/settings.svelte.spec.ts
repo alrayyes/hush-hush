@@ -125,13 +125,50 @@ beforeEach(() => {
 const row = (screen: Awaited<ReturnType<typeof render>>, name: RegExp) =>
 	screen.getByRole('row', { name });
 
-test('a token the server calls active shows Active, Rotate and Revoke, whatever the browser clock says', async () => {
+// alrayyes/hush-hush#1132: a revoked or expired token says so under its expiry
+// date, so neither table spends a column on a word that reads Active on almost
+// every row.
+test('neither token table has a Status column', async () => {
+	const screen = await render(Settings, { data });
+
+	for (const description of [/live token/, /live read token/]) {
+		const table = row(screen, description).element().closest('table');
+		const headers = [...(table?.querySelectorAll('th') ?? [])].map((th) =>
+			th.textContent?.trim(),
+		);
+
+		expect(headers).not.toContain('Status');
+		expect(headers).toContain('Expires');
+	}
+});
+
+// alrayyes/hush-hush#1132: nobody acts on the minute a token was made or runs
+// out, so Created and Expires are dates. Last used keeps its time of day.
+test('token tables show Created and Expires as dates and Last used with its time', async () => {
+	const used = token({
+		id: 'used',
+		description: 'used token',
+		last_used_at: '2026-06-01T09:37:00Z',
+	});
+	const screen = await render(Settings, {
+		data: { ...data, tokens: [used] },
+	});
+	const cell = (label: string) =>
+		row(screen, /used token/)
+			.element()
+			.querySelector(`td[data-label="${label}"] time`)
+			?.textContent?.trim() ?? '';
+	const clock = /\d{1,2}[:.]\d{2}/;
+
+	expect(cell('Created')).not.toMatch(clock);
+	expect(cell('Expires')).not.toMatch(clock);
+	expect(cell('Last used')).toMatch(clock);
+});
+
+test('a token the server calls active shows Rotate and Revoke, whatever the browser clock says', async () => {
 	const screen = await render(Settings, { data });
 	const live = row(screen, /live token/);
 
-	await expect
-		.element(live.getByRole('cell', { name: 'Active' }))
-		.toBeVisible();
 	await expect
 		.element(live.getByRole('button', { name: 'Rotate' }))
 		.toBeVisible();
@@ -148,7 +185,7 @@ test('an expired token reads Expired and offers only Delete permanently', async 
 	const expired = row(screen, /expired token/);
 
 	await expect
-		.element(expired.getByRole('cell', { name: 'Expired' }))
+		.element(expired.getByText('Expired', { exact: true }))
 		.toBeVisible();
 	await expect
 		.element(expired.getByRole('button', { name: 'Delete permanently' }))
@@ -166,7 +203,7 @@ test('a revoked token reads Revoked and offers only Delete permanently', async (
 	const revoked = row(screen, /revoked token/);
 
 	await expect
-		.element(revoked.getByRole('cell', { name: 'Revoked' }))
+		.element(revoked.getByText('Revoked', { exact: true }))
 		.toBeVisible();
 	await expect
 		.element(revoked.getByRole('button', { name: 'Delete permanently' }))
@@ -226,13 +263,10 @@ test('a purge the server refuses is shown in the dialog and keeps it open', asyn
 });
 
 // The consumer token table is a second copy of the same markup (#536).
-test('a consumer token the server calls active shows Active, Rotate and Revoke, whatever the browser clock says', async () => {
+test('a consumer token the server calls active shows Rotate and Revoke, whatever the browser clock says', async () => {
 	const screen = await render(Settings, { data });
 	const live = row(screen, /live read token/);
 
-	await expect
-		.element(live.getByRole('cell', { name: 'Active' }))
-		.toBeVisible();
 	await expect
 		.element(live.getByRole('button', { name: 'Rotate' }))
 		.toBeVisible();
@@ -249,7 +283,7 @@ test('an expired consumer token reads Expired and offers only Delete permanently
 	const dead = row(screen, /dead read token/);
 
 	await expect
-		.element(dead.getByRole('cell', { name: 'Expired' }))
+		.element(dead.getByText('Expired', { exact: true }))
 		.toBeVisible();
 	await expect
 		.element(dead.getByRole('button', { name: 'Delete permanently' }))

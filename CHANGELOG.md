@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.38.8](https://github.com/alrayyes/hush-hush/compare/v3.38.7...v3.38.8) (2026-12-02)
+
+
+### Bug Fixes
+
+* bump github.com/modelcontextprotocol/go-sdk ([#1124](https://github.com/alrayyes/hush-hush/issues/1124)) ([94394ac](https://github.com/alrayyes/hush-hush/commit/94394ac04c736baf38f57cd4356bf04c7e5d94ef))
+
 ## [3.38.7](https://github.com/alrayyes/hush-hush/compare/v3.38.6...v3.38.7) (2026-12-01)
 
 

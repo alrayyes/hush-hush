@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatRemaining, formatTimestamp } from './datetime';
+import { formatDate, formatRemaining, formatTimestamp } from './datetime';
 
 describe('formatTimestamp', () => {
 	it('formats an ISO instant as a medium date + short time', () => {
@@ -18,6 +18,23 @@ describe('formatTimestamp', () => {
 				timeZone: 'UTC',
 			}),
 		).toBe('Jan 1, 2026, 12:00 AM');
+	});
+});
+
+describe('formatDate', () => {
+	it('formats an ISO instant as a medium date with no time', () => {
+		expect(
+			formatDate('2026-10-11T12:55:00Z', { locale: 'en-US', timeZone: 'UTC' }),
+		).toBe('Oct 11, 2026');
+	});
+
+	it('takes the day in the viewer timezone, not UTC', () => {
+		expect(
+			formatDate('2026-10-11T23:30:00Z', {
+				locale: 'en-US',
+				timeZone: 'Europe/Amsterdam',
+			}),
+		).toBe('Oct 12, 2026');
 	});
 });
 

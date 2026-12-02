@@ -22,7 +22,7 @@ import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
 import * as Dialog from '#lib/components/ui/dialog/index.js';
 import { Input } from '#lib/components/ui/input/index.js';
 import { Label } from '#lib/components/ui/label/index.js';
-import { formatTimestamp } from '#lib/datetime.js';
+import { formatDate, formatTimestamp } from '#lib/datetime.js';
 import Pager from '#lib/Pager.svelte';
 import { slicePage } from '#lib/pageMath.js';
 import {
@@ -34,8 +34,8 @@ import TokenCard from '#lib/TokenCard.svelte';
 import {
 	findDuplicateToken,
 	TTL_DAYS,
+	tokenIsDead,
 	tokenRemaining,
-	tokenStatusLabel,
 	ttlDaysToSeconds,
 } from '#lib/tokens.js';
 import { goto, invalidate } from '$app/navigation';
@@ -488,7 +488,7 @@ async function confirmPurgeConsumerToken() {
 						<dt class="text-text-muted">Added</dt>
 						<dd class="m-0">
 							<time datetime={credential.created_at} title={credential.created_at}>
-								{formatTimestamp(credential.created_at)}
+								{formatDate(credential.created_at)}
 							</time>
 						</dd>
 						<dt class="text-text-muted">Last used</dt>
@@ -537,10 +537,10 @@ async function confirmPurgeConsumerToken() {
 						<td data-label="Nickname">{credential.nickname ?? ''}</td>
 						<td data-label="Added">
 							<time datetime={credential.created_at} title={credential.created_at}>
-								{formatTimestamp(credential.created_at)}
+								{formatDate(credential.created_at)}
 							</time>
 						</td>
-						<td data-label="Last used">
+						<td data-label="Last used" class="whitespace-nowrap">
 							{#if credential.last_used_at}
 								<time datetime={credential.last_used_at} title={credential.last_used_at}>
 									{formatTimestamp(credential.last_used_at)}
@@ -549,21 +549,23 @@ async function confirmPurgeConsumerToken() {
 								never
 							{/if}
 						</td>
-						<td data-label="Actions" class="row-actions gap-3">
-							<Button
-								variant="outline"
-								size="sm"
-								onclick={() => openRename(credential.id, credential.nickname)}
-							>
-								Rename
-							</Button>
-							<Button
-								variant="destructive"
-								size="sm"
-								onclick={() => openDeleteCredential(credential.id)}
-							>
-								Delete
-							</Button>
+						<td data-label="Actions" class="row-actions">
+							<div class="flex flex-wrap items-center justify-end gap-3 lg:flex-nowrap">
+								<Button
+									variant="outline"
+									size="sm"
+									onclick={() => openRename(credential.id, credential.nickname)}
+								>
+									Rename
+								</Button>
+								<Button
+									variant="destructive"
+									size="sm"
+									onclick={() => openDeleteCredential(credential.id)}
+								>
+									Delete
+								</Button>
+							</div>
 						</td>
 					</tr>
 				{/each}
@@ -676,7 +678,6 @@ async function confirmPurgeConsumerToken() {
 					<th scope="col" class="px-4 py-3">Created</th>
 					<th scope="col" class="px-4 py-3">Expires</th>
 					<th scope="col" class="px-4 py-3">Last used</th>
-					<th scope="col" class="px-4 py-3">Status</th>
 					<th scope="col" class="px-4 py-3">Actions</th>
 				</tr>
 			</thead>
@@ -685,23 +686,27 @@ async function confirmPurgeConsumerToken() {
 					<tr>
 						<td data-label="Description">{token.description}</td>
 						<td data-label="Owner">{token.owner ?? 'cli'}</td>
-						<td data-label="Created">
+						<td data-label="Created" class="whitespace-nowrap">
 							<time datetime={token.created_at} title={token.created_at}>
-								{formatTimestamp(token.created_at)}
+								{formatDate(token.created_at)}
 							</time>
 						</td>
 						<!-- The cards show the same time left as a badge
 							(lib/TokenCard.svelte); e2e/layout-parity.ts fails if they drift
 							(alrayyes/hush-hush#577). -->
-						<td data-label="Expires">
+						<td data-label="Expires" class="whitespace-nowrap">
 							<time datetime={token.expires_at} title={token.expires_at}>
-								{formatTimestamp(token.expires_at)}
+								{formatDate(token.expires_at)}
 							</time>
-							{#if tokenRemaining(token) !== token.status}
-								<span class="block text-sm text-text-muted">{tokenRemaining(token)}</span>
+							{#if tokenRemaining(token)}
+								<span
+									class="block text-sm {tokenIsDead(token) ? 'text-error' : 'text-text-muted'}"
+								>
+									{tokenRemaining(token)}
+								</span>
 							{/if}
 						</td>
-						<td data-label="Last used">
+						<td data-label="Last used" class="whitespace-nowrap">
 							{#if token.last_used_at}
 								<time datetime={token.last_used_at} title={token.last_used_at}>
 									{formatTimestamp(token.last_used_at)}
@@ -710,25 +715,24 @@ async function confirmPurgeConsumerToken() {
 								never
 							{/if}
 						</td>
-						<td data-label="Status">
-							{tokenStatusLabel(token.status)}
-						</td>
-						<td data-label="Actions" class="row-actions gap-3">
-							{#if token.allowed_actions?.includes('rotate')}
-								<Button variant="outline" size="sm" onclick={() => openRotate(token.id)}>
-									Rotate
-								</Button>
-							{/if}
-							{#if token.allowed_actions?.includes('revoke')}
-								<Button variant="destructive" size="sm" onclick={() => openRevoke(token.id)}>
-									Revoke
-								</Button>
-							{/if}
-							{#if token.allowed_actions?.includes('purge')}
-								<Button variant="destructive" size="sm" onclick={() => openPurge(token.id)}>
-									Delete permanently
-								</Button>
-							{/if}
+						<td data-label="Actions" class="row-actions">
+							<div class="flex flex-wrap items-center justify-end gap-3 lg:flex-nowrap">
+								{#if token.allowed_actions?.includes('rotate')}
+									<Button variant="outline" size="sm" onclick={() => openRotate(token.id)}>
+										Rotate
+									</Button>
+								{/if}
+								{#if token.allowed_actions?.includes('revoke')}
+									<Button variant="destructive" size="sm" onclick={() => openRevoke(token.id)}>
+										Revoke
+									</Button>
+								{/if}
+								{#if token.allowed_actions?.includes('purge')}
+									<Button variant="destructive" size="sm" onclick={() => openPurge(token.id)}>
+										Delete permanently
+									</Button>
+								{/if}
+							</div>
 						</td>
 					</tr>
 				{/each}
@@ -884,37 +888,40 @@ async function confirmPurgeConsumerToken() {
 					<th scope="col" class="px-4 py-3">Created</th>
 					<th scope="col" class="px-4 py-3">Expires</th>
 					<th scope="col" class="px-4 py-3">Last used</th>
-					<th scope="col" class="px-4 py-3">Status</th>
 					<th scope="col" class="px-4 py-3">Actions</th>
 				</tr>
 			</thead>
 			<tbody>
 				{#each pagedConsumerTokens as token (token.id)}
 					<tr>
-						<td data-label="Consumer">{token.consumer}</td>
+						<td data-label="Consumer" class="whitespace-nowrap">{token.consumer}</td>
 						<td data-label="Description">
 							{token.description}
 							<span class="block text-xs text-text-muted">
 								ID <code data-testid="token-id" class="font-mono select-all">{token.id}</code>
 							</span>
 						</td>
-						<td data-label="Created">
+						<td data-label="Created" class="whitespace-nowrap">
 							<time datetime={token.created_at} title={token.created_at}>
-								{formatTimestamp(token.created_at)}
+								{formatDate(token.created_at)}
 							</time>
 						</td>
 						<!-- The cards show the same time left as a badge
 							(lib/TokenCard.svelte); e2e/layout-parity.ts fails if they drift
 							(alrayyes/hush-hush#577). -->
-						<td data-label="Expires">
+						<td data-label="Expires" class="whitespace-nowrap">
 							<time datetime={token.expires_at} title={token.expires_at}>
-								{formatTimestamp(token.expires_at)}
+								{formatDate(token.expires_at)}
 							</time>
-							{#if tokenRemaining(token) !== token.status}
-								<span class="block text-sm text-text-muted">{tokenRemaining(token)}</span>
+							{#if tokenRemaining(token)}
+								<span
+									class="block text-sm {tokenIsDead(token) ? 'text-error' : 'text-text-muted'}"
+								>
+									{tokenRemaining(token)}
+								</span>
 							{/if}
 						</td>
-						<td data-label="Last used">
+						<td data-label="Last used" class="whitespace-nowrap">
 							{#if token.last_used_at}
 								<time datetime={token.last_used_at} title={token.last_used_at}>
 									{formatTimestamp(token.last_used_at)}
@@ -923,37 +930,36 @@ async function confirmPurgeConsumerToken() {
 								never
 							{/if}
 						</td>
-						<td data-label="Status">
-							{tokenStatusLabel(token.status)}
-						</td>
-						<td data-label="Actions" class="row-actions gap-3">
-							{#if token.allowed_actions?.includes('rotate')}
-								<Button
-									variant="outline"
-									size="sm"
-									onclick={() => openRotateConsumerToken(token.id)}
-								>
-									Rotate
-								</Button>
-							{/if}
-							{#if token.allowed_actions?.includes('revoke')}
-								<Button
-									variant="destructive"
-									size="sm"
-									onclick={() => openRevokeConsumerToken(token.id)}
-								>
-									Revoke
-								</Button>
-							{/if}
-							{#if token.allowed_actions?.includes('purge')}
-								<Button
-									variant="destructive"
-									size="sm"
-									onclick={() => openPurgeConsumerToken(token.id)}
-								>
-									Delete permanently
-								</Button>
-							{/if}
+						<td data-label="Actions" class="row-actions">
+							<div class="flex flex-wrap items-center justify-end gap-3 lg:flex-nowrap">
+								{#if token.allowed_actions?.includes('rotate')}
+									<Button
+										variant="outline"
+										size="sm"
+										onclick={() => openRotateConsumerToken(token.id)}
+									>
+										Rotate
+									</Button>
+								{/if}
+								{#if token.allowed_actions?.includes('revoke')}
+									<Button
+										variant="destructive"
+										size="sm"
+										onclick={() => openRevokeConsumerToken(token.id)}
+									>
+										Revoke
+									</Button>
+								{/if}
+								{#if token.allowed_actions?.includes('purge')}
+									<Button
+										variant="destructive"
+										size="sm"
+										onclick={() => openPurgeConsumerToken(token.id)}
+									>
+										Delete permanently
+									</Button>
+								{/if}
+							</div>
 						</td>
 					</tr>
 				{/each}
