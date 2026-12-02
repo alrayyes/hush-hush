@@ -154,7 +154,8 @@ Sign in with a passkey, or register the first one.
 
 #### Secrets
 
-Every secret, who last touched it and when.
+Every secret, who last touched it and when. Select a column header to sort by
+it, and again to reverse the order.
 
 ![Secrets, light mode](docs/screenshots/secrets-light.png)
 ![Secrets, dark mode](docs/screenshots/secrets-dark.png)

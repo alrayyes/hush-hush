@@ -33,7 +33,7 @@ const Icon = $derived(
 );
 </script>
 
-<th scope="col" class="px-4 py-3" aria-sort={ariaSort}>
+<th scope="col" class="px-3 py-3 xl:px-4" aria-sort={ariaSort}>
 	<button
 		type="button"
 		class="inline-flex min-h-11 min-w-11 cursor-pointer items-center gap-1 border-0 bg-transparent p-0 font-semibold text-inherit focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"

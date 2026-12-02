@@ -96,3 +96,49 @@ test('the consumers table sorts from its headers and keeps the order', async ({
 		}
 	}
 });
+
+test('the Secrets table sorts from its headers and keeps the filter', async ({
+	page,
+	context,
+}) => {
+	const csrf = (await context.cookies()).find((c) => c.name === 'csrf_token');
+	const headers = { 'X-CSRF-Token': csrf?.value ?? '' };
+	const slugs = ['sorted_alpha', 'sorted_bravo'];
+	const consumer = 'sortable/secrets';
+
+	try {
+		for (const slug of slugs) {
+			const created = await page.request.post('/objects', {
+				headers,
+				data: { slug, value: await seal(slug), used_by: [consumer] },
+			});
+			expect(created.ok()).toBe(true);
+		}
+
+		await page.setViewportSize({ width: 1280, height: 900 });
+		await page.goto('/?used_by=sortable%2Fsecrets');
+		const id = page.getByRole('columnheader', { name: 'Id', exact: true });
+		const ids = page.locator('tbody tr td:first-child > span[title]');
+
+		await id.getByRole('button').click();
+		await expect(page).toHaveURL(/\?used_by=sortable%2Fsecrets&sort=id$/);
+		await id.getByRole('button').press('Enter');
+		await expect(page).toHaveURL(/&sort=id&order=desc$/);
+		await page.reload();
+		await expect(id).toHaveAttribute('aria-sort', 'descending');
+		await expect(ids).toHaveText(['sorted_bravo', 'sorted_alpha']);
+		await expectNoViolations(page);
+	} finally {
+		for (const slug of slugs) {
+			const removed = await page.request.delete(`/objects/${slug}`, {
+				headers,
+			});
+			expect([200, 204, 404]).toContain(removed.status());
+		}
+		const removed = await page.request.delete(
+			`/consumers/${encodeURIComponent(consumer)}`,
+			{ headers },
+		);
+		expect([200, 204, 404, 409]).toContain(removed.status());
+	}
+});

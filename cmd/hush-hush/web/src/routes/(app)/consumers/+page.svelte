@@ -344,8 +344,8 @@ async function confirmDelete() {
 					<SortHeader label="Consumer" order={orderOf('consumer')} onsort={() => sortBy('consumer')} />
 					<SortHeader label="Secrets" order={orderOf('secrets')} onsort={() => sortBy('secrets')} />
 					<SortHeader label="Tokens" order={orderOf('tokens')} onsort={() => sortBy('tokens')} />
-					<th scope="col" class="px-4 py-3">Public key</th>
-					<th scope="col" class="px-4 py-3">Actions</th>
+					<th scope="col" class="px-3 py-3 xl:px-4">Public key</th>
+					<th scope="col" class="px-3 py-3 xl:px-4">Actions</th>
 				</tr>
 			</thead>
 			<tbody>

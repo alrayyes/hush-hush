@@ -840,3 +840,89 @@ test('a consumer with no registered key is marked, and one with a key is not', a
 	await expect.poll(() => dialog.element().textContent).toContain('(no key)');
 	expect(dialog.element().textContent?.match(/\(no key\)/g)).toHaveLength(1);
 });
+
+// alrayyes/hush-hush#1131: every data column of the Secrets table sorts.
+const sortData = {
+	...data,
+	objects: [
+		{
+			...secret('bravo', ['zulu']),
+			description: 'second',
+			created_at: '2026-03-01T00:00:00Z',
+			updated_at: '2026-03-02T00:00:00Z',
+		},
+		{
+			...secret('alpha', ['mike']),
+			description: 'third',
+			created_at: '2026-01-01T00:00:00Z',
+			updated_at: '2026-05-02T00:00:00Z',
+		},
+		{
+			...secret('charlie', []),
+			description: 'first',
+			created_at: '2026-02-01T00:00:00Z',
+			updated_at: '2026-04-02T00:00:00Z',
+		},
+	],
+};
+const rowIds = (screen: { container: Element }) =>
+	[...screen.container.querySelectorAll('tbody tr td:first-child span[title]')]
+		.map((cell) => cell.getAttribute('title'))
+		.filter((title) => title !== null);
+
+test.each([
+	['', ['bravo', 'alpha', 'charlie']],
+	['?sort=id', ['alpha', 'bravo', 'charlie']],
+	['?sort=description', ['charlie', 'bravo', 'alpha']],
+	['?sort=tags', ['alpha', 'bravo', 'charlie']],
+	['?sort=tags&order=desc', ['bravo', 'alpha', 'charlie']],
+	['?sort=created', ['alpha', 'charlie', 'bravo']],
+	['?sort=updated&order=desc', ['alpha', 'charlie', 'bravo']],
+])('at %j the rows read %j', async (search, expected) => {
+	router.url = new URL(`http://localhost/${search}`);
+
+	const screen = await render(Overview, { data: sortData });
+
+	await expect.poll(() => rowIds(screen)).toEqual(expected);
+});
+
+test('every Secrets column but Actions has a sort button', async () => {
+	const screen = await render(Overview, { data: sortData });
+	const header = (name: string) =>
+		screen.getByRole('columnheader', { name, exact: true });
+
+	for (const name of ['Id', 'Description', 'Tags', 'Created', 'Updated']) {
+		await expect
+			.element(header(name).getByRole('button', { name }))
+			.toBeVisible();
+	}
+	expect(header('Actions').getByRole('button').query()).toBeNull();
+});
+
+test('a Secrets header asks for its order from page 1, keeping the filters', async () => {
+	router.url = new URL('http://localhost/?page=2&size=50&sort=created');
+	const screen = await render(Overview, {
+		data: { ...data, filters: { usedBy: ['a'] } },
+	});
+	const created = screen.getByRole('columnheader', {
+		name: 'Created',
+		exact: true,
+	});
+
+	await expect.element(created).toHaveAttribute('aria-sort', 'ascending');
+	await created.getByRole('button').click();
+
+	expect(router.goto).toHaveBeenCalledWith(
+		'/?used_by=a&size=50&sort=created&order=desc',
+		{ replace: true, reset: false },
+	);
+});
+
+test('paging and clearing the filters keep the order', async () => {
+	router.url = new URL('http://localhost/?sort=id&order=desc');
+	const screen = await render(Overview, { data });
+
+	await expect
+		.element(screen.getByRole('link', { name: 'Page 2' }))
+		.toHaveAttribute('href', '/?page=2&sort=id&order=desc');
+});

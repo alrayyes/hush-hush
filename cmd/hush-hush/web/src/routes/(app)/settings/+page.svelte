@@ -545,10 +545,10 @@ async function confirmPurgeConsumerToken() {
 			<table class="responsive-table hidden md:table">
 				<thead>
 					<tr>
-						<th scope="col" class="px-4 py-3">Nickname</th>
-						<th scope="col" class="px-4 py-3">Added</th>
-						<th scope="col" class="px-4 py-3">Last used</th>
-						<th scope="col" class="px-4 py-3">Actions</th>
+						<th scope="col" class="px-3 py-3 xl:px-4">Nickname</th>
+						<th scope="col" class="px-3 py-3 xl:px-4">Added</th>
+						<th scope="col" class="px-3 py-3 xl:px-4">Last used</th>
+						<th scope="col" class="px-3 py-3 xl:px-4">Actions</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -693,12 +693,12 @@ async function confirmPurgeConsumerToken() {
 			<table class="responsive-table hidden md:table">
 				<thead>
 					<tr>
-						<th scope="col" class="px-4 py-3">Description</th>
-						<th scope="col" class="px-4 py-3">Owner</th>
-						<th scope="col" class="px-4 py-3">Created</th>
-						<th scope="col" class="px-4 py-3">Expires</th>
-						<th scope="col" class="px-4 py-3">Last used</th>
-						<th scope="col" class="px-4 py-3">Actions</th>
+						<th scope="col" class="px-3 py-3 xl:px-4">Description</th>
+						<th scope="col" class="px-3 py-3 xl:px-4">Owner</th>
+						<th scope="col" class="px-3 py-3 xl:px-4">Created</th>
+						<th scope="col" class="px-3 py-3 xl:px-4">Expires</th>
+						<th scope="col" class="px-3 py-3 xl:px-4">Last used</th>
+						<th scope="col" class="px-3 py-3 xl:px-4">Actions</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -903,12 +903,12 @@ async function confirmPurgeConsumerToken() {
 			<table class="responsive-table hidden md:table">
 				<thead>
 					<tr>
-						<th scope="col" class="px-4 py-3">Consumer</th>
-						<th scope="col" class="px-4 py-3">Description</th>
-						<th scope="col" class="px-4 py-3">Created</th>
-						<th scope="col" class="px-4 py-3">Expires</th>
-						<th scope="col" class="px-4 py-3">Last used</th>
-						<th scope="col" class="px-4 py-3">Actions</th>
+						<th scope="col" class="px-3 py-3 xl:px-4">Consumer</th>
+						<th scope="col" class="px-3 py-3 xl:px-4">Description</th>
+						<th scope="col" class="px-3 py-3 xl:px-4">Created</th>
+						<th scope="col" class="px-3 py-3 xl:px-4">Expires</th>
+						<th scope="col" class="px-3 py-3 xl:px-4">Last used</th>
+						<th scope="col" class="px-3 py-3 xl:px-4">Actions</th>
 					</tr>
 				</thead>
 				<tbody>

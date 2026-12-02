@@ -32,6 +32,9 @@ import { detailChanges, needsReseal } from '#lib/object-details.js';
 import {
 	hasActiveFilters,
 	matchesFilters,
+	OBJECT_COLUMNS,
+	OBJECT_SORT_VALUES,
+	type ObjectColumn,
 	type ObjectFilters,
 	objectFiltersToSearch,
 	parsePage,
@@ -39,7 +42,9 @@ import {
 import Pager from '#lib/Pager.svelte';
 import { slicePage } from '#lib/pageMath.js';
 import { parsePageSize, SECRETS_SIZES } from '#lib/pageSize.js';
+import SortHeader from '#lib/SortHeader.svelte';
 import { resealValue, resolveRecipients, sealValue } from '#lib/sealing.js';
+import { nextSort, parseSort, type Sort, sortRows } from '#lib/table-sort.js';
 import {
 	filterByTag,
 	formatTags,
@@ -90,12 +95,42 @@ const filteredObjects = $derived(
 // The rows per page is the reader's choice (20, 50 or 100), kept in ?size=.
 const pageSize = $derived(parsePageSize(page.url.searchParams, SECRETS_SIZES));
 const currentPage = $derived(parsePage(page.url.searchParams));
+// The sort lives in the URL too. It orders the whole filtered list before the
+// page is cut from it.
+const sort = $derived(parseSort(page.url.searchParams, OBJECT_COLUMNS));
 const pagedObjects = $derived(
-	slicePage(filteredObjects, currentPage, pageSize),
+	slicePage(
+		sortRows(filteredObjects, sort, OBJECT_SORT_VALUES),
+		currentPage,
+		pageSize,
+	),
 );
 
+function orderOf(column: ObjectColumn) {
+	return sort?.column === column ? sort.order : undefined;
+}
+
+// searchFor is the page's address for these filters, keeping the order the
+// reader chose unless a new one is given.
+function searchFor(
+	filters: ObjectFilters,
+	n: number,
+	size: number,
+	order: Sort<ObjectColumn> | undefined = sort,
+): string {
+	return `/${objectFiltersToSearch(filters, n, size, order)}`;
+}
+
+// A new order starts at its first page, and replaces the history entry.
+function sortBy(column: ObjectColumn) {
+	void goto(searchFor(data.filters, 1, pageSize, nextSort(sort, column)), {
+		replace: true,
+		reset: false,
+	});
+}
+
 function pageHref(n: number): string {
-	return `/${objectFiltersToSearch(data.filters, n, pageSize)}`;
+	return searchFor(data.filters, n, pageSize);
 }
 
 // The text and tag filters are local state, not URL: narrowing the list sends
@@ -138,15 +173,13 @@ function applyFilters(event: SubmitEvent) {
 	if (filterCreatedBy) next.createdBy = filterCreatedBy;
 	if (filterCreatedSince) next.createdSince = filterCreatedSince;
 	if (filterUpdatedSince) next.updatedSince = filterUpdatedSince;
-	void goto(`/${objectFiltersToSearch(next, 1, pageSize)}`, { reset: false });
+	void goto(searchFor(next, 1, pageSize), { reset: false });
 }
 
 // A new size starts again at page 1, keeping the filters. It doesn't fetch the
 // list again: the page is cut from what is already loaded.
 function changePageSize(size: number) {
-	void goto(`/${objectFiltersToSearch(data.filters, 1, size)}`, {
-		reset: false,
-	});
+	void goto(searchFor(data.filters, 1, size), { reset: false });
 }
 
 // clearFilters resets the form and the URL, and the text and tag filters
@@ -158,9 +191,7 @@ function clearFilters() {
 	filterUpdatedSince = '';
 	query = '';
 	selectedTag = null;
-	void goto(`/${objectFiltersToSearch({ usedBy: [] }, 1, pageSize)}`, {
-		reset: false,
-	});
+	void goto(searchFor({ usedBy: [] }, 1, pageSize), { reset: false });
 }
 
 // Which card's copy button is showing its "Copied" state, and the timer
@@ -790,12 +821,12 @@ async function confirmDelete() {
 		<table class="responsive-table hidden md:table">
 			<thead>
 				<tr>
-					<th scope="col" class="px-4 py-3">Id</th>
-					<th scope="col" class="px-4 py-3">Description</th>
-					<th scope="col" class="px-4 py-3">Tags</th>
-					<th scope="col" class="px-4 py-3">Created</th>
-					<th scope="col" class="px-4 py-3">Updated</th>
-					<th scope="col" class="px-4 py-3">Actions</th>
+					<SortHeader label="Id" order={orderOf('id')} onsort={() => sortBy('id')} />
+					<SortHeader label="Description" order={orderOf('description')} onsort={() => sortBy('description')} />
+					<SortHeader label="Tags" order={orderOf('tags')} onsort={() => sortBy('tags')} />
+					<SortHeader label="Created" order={orderOf('created')} onsort={() => sortBy('created')} />
+					<SortHeader label="Updated" order={orderOf('updated')} onsort={() => sortBy('updated')} />
+					<th scope="col" class="px-3 py-3 xl:px-4">Actions</th>
 				</tr>
 			</thead>
 			<tbody>

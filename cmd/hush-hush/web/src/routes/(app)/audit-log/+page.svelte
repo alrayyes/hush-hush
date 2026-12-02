@@ -479,11 +479,11 @@ function exportCSV() {
 	<table class="responsive-table hidden md:table" aria-busy={loading}>
 		<thead>
 			<tr>
-				<th scope="col" class="px-4 py-3">Object</th>
-				<th scope="col" class="px-4 py-3">Action</th>
-				<th scope="col" class="px-4 py-3">Actor</th>
-				<th scope="col" class="px-4 py-3">Caller</th>
-				<th scope="col" class="px-4 py-3">IP</th>
+				<th scope="col" class="px-3 py-3 xl:px-4">Object</th>
+				<th scope="col" class="px-3 py-3 xl:px-4">Action</th>
+				<th scope="col" class="px-3 py-3 xl:px-4">Actor</th>
+				<th scope="col" class="px-3 py-3 xl:px-4">Caller</th>
+				<th scope="col" class="px-3 py-3 xl:px-4">IP</th>
 				<th
 					scope="col"
 					class="px-4 py-3"
