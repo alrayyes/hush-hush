@@ -4,9 +4,8 @@
 # than replacing it, so new upstream rules arrive with the version bump instead
 # of having to be copied in by hand.
 #
-# Nothing is allowlisted yet. A repo stamped from this template that finds it
-# needs one adds it here rather than reaching for an ignore comment — see
-# Ryankes.eu/main's .gitleaks.toml for the shape a real allowlist takes.
+# The rules allowlist nothing. The few false positives in test fixtures are
+# listed by fingerprint in .gitleaksignore.
 
 [extend]
 useDefault = true
