@@ -18,6 +18,8 @@ var (
 	errBeforeMustBeInteger = errors.New("before must be a positive integer")
 	errInvalidOrder        = errors.New("order must be asc or desc")
 	errInvalidLimit        = errors.New("limit must be an integer between 1 and 500")
+	errInvalidSort         = errors.New("sort must be object_id, action or actor")
+	errCursorMustBeInteger = errors.New("cursor must be a positive integer")
 )
 
 // AuditLogEntry is one entry in a queryAuditLog response. Matches
@@ -44,7 +46,7 @@ const (
 )
 
 // handleQueryAuditLog returns one page of audit log entries matching the
-// given filters, oldest first. Unauthenticated, same as the other read
+// given filters, oldest first unless sort or order say otherwise. Unauthenticated, same as the other read
 // paths - this is itself part of the audit trail's own value, not
 // something it needs to protect.
 func handleQueryAuditLog(s objectStore) http.HandlerFunc {
@@ -57,6 +59,12 @@ func handleQueryAuditLog(s objectStore) http.HandlerFunc {
 		}
 
 		rows, err := s.QueryAuditLog(r.Context(), filter)
+		if errors.Is(err, store.ErrUnknownAuditCursor) {
+			writeError(w, r, http.StatusBadRequest, store.ErrUnknownAuditCursor.Error())
+
+			return
+		}
+
 		if err != nil {
 			writeInternalError(w, r, err)
 
@@ -95,22 +103,8 @@ func auditLogFilterFrom(q url.Values) (store.AuditLogFilter, error) {
 		filter.To = t
 	}
 
-	var err error
-
-	if filter.After, err = parseAuditLogCursor(q.Get("after"), 0, errAfterMustBeInteger); err != nil {
+	if err := parseAuditLogPosition(q, &filter); err != nil {
 		return store.AuditLogFilter{}, err
-	}
-
-	if filter.Before, err = parseAuditLogCursor(q.Get("before"), 1, errBeforeMustBeInteger); err != nil {
-		return store.AuditLogFilter{}, err
-	}
-
-	switch q.Get("order") {
-	case "", "asc":
-	case "desc":
-		filter.Desc = true
-	default:
-		return store.AuditLogFilter{}, errInvalidOrder
 	}
 
 	if limit := q.Get("limit"); limit != "" {
@@ -125,8 +119,43 @@ func auditLogFilterFrom(q url.Values) (store.AuditLogFilter, error) {
 	return filter, nil
 }
 
-// parseAuditLogCursor parses an `after` or `before` value: empty means unset
-// (zero), otherwise an integer of at least min, or errInvalid.
+// parseAuditLogPosition sets the filter's order and the place in it to read
+// from: sort, order, cursor, after and before.
+func parseAuditLogPosition(q url.Values, filter *store.AuditLogFilter) error {
+	var err error
+
+	if filter.After, err = parseAuditLogCursor(q.Get("after"), 0, errAfterMustBeInteger); err != nil {
+		return err
+	}
+
+	if filter.Before, err = parseAuditLogCursor(q.Get("before"), 1, errBeforeMustBeInteger); err != nil {
+		return err
+	}
+
+	if filter.Cursor, err = parseAuditLogCursor(q.Get("cursor"), 1, errCursorMustBeInteger); err != nil {
+		return err
+	}
+
+	switch sort := store.AuditSort(q.Get("sort")); sort {
+	case "", store.AuditSortObjectID, store.AuditSortAction, store.AuditSortActor:
+		filter.Sort = sort
+	default:
+		return errInvalidSort
+	}
+
+	switch q.Get("order") {
+	case "", "asc":
+	case "desc":
+		filter.Desc = true
+	default:
+		return errInvalidOrder
+	}
+
+	return nil
+}
+
+// parseAuditLogCursor parses an `after`, `before` or `cursor` value: empty
+// means unset (zero), otherwise an integer of at least min, or errInvalid.
 func parseAuditLogCursor(raw string, minimum int64, errInvalid error) (int64, error) {
 	if raw == "" {
 		return 0, nil
