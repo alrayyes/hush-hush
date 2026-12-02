@@ -31,7 +31,9 @@ info:
     sets a new `PUBLIC_URL` environment variable (see the server's own
     README) - unset, every `/auth/*` endpoint responds with a
     configuration error rather than guessing a host from request headers.
+  # x-release-please-start-version
   version: 3.38.7
+  # x-release-please-end-version
   contact:
     name: Hush Hush
     url: https://github.com/alrayyes/hush-hush

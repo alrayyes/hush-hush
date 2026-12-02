@@ -16,9 +16,8 @@
       ],
       "extra-files": [
         {
-          "type": "yaml",
-          "path": "api/openapi.yaml",
-          "jsonpath": "$.info.version"
+          "type": "generic",
+          "path": "api/openapi.yaml"
         }
       ]
     }
