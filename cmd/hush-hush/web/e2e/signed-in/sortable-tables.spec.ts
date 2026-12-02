@@ -208,3 +208,91 @@ test('a Settings table sorts from its headers and stays on its tab', async ({
 		}
 	}
 });
+
+test('the audit log sorts its loaded rows and keeps the server order apart', async ({
+	page,
+	context,
+}) => {
+	const csrf = (await context.cookies()).find((c) => c.name === 'csrf_token');
+	const headers = { 'X-CSRF-Token': csrf?.value ?? '' };
+	// Created out of name order, so newest first isn't already sorted by name.
+	const secrets = ['sortlog_bravo', 'sortlog_charlie', 'sortlog_alpha'];
+
+	try {
+		for (const slug of secrets) {
+			const created = await page.request.post('/objects', {
+				headers,
+				data: { slug, value: await seal(slug) },
+			});
+			expect(created.ok(), await created.text()).toBe(true);
+		}
+
+		await page.setViewportSize({ width: 1280, height: 900 });
+		await page.goto('/audit-log');
+		const header = (name: string) =>
+			page.getByRole('columnheader', { name, exact: true });
+		const objects = page.locator('tbody tr td:first-child');
+		// The log is shared with the other journeys, so what is checked is that
+		// the rows on the page are in order, not which rows they are.
+		const inNameOrder = async () => {
+			const shown = (await objects.allTextContents()).map((t) => t.trim());
+
+			return (
+				shown.length > 2 &&
+				shown.every((t, i) => i === 0 || shown[i - 1].localeCompare(t) <= 0)
+			);
+		};
+		await expect(
+			page.getByText(
+				'Timestamp sorts all entries. Object, Action and Actor sort only the rows loaded on this page.',
+			),
+		).toBeVisible();
+
+		const byObject = header('Object').getByRole('button');
+		await header('Action').getByRole('button').focus();
+		await page.keyboard.press('Shift+Tab');
+		await expect(byObject).toBeFocused();
+		await expect(byObject).toHaveCSS('outline-style', 'solid');
+		await page.keyboard.press('Enter');
+		await expect(page).toHaveURL(/\/audit-log\?sort=object$/);
+		await expect(header('Object')).toHaveAttribute('aria-sort', 'ascending');
+		await expect.poll(inNameOrder).toBe(true);
+
+		await page.reload();
+		await expect(header('Object')).toHaveAttribute('aria-sort', 'ascending');
+		await expect.poll(inNameOrder).toBe(true);
+
+		const byTime = header('Timestamp').getByRole('button');
+		await byTime.click();
+		await expect(page).toHaveURL(/\/audit-log$/);
+		await expect(header('Timestamp')).toHaveAttribute(
+			'aria-sort',
+			'descending',
+		);
+		await byTime.click();
+		await expect(page).toHaveURL(/\/audit-log\?time=asc$/);
+		await page.reload();
+		await expect(header('Timestamp')).toHaveAttribute('aria-sort', 'ascending');
+		await expect(
+			page.getByRole('group', { name: 'Query with curl' }),
+		).toContainText('order=asc');
+		await expectTouchTargets([byObject, byTime]);
+		await expectNoViolations(page);
+
+		await page.setViewportSize({ width: 768, height: 900 });
+		expect(
+			await page.evaluate(
+				() =>
+					document.documentElement.scrollWidth <=
+					document.documentElement.clientWidth,
+			),
+		).toBe(true);
+	} finally {
+		for (const slug of secrets) {
+			const removed = await page.request.delete(`/objects/${slug}`, {
+				headers,
+			});
+			expect([200, 204, 404]).toContain(removed.status());
+		}
+	}
+});

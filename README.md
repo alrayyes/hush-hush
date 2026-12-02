@@ -179,7 +179,9 @@ sort by it, and again to reverse the order.
 
 #### Audit log
 
-Every create, read and delete, filterable and exportable.
+Every create, read and delete, filterable and exportable. Select the Timestamp
+header to flip the order of the whole log. The Object, Action and Actor headers
+sort only the rows loaded on the page.
 
 ![Audit log, light mode](docs/screenshots/audit-log-light.png)
 ![Audit log, dark mode](docs/screenshots/audit-log-dark.png)

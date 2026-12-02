@@ -8,12 +8,14 @@ vi.mock('#lib/api.js', () => ({
 import { queryAuditLog, queryAuditLogFilterOptions } from '#lib/api.js';
 import { load } from './+page';
 
-const loadPage = () =>
+const loadPage = (search = '') =>
 	load({
-		url: new URL('http://hush.test/audit-log'),
+		url: new URL(`http://hush.test/audit-log${search}`),
 	} as never) as unknown as Promise<{
 		entries: unknown[];
 		filterOptions: unknown;
+		order: string;
+		sort: unknown;
 	}>;
 
 describe('audit log load', () => {
@@ -55,5 +57,22 @@ describe('audit log load', () => {
 		});
 
 		await expect(loadPage()).rejects.toThrow('internal error');
+	});
+
+	// alrayyes/hush-hush#1131: a reload keeps both the server's order and the
+	// column the loaded rows were sorted by.
+	it('asks for the order the address names and hands on the column sort', async () => {
+		vi.mocked(queryAuditLog).mockResolvedValue([]);
+		vi.mocked(queryAuditLogFilterOptions).mockResolvedValue({
+			object_ids: [],
+			actors: [],
+			callers: [],
+		});
+
+		const data = await loadPage('?time=asc&sort=action&order=desc');
+
+		expect(queryAuditLog).toHaveBeenCalledWith({ order: 'asc', limit: 26 });
+		expect(data.order).toBe('asc');
+		expect(data.sort).toEqual({ column: 'action', order: 'desc' });
 	});
 });

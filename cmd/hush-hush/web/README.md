@@ -157,6 +157,10 @@ bar appears once the list outgrows the smallest option, and stays when one page
 holds everything, so a size picked too big can be undone. The other lists offer
 no choice.
 
+The audit log is paged by cursor, so the address holds its two orders apart.
+`?time=asc` is the server's own order over the whole log, and `?sort=` with
+`?order=` sorts the loaded rows on top of it (`src/lib/audit-sort.ts`).
+
 Settings shows one list at a time, behind three tabs: passkeys, bearer tokens,
 and consumer tokens. The address says which (`?tab=tokens` or
 `?tab=consumer-tokens`, and no value or an unknown one means passkeys), so a tab
