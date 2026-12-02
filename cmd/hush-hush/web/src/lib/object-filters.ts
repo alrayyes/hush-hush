@@ -1,6 +1,7 @@
 import type { ObjectMetadata } from './api';
 import { actorName } from './attribution';
 import { SECRETS_SIZES } from './pageSize';
+import { type Sort, type SortValue, withSort } from './table-sort';
 
 // The secrets overview's filters that live in the URL, so a filtered view
 // survives a reload and can be shared. Text and tag stay local state.
@@ -43,15 +44,42 @@ export function parsePage(params: Pick<URLSearchParams, 'get'>): number {
 	return Number.isInteger(page) && page >= 1 ? page : 1;
 }
 
-// objectFiltersToSearch is the query string for a filter set, a page and a page
-// size: '' when none is set, otherwise starting with '?'. Page 1 and the default
-// size have no parameter.
+// The columns of the Secrets table a reader can sort by, and what each one
+// compares.
+export const OBJECT_COLUMNS = [
+	'id',
+	'description',
+	'tags',
+	'created',
+	'updated',
+] as const;
+
+export type ObjectColumn = (typeof OBJECT_COLUMNS)[number];
+
+const time = (timestamp: string | undefined) =>
+	timestamp ? new Date(timestamp).getTime() : undefined;
+
+export const OBJECT_SORT_VALUES: Record<
+	ObjectColumn,
+	(object: ObjectMetadata) => SortValue
+> = {
+	id: (object) => object.slug,
+	description: (object) => object.description || undefined,
+	tags: (object) => object.tags.join(', ') || undefined,
+	created: (object) => time(object.created_at),
+	updated: (object) => time(object.updated_at),
+};
+
+// objectFiltersToSearch is the query string for a filter set, a page, a page
+// size and a sort: '' when none is set, otherwise starting with '?'. Page 1 and
+// the default size have no parameter.
 export function objectFiltersToSearch(
 	filters: ObjectFilters,
 	page = 1,
 	size: number = SECRETS_SIZES[0],
+	sort?: Sort<ObjectColumn>,
 ): string {
-	const params = new URLSearchParams();
+	let params = new URLSearchParams();
 
 	for (const name of filters.usedBy) params.append('used_by', name);
 	if (filters.createdBy) params.set('created_by', filters.createdBy);
@@ -60,6 +88,7 @@ export function objectFiltersToSearch(
 
 	if (page > 1) params.set('page', String(page));
 	if (size !== SECRETS_SIZES[0]) params.set('size', String(size));
+	if (sort) params = withSort(params, sort);
 
 	const search = params.toString();
 

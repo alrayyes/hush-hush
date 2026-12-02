@@ -179,3 +179,14 @@ describe('objectFiltersToSearch with a page size', () => {
 		expect(objectFiltersToSearch(none, 3, 100)).toBe('?page=3&size=100');
 	});
 });
+
+describe('objectFiltersToSearch with a sort', () => {
+	it('keeps the sort after the filters and the page', () => {
+		expect(
+			objectFiltersToSearch({ usedBy: ['a'] }, 2, 20, {
+				column: 'updated',
+				order: 'desc',
+			}),
+		).toBe('?used_by=a&page=2&sort=updated&order=desc');
+	});
+});

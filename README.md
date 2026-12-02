@@ -154,7 +154,9 @@ Sign in with a passkey, or register the first one.
 
 #### Secrets
 
-Every secret, who last touched it and when.
+Every secret, who last touched it and when. On a wider screen, where the list
+is a table, select a column header to sort by it, and again to reverse the
+order. A phone shows cards with no headers, in the order its address asks for.
 
 ![Secrets, light mode](docs/screenshots/secrets-light.png)
 ![Secrets, dark mode](docs/screenshots/secrets-dark.png)
@@ -170,22 +172,26 @@ consumers and recent activity.
 #### Consumers
 
 The age public keys that can read secrets. Register or replace a
-consumer's key here.
+consumer's key here. On a wider screen, select the Consumer, Secrets or Tokens
+column header to sort by it, and again to reverse the order.
 
 ![Consumers, light mode](docs/screenshots/consumers-light.png)
 ![Consumers, dark mode](docs/screenshots/consumers-dark.png)
 
 #### Audit log
 
-Every create, read and delete, filterable and exportable.
+Every create, read and delete, filterable and exportable. On a wider screen,
+select the Timestamp header to flip the order of the whole log. The Object,
+Action and Actor headers sort only the rows loaded on the page.
 
 ![Audit log, light mode](docs/screenshots/audit-log-light.png)
 ![Audit log, dark mode](docs/screenshots/audit-log-dark.png)
 
 #### Settings
 
-Passkeys, bearer tokens, and consumer tokens, each on its own tab. The pictures
-show the passkeys tab.
+Passkeys, bearer tokens, and consumer tokens, each on its own tab. On a wider
+screen, select a column header to sort a list by it, and again to reverse the
+order. The pictures show the passkeys tab.
 
 ![Settings, light mode](docs/screenshots/settings-light.png)
 ![Settings, dark mode](docs/screenshots/settings-dark.png)

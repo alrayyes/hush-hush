@@ -49,6 +49,8 @@ const data = {
 	entries: newestFirst,
 	hasMore: false,
 	size: 25,
+	order: 'desc' as const,
+	sort: undefined,
 	filterOptions: { object_ids: [], actors: [], callers: [] },
 };
 
@@ -544,4 +546,173 @@ test('the curl command names the log, and Copy command writes all of it', async 
 	await screen.getByRole('button', { name: 'Copy command' }).click();
 
 	await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(shown));
+});
+
+// alrayyes/hush-hush#1131: Object, Action and Actor order the rows loaded, in
+// the browser; Timestamp stays the server's order over the whole log.
+const mixed = {
+	...data,
+	hasMore: true,
+	entries: [entry(3, 'bravo'), entry(2, 'charlie'), entry(1, 'alpha')],
+};
+const objects = (screen: Awaited<ReturnType<typeof render>>) =>
+	[...screen.container.querySelectorAll('tbody tr td:first-child')].map(
+		(cell) => cell.textContent?.trim(),
+	);
+const column = (screen: Awaited<ReturnType<typeof render>>, name: string) =>
+	screen.getByRole('columnheader', { name, exact: true });
+const lastAddress = () =>
+	(stub.replaceState.mock.lastCall?.[0] as URL | undefined)?.search;
+
+test('the page says which sort covers what', async () => {
+	const screen = await render(AuditLog, { data });
+
+	await expect
+		.element(
+			screen.getByText(
+				'Timestamp sorts all entries. Object, Action and Actor sort only the rows loaded on this page.',
+			),
+		)
+		.toBeInTheDocument();
+});
+
+test('a column header orders the loaded rows without fetching, and says so in the address', async () => {
+	const screen = await render(AuditLog, { data: mixed });
+
+	await column(screen, 'Object').getByRole('button').click();
+
+	await expect
+		.poll(() => objects(screen))
+		.toEqual(['alpha', 'bravo', 'charlie']);
+	await expect
+		.element(column(screen, 'Object'))
+		.toHaveAttribute('aria-sort', 'ascending');
+	await expect
+		.element(column(screen, 'Timestamp'))
+		.not.toHaveAttribute('aria-sort');
+	expect(lastAddress()).toBe('?sort=object');
+
+	await column(screen, 'Object').getByRole('button').click();
+
+	await expect
+		.poll(() => objects(screen))
+		.toEqual(['charlie', 'bravo', 'alpha']);
+	expect(lastAddress()).toBe('?sort=object&order=desc');
+	expect(stub.queryAuditLog).not.toHaveBeenCalled();
+});
+
+test('Caller and IP have no button', async () => {
+	const screen = await render(AuditLog, { data });
+
+	for (const name of ['Caller', 'IP']) {
+		expect(column(screen, name).getByRole('button').query()).toBeNull();
+	}
+});
+
+test("Timestamp over a column sort goes back to the server's order without flipping it", async () => {
+	const screen = await render(AuditLog, { data: mixed });
+	await column(screen, 'Action').getByRole('button').click();
+	await column(screen, 'Object').getByRole('button').click();
+
+	await orderButton(screen).click();
+
+	await expect
+		.poll(() => objects(screen))
+		.toEqual(['bravo', 'charlie', 'alpha']);
+	await expect
+		.element(column(screen, 'Timestamp'))
+		.toHaveAttribute('aria-sort', 'descending');
+	expect(lastAddress()).toBe('');
+	expect(stub.queryAuditLog).not.toHaveBeenCalled();
+});
+
+test('paging onward under a column sort takes the cursor from the server order', async () => {
+	stub.queryAuditLog.mockResolvedValue([]);
+	const screen = await render(AuditLog, { data: mixed });
+	await column(screen, 'Object').getByRole('button').click();
+
+	await screen.getByRole('button', { name: 'Older' }).click();
+
+	// Sorted, the last row is charlie (id 2); the oldest loaded is id 1.
+	await vi.waitFor(() =>
+		expect(stub.queryAuditLog).toHaveBeenCalledWith(
+			expect.objectContaining({ before: 1 }),
+		),
+	);
+});
+
+test('a page opened on a sorted address shows that order', async () => {
+	const screen = await render(AuditLog, {
+		data: {
+			...mixed,
+			order: 'asc' as const,
+			sort: { column: 'object' as const, order: 'desc' as const },
+		},
+	});
+
+	await expect
+		.poll(() => objects(screen))
+		.toEqual(['charlie', 'bravo', 'alpha']);
+	const curl = screen.getByRole('group', { name: 'Query with curl' });
+	expect(curl.element().textContent).toContain('order=asc');
+});
+
+test('a failed order change leaves the address on the order the table shows', async () => {
+	stub.queryAuditLog.mockRejectedValueOnce(new Error('network'));
+	const screen = await render(AuditLog, { data });
+
+	await orderButton(screen).click();
+
+	await expect.element(screen.getByRole('alert')).toBeVisible();
+	expect(lastAddress()).toBe('');
+});
+
+// The address is global: a read that fails after the reader has left must not
+// rewrite the page they are on now.
+test('a read that fails after the page is gone leaves the address alone', async () => {
+	const read = held<never>();
+	stub.queryAuditLog.mockReturnValueOnce(read.promise);
+	const screen = await render(AuditLog, { data });
+	await orderButton(screen).click();
+	await vi.waitFor(() => expect(stub.queryAuditLog).toHaveBeenCalled());
+	const writes = stub.replaceState.mock.calls.length;
+
+	await screen.unmount();
+	read.reject(new Error('network'));
+	await new Promise((resolve) => setTimeout(resolve, 50));
+
+	expect(stub.replaceState).toHaveBeenCalledTimes(writes);
+});
+
+// Back, forward and links reach a page that stays mounted through
+// afterNavigate, so the column sort and the server order follow the address.
+test('following a link to a column sort reorders the rows without fetching', async () => {
+	const screen = await render(AuditLog, { data: mixed });
+	const onNavigate = stub.afterNavigate.mock.calls[0]?.[0];
+
+	onNavigate({
+		to: { url: new URL('http://localhost/audit-log?sort=object') },
+	});
+
+	await expect
+		.poll(() => objects(screen))
+		.toEqual(['alpha', 'bravo', 'charlie']);
+	expect(stub.queryAuditLog).not.toHaveBeenCalled();
+});
+
+test('following a link to the other time order reads in that order', async () => {
+	stub.queryAuditLog.mockResolvedValue(oldestFirst);
+	const screen = await render(AuditLog, { data });
+	const onNavigate = stub.afterNavigate.mock.calls[0]?.[0];
+
+	onNavigate({ to: { url: new URL('http://localhost/audit-log?time=asc') } });
+
+	await vi.waitFor(() =>
+		expect(stub.queryAuditLog).toHaveBeenCalledWith(
+			expect.objectContaining({ order: 'asc' }),
+		),
+	);
+	await expect
+		.element(screen.getByRole('columnheader', { name: 'Timestamp' }))
+		.toHaveAttribute('aria-sort', 'ascending');
 });
