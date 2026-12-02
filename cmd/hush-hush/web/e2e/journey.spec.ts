@@ -1195,7 +1195,9 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		.click();
 
 	const consumerTokenRow = page.getByRole('row', { name: /ci-runner/ });
-	await expect(consumerTokenRow.getByRole('cell').nth(5)).toHaveText('Active');
+	await expect(page.getByRole('columnheader', { name: 'Status' })).toHaveCount(
+		0,
+	);
 
 	// alrayyes/hush-hush#710: two tokens for one consumer and description
 	// differ only by id, so the table shows it. A second one is minted
@@ -1312,7 +1314,6 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		ids: ['ci-runner'],
 		facts: {
 			description: { pattern: /deploy read token for ci-runner/ },
-			status: { pattern: /Active/ },
 			'created and expires': { pattern: TIMESTAMP, times: 2 },
 			'last used': { pattern: /never/ },
 			'time left': { pattern: /\d+d left/ },
@@ -1332,7 +1333,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		.getByRole('listitem')
 		.filter({ hasText: 'ci-runner' });
 	await expect(consumerTokenCard).toBeVisible();
-	await expect(consumerTokenCard).toContainText('Active');
+	await expect(consumerTokenCard).not.toContainText('Active');
 	await expect(consumerTokenCard.getByTestId('ttl-badge')).toHaveText(
 		/^(29|30)d left$/,
 	);
@@ -1383,7 +1384,9 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		.getByRole('alertdialog', { name: 'Revoke this token?' })
 		.getByRole('button', { name: 'Revoke', exact: true })
 		.click();
-	await expect(consumerTokenRow.getByRole('cell').nth(5)).toHaveText('Revoked');
+	await expect(consumerTokenRow.getByRole('cell').nth(3)).toContainText(
+		'Revoked',
+	);
 	await expect(
 		consumerTokenRow.getByRole('button', { name: 'Rotate' }),
 	).toHaveCount(0);

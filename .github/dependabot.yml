@@ -88,6 +88,13 @@ updates:
         update-types: [minor, patch]
       major:
         update-types: [major]
+      # A digest-only bump of an unchanged tag has no semver level, so the two
+      # groups above never match it. A dependency joins the first group it
+      # matches, so this one comes last. group-by puts one image's directories
+      # in a single pull request instead of one per directory (#1139).
+      digest-only:
+        patterns: ["*"]
+        group-by: dependency-name
   # compose.yaml pins the published image by tag and digest, and this is what
   # keeps that pin current. compose.build.yaml names only a local build.
   - package-ecosystem: docker-compose
@@ -129,3 +136,8 @@ updates:
       hook-tools-major:
         patterns: ["*"]
         update-types: [major]
+      # Digest-only bumps have no semver level, so neither group above matches
+      # them; this one comes last and keeps each image in its own pull request.
+      hook-tools-digest:
+        patterns: ["*"]
+        group-by: dependency-name

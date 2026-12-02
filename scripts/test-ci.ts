@@ -189,6 +189,8 @@ const cases: [path: string, expected: string[]][] = [
 		[...GO, "container-integration", "dockerfile", "goreleaser", "ci-config"],
 	],
 	["scripts/test-hook-tool.sh", ["ci-config"]],
+	["scripts/check-image-pins.sh", ["ci-config"]],
+	["scripts/test-check-image-pins.sh", ["ci-config"]],
 	// One pin file per tool image. A bump runs the job that image runs, and the
 	// pipeline-wiring test, which reads the pins.
 	[".github/golang/Dockerfile", [...GO, "container-integration", "ci-config"]],
@@ -561,6 +563,50 @@ for (const file of spelled) {
 // `Packages` line would make the check depend on a download again.
 if (/^[ \t]*Packages[ \t]*=/m.test(await read(".vale.ini")))
 	fail(".vale.ini: has a Packages line, but the Vale image carries the styles");
+
+// ---- 6. Dependabot groups multi-directory Docker entries --------------------
+
+// A digest-only bump of an unchanged tag has no semver level, so a group that
+// sets `update-types` never matches it and Dependabot raises one pull request
+// per directory (#1121: each one red alone, because the guards in section 4
+// and 5 want every copy of an image to agree). A dependency joins the first
+// group it matches, so the last group of a multi-directory `docker` entry has
+// to be a catch-all: `patterns: ["*"]` with no `update-types`, and `group-by:
+// dependency-name` so one image's directories share a pull request.
+// https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference
+type DependabotEntry = {
+	"package-ecosystem": string;
+	directory?: string;
+	directories?: string[];
+	groups?: Record<
+		string,
+		{
+			patterns?: string[];
+			"update-types"?: string[];
+			"group-by"?: string;
+			"applies-to"?: string;
+		}
+	>;
+};
+const dependabot = Bun.YAML.parse(await read(".github/dependabot.yml")) as {
+	updates: DependabotEntry[];
+};
+for (const entry of dependabot.updates) {
+	if (entry["package-ecosystem"] !== "docker") continue;
+	const dirs = entry.directories ?? [];
+	if (dirs.length < 2) continue;
+	const groups = Object.entries(entry.groups ?? {});
+	const last = groups[groups.length - 1]?.[1];
+	if (
+		!last ||
+		!last.patterns?.includes("*") ||
+		last["update-types"] !== undefined ||
+		last["group-by"] !== "dependency-name"
+	)
+		fail(
+			`dependabot.yml: docker entry for ${dirs.join(", ")} needs a last group with patterns ["*"], no update-types and group-by: dependency-name, or a digest-only bump lands as one red pull request per directory`,
+		);
+}
 
 // ---- result -----------------------------------------------------------------
 

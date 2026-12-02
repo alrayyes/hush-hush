@@ -374,21 +374,23 @@ async function confirmDelete() {
 								<span class="text-text-muted">not registered</span>
 							{/if}
 						</td>
-						<td data-label="Actions" class="row-actions gap-3">
-							<Button variant="outline" size="sm" onclick={() => openRename(consumer)}>
-								Rename
-							</Button>
-							<Button
-								variant="outline"
-								size="sm"
-								aria-label="{consumer.public_key ? 'Replace' : 'Set'} key for {consumer.name}"
-								onclick={() => openKey(consumer)}
-							>
-								{consumer.public_key ? 'Replace key' : 'Set key'}
-							</Button>
-							<Button variant="destructive" size="sm" onclick={() => openDelete(consumer)}>
-								Delete
-							</Button>
+						<td data-label="Actions" class="row-actions">
+							<div class="flex flex-wrap items-center justify-end gap-3 lg:flex-nowrap">
+								<Button variant="outline" size="sm" onclick={() => openRename(consumer)}>
+									Rename
+								</Button>
+								<Button
+									variant="outline"
+									size="sm"
+									aria-label="{consumer.public_key ? 'Replace' : 'Set'} key for {consumer.name}"
+									onclick={() => openKey(consumer)}
+								>
+									{consumer.public_key ? 'Replace key' : 'Set key'}
+								</Button>
+								<Button variant="destructive" size="sm" onclick={() => openDelete(consumer)}>
+									Delete
+								</Button>
+							</div>
 						</td>
 					</tr>
 				{/each}

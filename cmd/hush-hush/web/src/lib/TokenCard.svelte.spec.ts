@@ -26,7 +26,11 @@ test('a token the server calls active keeps Rotate and Revoke when the browser c
 		...handlers,
 	});
 
-	await expect.element(screen.getByText('Active')).toBeVisible();
+	// alrayyes/hush-hush#1132: the badge carries a dead token's state, so a
+	// live one has no status line repeating Active.
+	await expect
+		.element(screen.getByText('Active', { exact: true }))
+		.not.toBeInTheDocument();
 	await expect
 		.element(screen.getByRole('button', { name: 'Rotate' }))
 		.toBeVisible();
@@ -47,7 +51,7 @@ test('a token the server calls expired offers only Delete permanently', async ()
 
 	await expect
 		.element(screen.getByTestId('ttl-badge'))
-		.toHaveTextContent('expired');
+		.toHaveTextContent('Expired');
 	await expect
 		.element(screen.getByRole('button', { name: 'Delete permanently' }))
 		.toBeVisible();

@@ -11,7 +11,7 @@
     "lint:prose": "./scripts/lint-prose.sh",
     "lint:spectral": "spectral lint api/openapi.yaml",
     "prepare": "lefthook install",
-    "test:ci": "bun scripts/test-ci.ts && bash scripts/test-build-reports.sh && sh scripts/test-hook-tool.sh"
+    "test:ci": "bun scripts/test-ci.ts && bash scripts/test-build-reports.sh && sh scripts/test-hook-tool.sh && sh scripts/test-check-image-pins.sh && sh scripts/check-image-pins.sh"
   },
   "overrides": {
     "katex": "0.19.0",
@@ -19,18 +19,18 @@
     "smol-toml": "1.9.0"
   },
   "devDependencies": {
-    "@commitlint/cli": "21.2.4",
-    "@commitlint/config-conventional": "21.2.4",
-    "@redocly/cli": "2.83.0",
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "@redocly/cli": "2.84.0",
     "@stoplight/spectral-cli": "6.17.1",
     "@stoplight/spectral-owasp-ruleset": "2.0.1",
-    "lefthook": "2.2.2",
+    "lefthook": "2.2.4",
     "markdownlint-cli2": "0.24.2",
     "picomatch": "4.0.7",
     "prettier": "3.10.1",
     "sort-package-json": "4.1.0"
   },
-  "packageManager": "bun@1.3.14",
+  "packageManager": "bun@1.4.5",
   "trustedDependencies": [
     "lefthook"
   ]

@@ -18,8 +18,10 @@ for whoever runs it.
   `scripts/hook-tool.sh` (or `scripts/vale.sh` and `scripts/lint-mechanics.sh`)
   reads it. A hook fails and says so when Docker is missing; there is no
   fallback to a tool on your `PATH` or a download. The Go image matches the
-  Dockerfile's builder, and `bun run test:ci` fails when they differ.
-- **[bun](https://bun.sh) 1.3.x** for the tooling that isn't Go — commitlint,
+  Dockerfile's builder, and `bun run test:ci` fails when they differ. So does
+  `scripts/check-image-pins.sh`, which fails when one image, or the bun in the
+  workflows and `packageManager`, is pinned at two versions anywhere.
+- **[bun](https://bun.sh) 1.4.x** for the tooling that isn't Go — commitlint,
   Prettier, markdownlint, [Redocly](https://redocly.com/docs/cli), and the
   [lefthook](https://lefthook.dev) that runs the git hooks. There's a
   `package.json`, but the project isn't JavaScript; it exists only so those
@@ -136,6 +138,15 @@ version the audit and release jobs set up against the `Dockerfile`, and the
 or a filter, add a case for it. A job reads more than its name suggests, which
 is how `.editorconfig` went unlisted for the prose job even though prettier
 reads it.
+
+A Go image bump arrives from Dependabot as one pull request that changes the
+root `Dockerfile` and `.github/golang/Dockerfile` together. It can't reach the
+three `container: image:` lines in `.github/workflows/ci.yml` (the `test`,
+`pact` and `build` jobs), because Dependabot reads Dockerfiles and not a
+workflow's `container:` block. Until those lines carry the same tag and digest,
+`ci-config` stays red, so a person copies them over by hand. Pushing that
+commit to the bot's branch makes Dependabot stop updating it, which is fine
+once the branch is otherwise done.
 
 The pre-push hook filters the same way. Each job in `lefthook.yml`'s `pre-push`
 section carries a `glob:` copied from the matching filter, with a comment
