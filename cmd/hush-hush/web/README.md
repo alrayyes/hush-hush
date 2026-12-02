@@ -169,7 +169,8 @@ A table column that can be sorted has a `SortHeader.svelte` button, and the orde
 is in the address (`?sort=secrets&order=desc`), so a reload or a shared link
 keeps it. The parsing and the ordering are in `src/lib/table-sort.ts`. The
 consumers API pages by name only, so a chosen order reads every matching consumer
-and cuts the pages in the browser.
+and cuts the pages in the browser. Each Settings list keeps its order under its
+own prefix (`?token_sort=owner`), set in `src/lib/settings-sort.ts`.
 
 The three Settings lists (passkeys, bearer tokens, consumer tokens) page 10 at
 a time and each keeps its own page in the address (`passkey_page`, `token_page`,

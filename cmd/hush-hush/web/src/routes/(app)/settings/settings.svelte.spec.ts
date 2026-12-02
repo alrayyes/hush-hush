@@ -866,3 +866,82 @@ test('arrow keys, Home and End move between the tabs', async () => {
 		expect(String(stub.goto.mock.lastCall?.[0])).toBe(href);
 	}
 });
+
+// alrayyes/hush-hush#1131: the three Settings tables sort from their headers.
+const sortable = {
+	...data,
+	credentials: [
+		{ id: 'p1', nickname: 'bravo', created_at: '2026-01-01T00:00:00Z' },
+		{
+			id: 'p2',
+			nickname: 'alpha',
+			created_at: '2026-02-01T00:00:00Z',
+			last_used_at: '2026-03-01T00:00:00Z',
+		},
+	],
+	tokens: [
+		token({ id: 't1', description: 'bravo', owner: 'zed' }),
+		token({ id: 't2', description: 'alpha', owner: 'amy' }),
+	],
+	consumerTokens: [
+		consumerToken({ id: 'c1', consumer: 'worker', description: 'bravo' }),
+		consumerToken({ id: 'c2', consumer: 'backup', description: 'alpha' }),
+	],
+};
+const firstColumn = (screen: { container: Element }) =>
+	[
+		...screen.container.querySelectorAll(
+			'[role="tabpanel"]:not([hidden]) tbody tr td:first-child',
+		),
+	].map((cell) => cell.textContent?.trim());
+
+test.each([
+	['?passkey_sort=nickname', ['alpha', 'bravo']],
+	['?passkey_sort=last_used&passkey_order=desc', ['alpha', 'bravo']],
+	['?tab=tokens&token_sort=owner', ['alpha', 'bravo']],
+	['?tab=tokens&token_sort=description&token_order=desc', ['bravo', 'alpha']],
+	['?tab=consumer-tokens&consumer_token_sort=consumer', ['backup', 'worker']],
+])('at %j the rows read %j', async (search, expected) => {
+	stub.url = new URL(`http://localhost/settings${search}`);
+
+	const screen = await render(Settings, { data: sortable });
+
+	await expect.poll(() => firstColumn(screen)).toEqual(expected);
+});
+
+test.each([
+	['', 'Passkeys', ['Nickname', 'Added', 'Last used'], 'passkey_sort'],
+	[
+		'?tab=tokens',
+		'Bearer tokens',
+		['Description', 'Owner', 'Created', 'Expires', 'Last used'],
+		'token_sort',
+	],
+	[
+		'?tab=consumer-tokens',
+		'Consumer tokens',
+		['Consumer', 'Description', 'Created', 'Expires', 'Last used'],
+		'consumer_token_sort',
+	],
+])(
+	'at %j the %s table sorts by every column but Actions',
+	async (search, _, columns, param) => {
+		stub.url = new URL(`http://localhost/settings${search}`);
+		const screen = await render(Settings, { data: sortable });
+		const header = (name: string) =>
+			screen.getByRole('columnheader', { name, exact: true });
+
+		expect(header('Actions').getByRole('button').query()).toBeNull();
+		for (const name of columns) {
+			await header(name).getByRole('button').click();
+
+			expect(String(stub.goto.mock.lastCall?.[0])).toContain(
+				`${param}=${name.toLowerCase().replace(' ', '_')}`,
+			);
+			expect(stub.goto.mock.lastCall?.[1]).toEqual({
+				replace: true,
+				reset: false,
+			});
+		}
+	},
+);

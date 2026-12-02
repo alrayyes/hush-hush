@@ -186,7 +186,8 @@ Every create, read and delete, filterable and exportable.
 
 #### Settings
 
-Passkeys, bearer tokens, and consumer tokens, each on its own tab. The pictures
+Passkeys, bearer tokens, and consumer tokens, each on its own tab. Select a
+column header to sort a list by it, and again to reverse the order. The pictures
 show the passkeys tab.
 
 ![Settings, light mode](docs/screenshots/settings-light.png)

@@ -142,3 +142,69 @@ test('the Secrets table sorts from its headers and keeps the filter', async ({
 		expect([200, 204, 404, 409]).toContain(removed.status());
 	}
 });
+
+test('a Settings table sorts from its headers and stays on its tab', async ({
+	page,
+	context,
+}) => {
+	const csrf = (await context.cookies()).find((c) => c.name === 'csrf_token');
+	const headers = { 'X-CSRF-Token': csrf?.value ?? '' };
+	const ids: string[] = [];
+
+	try {
+		// Digits sort ahead of letters and zzz behind the rest, so these two are the
+		// ends of the list whatever other journeys have left in it.
+		for (const description of ['000 sortable', 'zzz sortable']) {
+			const created = await page.request.post('/tokens', {
+				headers,
+				data: { description, ttl_seconds: 86_400 },
+			});
+			expect(created.ok(), await created.text()).toBe(true);
+			ids.push(((await created.json()) as { id: string }).id);
+		}
+
+		await page.setViewportSize({ width: 1280, height: 900 });
+		await page.goto('/settings?tab=tokens');
+		const header = page.getByRole('columnheader', {
+			name: 'Description',
+			exact: true,
+		});
+		const first = page
+			.getByRole('tabpanel')
+			.locator('tbody tr td:first-child')
+			.first();
+
+		await header.getByRole('button').click();
+		await expect(page).toHaveURL(/\?tab=tokens&token_sort=description$/);
+		await expect(first).toHaveText('000 sortable');
+		await header.getByRole('button').press('Enter');
+		await expect(page).toHaveURL(/&token_sort=description&token_order=desc$/);
+		await page.reload();
+		await expect(header).toHaveAttribute('aria-sort', 'descending');
+		await expect(first).toHaveText('zzz sortable');
+		await expectTouchTargets([header.getByRole('button')]);
+		await expectNoViolations(page);
+
+		// The widest the table gets: every header with its icon.
+		await page.setViewportSize({ width: 768, height: 900 });
+		for (const tab of ['passkeys', 'tokens', 'consumer-tokens']) {
+			await page.goto(`/settings?tab=${tab}`);
+			await expect(
+				page.getByRole('tabpanel').locator('thead').first(),
+			).toBeVisible();
+			expect(
+				await page.evaluate(
+					() =>
+						document.documentElement.scrollWidth <=
+						document.documentElement.clientWidth,
+				),
+				`no horizontal scroll on ${tab}`,
+			).toBe(true);
+		}
+	} finally {
+		for (const id of ids) {
+			const revoked = await page.request.delete(`/tokens/${id}`, { headers });
+			expect([200, 204, 404]).toContain(revoked.status());
+		}
+	}
+});
