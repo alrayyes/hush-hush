@@ -136,23 +136,25 @@ export async function expectListParity(page: Page, spec: ListParity) {
 			};
 		}, spec.list);
 
-		// alrayyes/hush-hush#1132: every cell in a row ends on the same line and
-		// inside the table. An Actions cell made display: flex stops being a
-		// table cell, so it neither stretches to the row's height nor keeps to
-		// its column.
+		// alrayyes/hush-hush#1132: every cell in a row ends on the same line. An
+		// Actions cell made display: flex stops being a table cell, so it no
+		// longer stretches to the row's height and its border sits higher.
+		// (Sideways overflow is the page scrollWidth check below, at 1280px, and
+		// the per-page width loops, which is where an auto-layout table shows it.)
 		const misaligned = await checker.evaluate((listLabel) => {
 			const ul = document.querySelector(`ul[aria-label="${listLabel}"]`);
-			const table = ul?.parentElement?.querySelector('table.responsive-table');
-			const edge = Math.round(table?.getBoundingClientRect().right ?? 0);
+			const rows = ul?.parentElement?.querySelectorAll(
+				'table.responsive-table tbody tr',
+			);
 
-			return [...(table?.querySelectorAll('tbody tr') ?? [])].flatMap((tr) => {
-				const boxes = [...tr.querySelectorAll('td')].map((td) =>
-					td.getBoundingClientRect(),
+			return [...(rows ?? [])].flatMap((tr) => {
+				const bottoms = new Set(
+					[...tr.querySelectorAll('td')].map((td) =>
+						Math.round(td.getBoundingClientRect().bottom),
+					),
 				);
-				const bottoms = new Set(boxes.map((box) => Math.round(box.bottom)));
-				const overhang = boxes.some((box) => Math.round(box.right) > edge);
 
-				return bottoms.size > 1 || overhang
+				return bottoms.size > 1
 					? [tr.textContent?.trim().slice(0, 40) ?? '']
 					: [];
 			});
@@ -160,7 +162,7 @@ export async function expectListParity(page: Page, spec: ListParity) {
 
 		expect(
 			misaligned,
-			`${spec.list}: every table cell shares its row's bottom edge and stays inside the table`,
+			`${spec.list}: every table cell shares its row's bottom edge`,
 		).toEqual([]);
 
 		expect(
