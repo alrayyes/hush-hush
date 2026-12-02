@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.40.0](https://github.com/alrayyes/hush-hush/compare/v3.39.0...v3.40.0) (2026-12-02)
+
+
+### Features
+
+* **web:** sort tables from their column headers ([#1154](https://github.com/alrayyes/hush-hush/issues/1154)) ([35b7236](https://github.com/alrayyes/hush-hush/commit/35b7236783180eebbff1be698f4f78213aac5221))
+
 ## [3.39.0](https://github.com/alrayyes/hush-hush/compare/v3.38.11...v3.39.0) (2026-12-02)
 
 
