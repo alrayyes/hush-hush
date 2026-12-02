@@ -17,6 +17,7 @@ import * as Dialog from '#lib/components/ui/dialog/index.js';
 import { Input } from '#lib/components/ui/input/index.js';
 import { Label } from '#lib/components/ui/label/index.js';
 import {
+	CONSUMER_COLUMNS,
 	CONSUMERS_PAGE_SIZE,
 	type ConsumerColumn,
 	consumersHref,
@@ -26,8 +27,9 @@ import {
 } from '#lib/consumers.js';
 import Pager from '#lib/Pager.svelte';
 import SortHeader from '#lib/SortHeader.svelte';
-import { nextSort } from '#lib/table-sort.js';
+import { nextSort, parseSort } from '#lib/table-sort.js';
 import { goto, invalidate } from '$app/navigation';
+import { navigating } from '$app/state';
 import type { PageData } from './$types';
 
 let { data }: { data: PageData } = $props();
@@ -47,7 +49,11 @@ function applyFilter() {
 // A new order starts at its first page, and replaces the history entry so Back
 // leaves the page rather than undoing sorts one at a time.
 function sortBy(column: ConsumerColumn) {
-	void goto(consumersHref(1, data.q, nextSort(data.sort, column)), {
+	// Reading every consumer takes a moment, so a second press counts from the
+	// order that's on its way, not the one still showing.
+	const pending = navigating.to?.url.searchParams;
+	const from = pending ? parseSort(pending, CONSUMER_COLUMNS) : data.sort;
+	void goto(consumersHref(1, data.q, nextSort(from, column)), {
 		replace: true,
 		reset: false,
 	});

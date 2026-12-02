@@ -13,12 +13,14 @@ const stub = vi.hoisted(() => ({
 	addConsumer: vi.fn(),
 	setConsumerPublicKey: vi.fn(),
 	invalidate: vi.fn(),
+	navigating: { to: null as { url: URL } | null },
 }));
 
 vi.mock('$app/navigation', () => ({
 	goto: stub.goto,
 	invalidate: stub.invalidate,
 }));
+vi.mock('$app/state', () => ({ navigating: stub.navigating }));
 vi.mock('#lib/api.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/api.js')>()),
 	addConsumer: stub.addConsumer,
@@ -44,7 +46,15 @@ const data = {
 };
 
 beforeEach(() => {
-	for (const fn of Object.values(stub)) fn.mockReset();
+	for (const fn of [
+		stub.goto,
+		stub.addConsumer,
+		stub.setConsumerPublicKey,
+		stub.invalidate,
+	]) {
+		fn.mockReset();
+	}
+	stub.navigating.to = null;
 });
 
 const screenOf = (r: Awaited<ReturnType<typeof render>>) => r;
@@ -441,4 +451,20 @@ test('the sorted header alone says its order, and activating it flips it', async
 	expect(String(stub.goto.mock.lastCall?.[0])).toBe(
 		'/consumers?sort=consumer&order=desc',
 	);
+});
+
+// Reading every consumer takes a moment, and the page's own data stays the old
+// order until it lands.
+test('a second press while the first is still loading asks for the reverse', async () => {
+	stub.navigating.to = {
+		url: new URL('http://localhost/consumers?sort=secrets'),
+	};
+	const screen = await render(Consumers, { data });
+
+	await header(screen, 'Secrets').getByRole('button').click();
+
+	expect(stub.goto).toHaveBeenCalledWith('/consumers?sort=secrets&order=desc', {
+		replace: true,
+		reset: false,
+	});
 });
