@@ -59,9 +59,9 @@ describe('audit log load', () => {
 		await expect(loadPage()).rejects.toThrow('internal error');
 	});
 
-	// alrayyes/hush-hush#1131: a reload keeps both the server's order and the
-	// column the loaded rows were sorted by.
-	it('asks for the order the address names and hands on the column sort', async () => {
+	// alrayyes/hush-hush#1131, #1145: a reload keeps both the time order and the
+	// column sort, and the column sort is what the server is asked for.
+	it('asks for the column sort the address names, and hands both on', async () => {
 		vi.mocked(queryAuditLog).mockResolvedValue([]);
 		vi.mocked(queryAuditLogFilterOptions).mockResolvedValue({
 			object_ids: [],
@@ -71,8 +71,25 @@ describe('audit log load', () => {
 
 		const data = await loadPage('?time=asc&sort=action&order=desc');
 
-		expect(queryAuditLog).toHaveBeenCalledWith({ order: 'asc', limit: 26 });
+		expect(queryAuditLog).toHaveBeenCalledWith({
+			sort: 'action',
+			order: 'desc',
+			limit: 26,
+		});
 		expect(data.order).toBe('asc');
 		expect(data.sort).toEqual({ column: 'action', order: 'desc' });
+	});
+
+	it('asks for the time order when the address sorts no column', async () => {
+		vi.mocked(queryAuditLog).mockResolvedValue([]);
+		vi.mocked(queryAuditLogFilterOptions).mockResolvedValue({
+			object_ids: [],
+			actors: [],
+			callers: [],
+		});
+
+		await loadPage('?time=asc');
+
+		expect(queryAuditLog).toHaveBeenCalledWith({ order: 'asc', limit: 26 });
 	});
 });
