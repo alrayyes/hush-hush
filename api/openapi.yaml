@@ -32,7 +32,7 @@ info:
     README) - unset, every `/auth/*` endpoint responds with a
     configuration error rather than guessing a host from request headers.
   # x-release-please-start-version
-  version: 3.38.8
+  version: 3.38.9
   # x-release-please-end-version
   contact:
     name: Hush Hush

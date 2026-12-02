@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.38.9](https://github.com/alrayyes/hush-hush/compare/v3.38.8...v3.38.9) (2026-12-02)
+
+
+### Bug Fixes
+
+* **web:** tidy the token tables and line up every Actions cell ([#1136](https://github.com/alrayyes/hush-hush/issues/1136)) ([4eff2bc](https://github.com/alrayyes/hush-hush/commit/4eff2bc1043f65bcdcae1ead965fbd70617facd4))
+
 ## [3.38.8](https://github.com/alrayyes/hush-hush/compare/v3.38.7...v3.38.8) (2026-12-02)
 
 
