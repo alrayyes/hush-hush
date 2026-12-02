@@ -53,13 +53,20 @@ type Store struct {
 // read-only transaction is forced to take a write lock by it. A future
 // read-only transaction must pass sql.TxOptions{ReadOnly: true}, which the
 // driver maps back to a plain BEGIN, or it takes the write lock too.
+//
+// temp_store=MEMORY (2): DISTINCT, ORDER BY and GROUP BY build temporary
+// b-trees, which SQLite keeps in a temp file by default. A container with no
+// writable temp directory then fails those queries with disk I/O error 6410
+// (SQLITE_IOERR_GETTEMPPATH), which took the audit log page down
+// (alrayyes/hush-hush#1130). Temporary data is small next to the database, so
+// memory is the safe place for it. Per connection, like foreign_keys.
 func withConnectionOptions(path string) string {
 	sep := "?"
 	if strings.Contains(path, "?") {
 		sep = "&"
 	}
 
-	return path + sep + "_pragma=foreign_keys(1)&_pragma=busy_timeout(10000)&_txlock=immediate"
+	return path + sep + "_pragma=foreign_keys(1)&_pragma=busy_timeout(10000)&_pragma=temp_store(2)&_txlock=immediate"
 }
 
 // Open opens (creating if necessary) a SQLite database at path and applies
