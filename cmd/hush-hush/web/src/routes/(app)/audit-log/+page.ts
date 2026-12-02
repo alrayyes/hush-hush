@@ -1,6 +1,6 @@
 import { queryAuditLog, queryAuditLogFilterOptions } from '#lib/api.js';
 import { splitPage } from '#lib/audit-paging.js';
-import { parseAuditSort } from '#lib/audit-sort.js';
+import { auditSortQuery, parseAuditSort } from '#lib/audit-sort.js';
 import { AUDIT_SIZES, parsePageSize } from '#lib/pageSize.js';
 import type { PageLoad } from './$types';
 
@@ -12,7 +12,7 @@ export const load: PageLoad = async ({ url }) => {
 
 	// One row more than a page, to learn whether an older page exists.
 	const [rows, filterOptions] = await Promise.all([
-		queryAuditLog({ order, limit: size + 1 }),
+		queryAuditLog({ ...auditSortQuery(order, sort), limit: size + 1 }),
 		// The menus are a convenience over the log: without them the entries
 		// still read and the filters still work as free choices from the URL,
 		// so a failure here must not take the whole page down

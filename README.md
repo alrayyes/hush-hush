@@ -181,8 +181,9 @@ column header to sort by it, and again to reverse the order.
 #### Audit log
 
 Every create, read and delete, filterable and exportable. On a wider screen,
-select the Timestamp header to flip the order of the whole log. The Object,
-Action and Actor headers sort only the rows loaded on the page.
+select a column header to sort the whole log by it, and again to reverse the
+order. Select Timestamp to go back to time order. An export holds the page you
+are looking at.
 
 ![Audit log, light mode](docs/screenshots/audit-log-light.png)
 ![Audit log, dark mode](docs/screenshots/audit-log-dark.png)
