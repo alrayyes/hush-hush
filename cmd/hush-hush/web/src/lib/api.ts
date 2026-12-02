@@ -416,20 +416,21 @@ export interface AuditLogQuery {
 	caller?: string;
 	from?: string;
 	to?: string;
-	after?: number;
-	// The cursor for the next page of a newest-first log: `after` would
-	// return newer entries there.
-	before?: number;
 	limit?: number;
-	// 'desc' is newest first, so with limit it returns the newest entries.
+	// Without it the log is in time order.
+	sort?: 'object_id' | 'action' | 'actor';
+	// The direction of the sort. Without one, 'desc' is newest first, so with
+	// limit it returns the newest entries.
 	order?: 'asc' | 'desc';
+	// The id of the last entry of the page in hand, to read the page after it.
+	cursor?: number;
 }
 
 // queryAuditLog fetches one page of the audit log - unfiltered and
 // unpaginated (the whole log up to /audit-log's own default limit) is
 // enough for the secrets overview's own per-object attribution lookup;
 // the dedicated audit log page (alrayyes/hush-hush#215) passes real
-// filters and walks pages via after/limit (design.md's "Audit log UI"
+// filters and walks pages via cursor/limit (design.md's "Audit log UI"
 // decision - id-based cursor, not offset).
 export async function queryAuditLog(
 	query: AuditLogQuery = {},

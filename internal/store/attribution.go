@@ -73,6 +73,13 @@ func (s *Store) attributionFor(ctx context.Context, slug string) (created, updat
 	return created, updated, nil
 }
 
+// latestActorQuery finds one name's newest entry of one action. The + keeps
+// SQLite off idx_audit_log_action, which would walk every name's entries of
+// that action to find this one's.
+const latestActorQuery = `SELECT id, actor_type, actor_id FROM audit_log
+	WHERE object_id = ? AND +action = ? AND id > ?
+	ORDER BY id DESC LIMIT 1`
+
 // latestActor returns the actor of the newest audit entry for slug with
 // this action and an id above afterID, with that entry's id. Zero values
 // when there is none.
@@ -82,12 +89,8 @@ func (s *Store) latestActor(ctx context.Context, slug string, action AuditAction
 		actorType, actorID sql.NullString
 	)
 
-	err := s.db.QueryRowContext(ctx,
-		`SELECT id, actor_type, actor_id FROM audit_log
-		 WHERE object_id = ? AND action = ? AND id > ?
-		 ORDER BY id DESC LIMIT 1`,
-		slug, string(action), afterID,
-	).Scan(&id, &actorType, &actorID)
+	err := s.db.QueryRowContext(ctx, latestActorQuery, slug, string(action), afterID).
+		Scan(&id, &actorType, &actorID)
 
 	switch {
 	case errors.Is(err, sql.ErrNoRows):

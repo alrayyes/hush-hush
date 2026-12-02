@@ -125,6 +125,12 @@ func Open(path string) (*Store, error) {
 		return nil, err
 	}
 
+	if err := createAuditSortIndexes(db); err != nil {
+		_ = db.Close()
+
+		return nil, err
+	}
+
 	return &Store{db: db, writeLock: make(chan struct{}, 1)}, nil
 }
 
@@ -404,6 +410,23 @@ func objectIDsPendingSlugMigration(db *sql.DB) ([]string, error) {
 // written before this has none.
 func addAuditLogVariantColumn(db *sql.DB) error {
 	return addColumnIfMissing(db, "audit_log", "variant_id", "TEXT")
+}
+
+// createAuditSortIndexes indexes the columns the audit log sorts by that have
+// no index yet; the rowid every index carries breaks ties by id. It runs after
+// the column migrations, not from schema.sql, because the actor columns don't
+// exist yet there on an older database.
+func createAuditSortIndexes(db *sql.DB) error {
+	for _, statement := range []string{
+		`CREATE INDEX IF NOT EXISTS idx_audit_log_action ON audit_log (action)`,
+		`CREATE INDEX IF NOT EXISTS idx_audit_log_actor_label ON audit_log (` + auditActorSortExpr + `)`,
+	} {
+		if _, err := db.Exec(statement); err != nil {
+			return fmt.Errorf("create audit log sort index: %w", err)
+		}
+	}
+
+	return nil
 }
 
 // queryExecer is the part of *sql.DB and *sql.Tx the schema helpers need.

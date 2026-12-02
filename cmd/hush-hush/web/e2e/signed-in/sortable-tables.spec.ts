@@ -270,7 +270,7 @@ test('a Settings table sorts from its headers and stays on its tab', async ({
 	}
 });
 
-test('the audit log sorts its loaded rows and keeps the server order apart', async ({
+test('the audit log sorts from its headers and keeps the time order apart', async ({
 	page,
 	context,
 }) => {
@@ -294,21 +294,15 @@ test('the audit log sorts its loaded rows and keeps the server order apart', asy
 			page.getByRole('columnheader', { name, exact: true });
 		const objects = page.locator('tbody tr td:first-child');
 		// The log is shared with the other journeys, so what is checked is that
-		// the rows on the page are in order, not which rows they are.
+		// the rows on the page are in order, not which rows they are. The server
+		// compares bytes, so this does too.
 		const inNameOrder = async () => {
 			const shown = (await objects.allTextContents()).map((t) => t.trim());
 
 			return (
-				shown.length > 2 &&
-				shown.every((t, i) => i === 0 || shown[i - 1].localeCompare(t) <= 0)
+				shown.length > 2 && shown.every((t, i) => i === 0 || shown[i - 1] <= t)
 			);
 		};
-		await expect(
-			page.getByText(
-				'Timestamp sorts all entries. Object, Action and Actor sort only the rows loaded on this page.',
-			),
-		).toBeVisible();
-
 		const byObject = header('Object').getByRole('button');
 		await header('Action').getByRole('button').focus();
 		await page.keyboard.press('Shift+Tab');

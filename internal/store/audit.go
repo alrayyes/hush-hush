@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -102,6 +103,49 @@ type AuditLogEntry struct {
 // options" decision).
 const actorFilterNone = "none"
 
+// AuditSort names a column the audit log can be ordered by instead of by
+// entry id - matches the sort enum of queryAuditLog in api/openapi.yaml.
+type AuditSort string
+
+// The columns the audit log can be ordered by.
+const (
+	AuditSortObjectID AuditSort = "object_id"
+	AuditSortAction   AuditSort = "action"
+	AuditSortActor    AuditSort = "actor"
+)
+
+// auditActorSortExpr is the label an entry's actor is shown as, as
+// queryDistinctActors and the web UI build it. It is also what
+// idx_audit_log_actor_label indexes: SQLite only uses an expression index for
+// a query that spells the expression the same way.
+const auditActorSortExpr = `CASE actor_type` +
+	` WHEN 'session' THEN 'admin'` +
+	` WHEN 'token' THEN 'token:' || coalesce(actor_id, '')` +
+	` WHEN 'consumer_token' THEN 'consumer-token:' || coalesce(actor_id, '')` +
+	` ELSE 'none' END`
+
+// expr is the SQL the column sorts by. Only these fixed strings ever reach a
+// query.
+func (s AuditSort) expr() (string, bool) {
+	switch s {
+	case AuditSortObjectID:
+		return "object_id", true
+	case AuditSortAction:
+		return "action", true
+	case AuditSortActor:
+		return auditActorSortExpr, true
+	default:
+		return "", false
+	}
+}
+
+// ErrUnknownAuditCursor is returned for a sorted query whose cursor names no
+// entry, since there is then no place in the order to continue from.
+var ErrUnknownAuditCursor = errors.New("cursor names no audit log entry")
+
+// errUnknownAuditSort guards the store against a column it has no order for.
+var errUnknownAuditSort = errors.New("unknown audit log sort")
+
 // AuditLogFilter narrows a QueryAuditLog call. A zero-value field means
 // that filter is unset; every set field combines with AND, per
 // api/openapi.yaml's queryAuditLog description. After and Limit are the
@@ -124,14 +168,39 @@ type AuditLogFilter struct {
 	// Zero means unset; both may be set to bound an ID window.
 	Before int64
 	Limit  int
-	// Desc returns newest first, so Limit keeps the newest rows rather
-	// than the oldest.
+	// Sort orders by a column instead of by entry id, ties following id.
+	Sort AuditSort
+	// Cursor is the ID of the last entry of the previous page: only entries
+	// after it in the order Sort and Desc give are returned. Zero means
+	// unset.
+	Cursor int64
+	// Desc reverses the order: newest first with no Sort, so Limit keeps
+	// the newest rows rather than the oldest.
 	Desc bool
 }
 
-// QueryAuditLog returns matching entries, oldest first unless filter.Desc.
+// QueryAuditLog returns matching entries in the order filter.Sort and
+// filter.Desc give, which is oldest first when neither is set.
 func (s *Store) QueryAuditLog(ctx context.Context, filter AuditLogFilter) ([]AuditLogEntry, error) {
-	query, args := buildAuditLogQuery(filter)
+	var cursorValue *string
+
+	if filter.Sort != "" {
+		expr, ok := filter.Sort.expr()
+		if !ok {
+			return nil, fmt.Errorf("query audit log: %w: %q", errUnknownAuditSort, filter.Sort)
+		}
+
+		if filter.Cursor != 0 {
+			value, err := s.auditSortValue(ctx, expr, filter.Cursor)
+			if err != nil {
+				return nil, fmt.Errorf("query audit log: %w", err)
+			}
+
+			cursorValue = &value
+		}
+	}
+
+	query, args := buildAuditLogQuery(filter, cursorValue)
 
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -142,10 +211,84 @@ func (s *Store) QueryAuditLog(ctx context.Context, filter AuditLogFilter) ([]Aud
 	return scanAuditLogRows(rows)
 }
 
+// auditSortValue reads what the entry with this id sorts as under expr.
+func (s *Store) auditSortValue(ctx context.Context, expr string, id int64) (string, error) {
+	var value string
+
+	// expr is one of AuditSort.expr's fixed strings.
+	err := s.db.QueryRowContext(ctx, `SELECT `+expr+` FROM audit_log WHERE id = ?`, id).Scan(&value)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrUnknownAuditCursor
+	}
+
+	if err != nil {
+		return "", fmt.Errorf("read cursor entry: %w", err)
+	}
+
+	return value, nil
+}
+
 // buildAuditLogQuery assembles QueryAuditLog's SQL and its parameterized
 // arguments - split out of QueryAuditLog itself only to stay under
 // golangci-lint's funlen limit.
-func buildAuditLogQuery(filter AuditLogFilter) (string, []any) {
+// cursorValue is what the entry filter.Cursor names sorts as, nil when
+// filter.Sort or filter.Cursor is unset.
+func buildAuditLogQuery(filter AuditLogFilter, cursorValue *string) (string, []any) {
+	clauses, args := auditLogClauses(filter)
+	orderBy, cursorClause, cursorArgs := auditLogOrder(filter, cursorValue)
+
+	if cursorClause != "" {
+		clauses = append(clauses, cursorClause)
+		args = append(args, cursorArgs...)
+	}
+
+	query := `SELECT id, object_id, action, caller, ip, timestamp, actor_type, actor_id, variant_id FROM audit_log`
+	if len(clauses) > 0 {
+		// clauses are fixed strings from this file alone ("object_id
+		// = ?" and the like) - every actual value travels through args
+		// and a placeholder, never through this concatenation.
+		query += " WHERE " + strings.Join(clauses, " AND ")
+	}
+
+	query += " ORDER BY " + orderBy
+
+	if filter.Limit > 0 {
+		query += " LIMIT ?"
+		args = append(args, filter.Limit)
+	}
+
+	return query, args
+}
+
+// auditLogOrder returns the ORDER BY terms and, for a cursor, the condition
+// that keeps only what follows it in that order.
+func auditLogOrder(filter AuditLogFilter, cursorValue *string) (orderBy, clause string, args []any) {
+	direction, beyond := "", ">"
+	if filter.Desc {
+		direction, beyond = " DESC", "<"
+	}
+
+	expr, sorted := filter.Sort.expr()
+	if !sorted {
+		if filter.Cursor != 0 {
+			clause, args = "id "+beyond+" ?", []any{filter.Cursor}
+		}
+
+		return "id" + direction, clause, args
+	}
+
+	if cursorValue != nil {
+		// The first condition is implied by the second. It is there so the
+		// index is searched from the cursor rather than read from its start.
+		clause = expr + " " + beyond + "= ? AND (" + expr + ", id) " + beyond + " (?, ?)"
+		args = []any{*cursorValue, *cursorValue, filter.Cursor}
+	}
+
+	return expr + direction + ", id" + direction, clause, args
+}
+
+// auditLogClauses is the conditions the filter's own fields add.
+func auditLogClauses(filter AuditLogFilter) ([]string, []any) {
 	var (
 		clauses []string
 		args    []any
@@ -190,25 +333,7 @@ func buildAuditLogQuery(filter AuditLogFilter) (string, []any) {
 		args = append(args, filter.Before)
 	}
 
-	query := `SELECT id, object_id, action, caller, ip, timestamp, actor_type, actor_id, variant_id FROM audit_log`
-	if len(clauses) > 0 {
-		// clauses are fixed strings from this function alone ("object_id
-		// = ?" and the like) - every actual value travels through args
-		// and a placeholder, never through this concatenation.
-		query += " WHERE " + strings.Join(clauses, " AND ")
-	}
-
-	query += " ORDER BY id"
-	if filter.Desc {
-		query += " DESC"
-	}
-
-	if filter.Limit > 0 {
-		query += " LIMIT ?"
-		args = append(args, filter.Limit)
-	}
-
-	return query, args
+	return clauses, args
 }
 
 // scanAuditLogRows drains rows into entries - split out of QueryAuditLog

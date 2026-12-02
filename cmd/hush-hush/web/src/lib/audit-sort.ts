@@ -1,16 +1,20 @@
-// Sorting for the audit log. The server orders the whole log by time and pages
-// it by cursor; Object, Action and Actor order only the rows loaded, on top of
-// that. So the address holds the two apart: `time` is the server's order, and
-// `sort` and `order` are the column sort.
+// Sorting for the audit log. The server sorts the whole log and pages it by
+// cursor, by time or by the Object, Action or Actor column. The address holds
+// the two apart: `time` is the time order, and `sort` and `order` are the
+// column sort.
 
-import type { AuditLogEntry } from './api';
-import { auditActorLabel } from './audit-export';
+import type { AuditLogQuery } from './api';
 import type { AuditOrder } from './audit-paging';
-import { parseSort, type Sort, type SortValue, withSort } from './table-sort';
+import { parseSort, type Sort, withSort } from './table-sort';
 
 export const AUDIT_COLUMNS = ['object', 'action', 'actor'] as const;
 
 export type AuditColumn = (typeof AUDIT_COLUMNS)[number];
+
+const SERVER_COLUMNS: Record<
+	AuditColumn,
+	NonNullable<AuditLogQuery['sort']>
+> = { object: 'object_id', action: 'action', actor: 'actor' };
 
 export type AuditSort = {
 	order: AuditOrder;
@@ -44,11 +48,13 @@ export function withAuditSort(
 	return sort ? withSort(params, sort) : params;
 }
 
-export const AUDIT_SORT_VALUES: Record<
-	AuditColumn,
-	(entry: AuditLogEntry) => SortValue
-> = {
-	object: (entry) => entry.object_id,
-	action: (entry) => entry.action,
-	actor: auditActorLabel,
-};
+// auditSortQuery is what GET /audit-log is asked for. A column sort replaces
+// the time order, whose value the page keeps for when the sort comes off.
+export function auditSortQuery(
+	order: AuditOrder,
+	sort: Sort<AuditColumn> | undefined,
+): Pick<AuditLogQuery, 'sort' | 'order'> {
+	if (sort === undefined) return { order };
+
+	return { sort: SERVER_COLUMNS[sort.column], order: sort.order };
+}

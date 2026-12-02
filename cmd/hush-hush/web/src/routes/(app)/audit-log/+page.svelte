@@ -11,7 +11,6 @@ import {
 import { auditActorLabel, toCSV, toJSON } from '#lib/audit-export.js';
 import {
 	type AuditOrder,
-	cursorParams,
 	flipOrder,
 	latestOnly,
 	type PageMove,
@@ -20,8 +19,8 @@ import {
 	turnPage,
 } from '#lib/audit-paging.js';
 import {
-	AUDIT_SORT_VALUES,
 	type AuditColumn,
+	auditSortQuery,
 	parseAuditSort,
 	withAuditSort,
 } from '#lib/audit-sort.js';
@@ -34,7 +33,7 @@ import * as Select from '#lib/components/ui/select/index.js';
 import { formatTimestamp } from '#lib/datetime.js';
 import { AUDIT_SIZES, parsePageSize } from '#lib/pageSize.js';
 import SortHeader from '#lib/SortHeader.svelte';
-import { nextSort, type Sort, sortRows } from '#lib/table-sort.js';
+import { nextSort, type Sort } from '#lib/table-sort.js';
 import { afterNavigate, replaceState } from '$app/navigation';
 import { page } from '$app/state';
 import type { PageData } from './$types';
@@ -69,7 +68,7 @@ let callerFilter = $state('');
 let fromFilter = $state('');
 let toFilter = $state('');
 
-// The filters and order the table on screen was fetched with. A change whose
+// The filters and sort the table on screen was fetched with. A change whose
 // fetch fails puts the controls back to these, so the controls, the table and
 // the curl command always describe the same query (alrayyes/Hush-Hush#921).
 let applied = {
@@ -79,6 +78,7 @@ let applied = {
 	from: '',
 	to: '',
 	order: data.order,
+	columnSort: data.sort,
 };
 
 // Read when a request starts, not when it ends: a From or To still being typed
@@ -91,6 +91,7 @@ function snapshotControls() {
 		from: fromFilter,
 		to: toFilter,
 		order,
+		columnSort,
 	};
 }
 
@@ -101,6 +102,7 @@ function restoreControls() {
 	fromFilter = applied.from;
 	toFilter = applied.to;
 	order = applied.order;
+	columnSort = applied.columnSort;
 }
 
 // cursorStack holds the `after` value that produced each earlier page,
@@ -112,14 +114,11 @@ let cursorStack: (number | undefined)[] = $state([]);
 let currentAfter: number | undefined = $state(undefined);
 
 // Newest first unless the address says otherwise: an operator reads an audit
-// log for what just happened (alrayyes/hush-hush#753). The cursor that pages
-// onward depends on it, see cursorParams.
+// log for what just happened (alrayyes/hush-hush#753).
 let order: AuditOrder = $state(data.order);
 
-// The column the loaded rows are sorted by, over the server's order (#1131).
-// `entries` stays as the server sent it, since the cursors come from it.
+// The column the server sorts the log by instead of time, if any.
 let columnSort: Sort<AuditColumn> | undefined = $state(data.sort);
-const shown = $derived(sortRows(entries, columnSort, AUDIT_SORT_VALUES));
 
 function currentQuery(after: number | undefined): AuditLogQuery {
 	return {
@@ -128,9 +127,9 @@ function currentQuery(after: number | undefined): AuditLogQuery {
 		caller: callerFilter || undefined,
 		from: fromFilter ? new Date(fromFilter).toISOString() : undefined,
 		to: toFilter ? new Date(toFilter).toISOString() : undefined,
-		order,
+		...auditSortQuery(order, columnSort),
 		limit: size,
-		...cursorParams(order, after),
+		cursor: after,
 	};
 }
 
@@ -196,16 +195,21 @@ function changeSize(next: number) {
 }
 
 // replaceState is shallow, so it isn't a navigation and doesn't land here. A
-// link or back/forward is: if the address now asks for another size or order,
-// follow it. Only the server's own order and the size need a new read.
+// link or back/forward is: if the address now asks for another size or sort,
+// follow it.
 afterNavigate((navigation) => {
 	const params = (navigation.to?.url ?? page.url).searchParams;
 	const nextSize = parsePageSize(params, AUDIT_SIZES);
 	const next = parseAuditSort(params);
-	columnSort = next.sort;
-	if (nextSize === size && next.order === order) return;
+	const unchanged =
+		nextSize === size &&
+		next.order === order &&
+		next.sort?.column === columnSort?.column &&
+		next.sort?.order === columnSort?.order;
+	if (unchanged) return;
 	size = nextSize;
 	order = next.order;
+	columnSort = next.sort;
 	resetToFirstPage();
 });
 
@@ -213,24 +217,22 @@ function step(direction: PageStep) {
 	void go(direction);
 }
 
-const pager = $derived(pagerState(order, cursorStack.length > 0, hasMore));
+const pager = $derived(
+	pagerState(columnSort ? 'column' : order, cursorStack.length > 0, hasMore),
+);
 
 function sortByColumn(column: AuditColumn) {
 	columnSort = nextSort(columnSort, column);
 	writeAddress();
+	resetToFirstPage();
 }
 
-// Over a column sort, Timestamp only takes that sort off, which shows the
-// server's order again. Otherwise it flips that order.
+// Over a column sort, Timestamp only takes that sort off, which goes back to
+// the time order as it was. Otherwise it flips that order.
 function sortByTime() {
-	if (columnSort) {
-		columnSort = undefined;
-		writeAddress();
+	if (columnSort) columnSort = undefined;
+	else order = flipOrder(order);
 
-		return;
-	}
-
-	order = flipOrder(order);
 	writeAddress();
 	resetToFirstPage();
 }
@@ -299,11 +301,11 @@ function downloadBlob(content: string, mimeType: string, filename: string) {
 }
 
 function exportJSON() {
-	downloadBlob(toJSON(shown), 'application/json', 'audit-log.json');
+	downloadBlob(toJSON(entries), 'application/json', 'audit-log.json');
 }
 
 function exportCSV() {
-	downloadBlob(toCSV(shown), 'text/csv', 'audit-log.csv');
+	downloadBlob(toCSV(entries), 'text/csv', 'audit-log.csv');
 }
 </script>
 
@@ -490,7 +492,7 @@ function exportCSV() {
 	{/if}
 
 	<ul aria-label="Audit events" class="m-0 list-none space-y-3 p-0 md:hidden">
-		{#each shown as entry (entry.id)}
+		{#each entries as entry (entry.id)}
 			<li class="space-y-2 rounded-lg border border-border bg-background p-4">
 				<div class="flex items-start justify-between gap-2">
 					<span class="min-w-0 font-mono font-semibold break-words">{entry.object_id}</span>
@@ -521,10 +523,6 @@ function exportCSV() {
 		{/each}
 	</ul>
 
-	<p class="mb-2 hidden text-sm text-text-muted md:block">
-		Timestamp sorts all entries. Object, Action and Actor sort only the rows loaded on this page.
-	</p>
-
 	<table class="responsive-table hidden md:table" aria-busy={loading}>
 		<thead>
 			<tr>
@@ -537,7 +535,7 @@ function exportCSV() {
 			</tr>
 		</thead>
 		<tbody>
-			{#each shown as entry (entry.id)}
+			{#each entries as entry (entry.id)}
 				<tr>
 					<td data-label="Object">{entry.object_id}</td>
 					<td data-label="Action">{entry.action}</td>
@@ -577,5 +575,6 @@ function exportCSV() {
 		{size}
 		sizeOptions={AUDIT_SIZES}
 		onSizeChange={changeSize}
+		sorted={columnSort !== undefined}
 	/>
 </main>

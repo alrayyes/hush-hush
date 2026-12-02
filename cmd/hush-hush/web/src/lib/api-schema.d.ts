@@ -2268,12 +2268,30 @@ export interface operations {
                  */
                 before?: number;
                 /**
-                 * @description Sort direction by entry id. `asc` (the default) is oldest
-                 *     first; `desc` is newest first, so combined with limit it
-                 *     returns the newest entries - `?object_id=x&order=desc&limit=3`
-                 *     is an object's three latest events.
+                 * @description Sort the whole log by this column rather than by entry id.
+                 *     `actor` sorts by the label the entry's verified actor is shown
+                 *     as: `admin`, `consumer-token:<id>`, `none` or `token:<id>`.
+                 *     Entries that tie on the column follow id order, in the
+                 *     direction `order` gives. Page with `cursor`: `after` and
+                 *     `before` only bound an id window.
+                 */
+                sort?: "object_id" | "action" | "actor";
+                /**
+                 * @description Sort direction, of `sort` when given and of entry id otherwise.
+                 *     `asc` (the default) is lowest or oldest first; `desc` is the
+                 *     reverse, so combined with limit and no `sort` it returns the
+                 *     newest entries - `?object_id=x&order=desc&limit=3` is an
+                 *     object's three latest events.
                  */
                 order?: "asc" | "desc";
+                /**
+                 * @description The id of the last entry of the page you have: return the
+                 *     entries that follow it in the order `sort` and `order` give.
+                 *     Works with or without `sort`. Keep the other parameters the
+                 *     same between pages. With `sort`, an id that names no entry is
+                 *     a 400.
+                 */
+                cursor?: number;
                 /** @description Maximum entries to return. Defaults to 50, capped at 500. */
                 limit?: number;
             };
@@ -2283,7 +2301,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Matching audit log entries, one page - oldest first unless `order=desc`. */
+            /** @description Matching audit log entries, one page - by entry id, oldest first, unless `sort` or `order` say otherwise. */
             200: {
                 headers: {
                     [name: string]: unknown;

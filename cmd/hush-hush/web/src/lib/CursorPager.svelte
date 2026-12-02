@@ -1,5 +1,7 @@
 <script lang="ts">
 import ArrowDownIcon from '@lucide/svelte/icons/arrow-down';
+import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
+import ArrowRightIcon from '@lucide/svelte/icons/arrow-right';
 import ArrowUpIcon from '@lucide/svelte/icons/arrow-up';
 import { Button } from '#lib/components/ui/button/index.js';
 import { showCursorSizeSelector } from '#lib/pageSize.js';
@@ -20,6 +22,7 @@ let {
 	size,
 	sizeOptions,
 	onSizeChange,
+	sorted = false,
 }: {
 	count: number;
 	canNewer: boolean;
@@ -31,6 +34,9 @@ let {
 	size?: number;
 	sizeOptions?: readonly number[];
 	onSizeChange?: (size: number) => void;
+	// Sorted by something other than time: the buttons read Previous and Next,
+	// and the Newer ones drive Previous.
+	sorted?: boolean;
 } = $props();
 
 const controls = $derived(canNewer || canOlder);
@@ -67,7 +73,11 @@ const bar = $derived(
 					onclick={onNewer}
 					disabled={loading || !canNewer}
 				>
-					<ArrowUpIcon aria-hidden="true" /> Newer
+					{#if sorted}
+						<ArrowLeftIcon aria-hidden="true" /> Previous
+					{:else}
+						<ArrowUpIcon aria-hidden="true" /> Newer
+					{/if}
 				</Button>
 				<Button
 					variant="outline"
@@ -75,7 +85,11 @@ const bar = $derived(
 					onclick={onOlder}
 					disabled={loading || !canOlder}
 				>
-					Older <ArrowDownIcon aria-hidden="true" />
+					{#if sorted}
+						Next <ArrowRightIcon aria-hidden="true" />
+					{:else}
+						Older <ArrowDownIcon aria-hidden="true" />
+					{/if}
 				</Button>
 			</div>
 		{/if}

@@ -2,8 +2,10 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net/url"
 
+	"github.com/alrayyes/hush-hush/internal/store"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -12,7 +14,7 @@ import (
 func addMCPAuditLogTool(srv *mcp.Server, s objectStore) {
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "audit_log",
-		Description: "Query the audit log: every create, read, update and delete of a secret, with when, who and from where. Filters combine with AND. One page of 50, oldest first, unless limit and order say otherwise; pass after (or before, newest first) with the last id you got to read the next page.",
+		Description: "Query the audit log: every create, read, update and delete of a secret, with when, who and from where. Filters combine with AND. One page of 50, oldest first, unless sort, order or limit say otherwise; pass cursor with the last id you got to read the next page of the same query.",
 	}, mcpAuditLog(s))
 
 	mcp.AddTool(srv, &mcp.Tool{
@@ -32,7 +34,9 @@ type mcpAuditLogInput struct {
 	To       string `json:"to,omitempty" maxLength:"64" jsonschema:"only entries at or before this RFC 3339 time"`
 	After    *int   `json:"after,omitempty" jsonschema:"only entries with an id above this, for paging forward"`
 	Before   *int   `json:"before,omitempty" jsonschema:"only entries with an id below this, for paging back"`
-	Order    string `json:"order,omitempty" jsonschema:"asc (oldest first, the default) or desc"`
+	Sort     string `json:"sort,omitempty" jsonschema:"order the whole log by object_id, action or actor instead of by id"`
+	Order    string `json:"order,omitempty" jsonschema:"asc (lowest or oldest first, the default) or desc"`
+	Cursor   *int   `json:"cursor,omitempty" jsonschema:"the last id of the page you have, to read what follows it in the same order"`
 	Limit    *int   `json:"limit,omitempty" jsonschema:"how many entries to return, 1 to 500; 50 when left out"`
 }
 
@@ -43,8 +47,9 @@ func (in mcpAuditLogInput) query() url.Values {
 
 	for name, value := range map[string]string{
 		"object_id": in.ObjectID, "caller": in.Caller, "actor": in.Actor,
-		"from": in.From, "to": in.To, "order": in.Order,
-		"after": optionalInt(in.After), "before": optionalInt(in.Before), "limit": optionalInt(in.Limit),
+		"from": in.From, "to": in.To, "sort": in.Sort, "order": in.Order,
+		"after": optionalInt(in.After), "before": optionalInt(in.Before),
+		"cursor": optionalInt(in.Cursor), "limit": optionalInt(in.Limit),
 	} {
 		if value != "" {
 			q.Set(name, value)
@@ -69,6 +74,10 @@ func mcpAuditLog(s objectStore) mcp.ToolHandlerFor[mcpAuditLogInput, []AuditLogE
 		}
 
 		rows, err := s.QueryAuditLog(ctx, filter)
+		if errors.Is(err, store.ErrUnknownAuditCursor) {
+			return nil, nil, store.ErrUnknownAuditCursor
+		}
+
 		if err != nil {
 			return nil, nil, mcpInternalError(ctx, "audit_log", err)
 		}

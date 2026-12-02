@@ -1,28 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
 	AUDIT_PAGE_SIZE,
-	cursorParams,
 	flipOrder,
 	latestOnly,
 	pagerState,
 	splitPage,
 	turnPage,
 } from './audit-paging';
-
-describe('cursorParams', () => {
-	it('pages an oldest-first log forward with after', () => {
-		expect(cursorParams('asc', 42)).toEqual({ after: 42 });
-	});
-
-	it('pages a newest-first log onward with before, since after would return newer entries', () => {
-		expect(cursorParams('desc', 42)).toEqual({ before: 42 });
-	});
-
-	it('sends no cursor for the first page in either order', () => {
-		expect(cursorParams('asc', undefined)).toEqual({});
-		expect(cursorParams('desc', undefined)).toEqual({});
-	});
-});
 
 describe('flipOrder', () => {
 	it('swaps newest first and oldest first', () => {
@@ -67,6 +51,15 @@ describe('splitPage', () => {
 // What the person sees is Newer and Older, which swap with the sort order: in a
 // newest-first log, onward is older, and in an oldest-first log it is newer.
 describe('pagerState', () => {
+	it('sorted by a column: Previous goes back, Next goes onward', () => {
+		expect(pagerState('column', false, true)).toEqual({
+			canNewer: false,
+			canOlder: true,
+			newer: 'previous',
+			older: 'next',
+		});
+	});
+
 	it('newest first: Newer goes back, Older goes onward', () => {
 		expect(pagerState('desc', true, true)).toEqual({
 			canNewer: true,

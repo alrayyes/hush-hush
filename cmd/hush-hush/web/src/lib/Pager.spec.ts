@@ -263,6 +263,27 @@ describe('Pager with a rows-per-page selector', () => {
 	});
 });
 
+describe('CursorPager over a column sort', () => {
+	it('names the buttons by position, since neither way is newer', () => {
+		const html = render(CursorPager, {
+			props: {
+				count: 25,
+				label: 'Audit log pages',
+				sorted: true,
+				canNewer: false,
+				canOlder: true,
+				onNewer: () => {},
+				onOlder: () => {},
+			},
+		}).body;
+
+		expect(control(html, 'Previous')).toMatch(/\sdisabled(=|\s|>)/);
+		expect(control(html, 'Next')).not.toMatch(/\sdisabled(=|\s|>)/);
+		expect(html).not.toContain('Newer');
+		expect(html).not.toContain('Older');
+	});
+});
+
 describe('CursorPager with a rows-per-page selector', () => {
 	const sizedCursor = (props: {
 		size: number;

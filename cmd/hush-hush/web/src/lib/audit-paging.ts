@@ -2,19 +2,6 @@ import { AUDIT_SIZES } from './pageSize';
 
 export type AuditOrder = 'asc' | 'desc';
 
-// cursorParams is the cursor for the page after the one whose last entry has
-// this id. GET /audit-log's `after` means "newer than this id" in either
-// order, so a newest-first log pages onward with `before` instead
-// (alrayyes/hush-hush#756). No cursor is the first page.
-export function cursorParams(
-	order: AuditOrder,
-	cursor: number | undefined,
-): { after?: number; before?: number } {
-	if (cursor === undefined) return {};
-
-	return order === 'desc' ? { before: cursor } : { after: cursor };
-}
-
 export function flipOrder(order: AuditOrder): AuditOrder {
 	return order === 'desc' ? 'asc' : 'desc';
 }
@@ -38,13 +25,14 @@ export type PageStep = 'previous' | 'next';
 
 // pagerState maps reading onward and back (the cursor stack and the "has more"
 // flag) onto the Newer and Older buttons a person sees. In a newest-first log,
-// onward is older; in an oldest-first log, onward is newer.
+// onward is older; in an oldest-first log, onward is newer. Sorted by a column,
+// neither way is newer: the first button goes back and the second onward.
 export function pagerState(
-	order: AuditOrder,
+	order: AuditOrder | 'column',
 	hasPrevious: boolean,
 	hasMore: boolean,
 ): { canNewer: boolean; canOlder: boolean; newer: PageStep; older: PageStep } {
-	if (order === 'desc') {
+	if (order !== 'asc') {
 		return {
 			canNewer: hasPrevious,
 			canOlder: hasMore,

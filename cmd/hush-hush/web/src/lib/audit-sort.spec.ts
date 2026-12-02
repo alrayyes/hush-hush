@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { AuditLogEntry } from './api';
-import { AUDIT_SORT_VALUES, parseAuditSort, withAuditSort } from './audit-sort';
+import { auditSortQuery, parseAuditSort, withAuditSort } from './audit-sort';
 
-// alrayyes/hush-hush#1131: Timestamp is the server's order and covers the whole
-// log. Object, Action and Actor order only the rows loaded, over it.
+// alrayyes/hush-hush#1145: the server sorts the whole log, by time or by the
+// Object, Action or Actor column.
 
 const params = (query: string) => new URLSearchParams(query);
 
@@ -22,7 +21,7 @@ describe('parseAuditSort', () => {
 		});
 	});
 
-	it('ignores a column the loaded rows cannot be sorted by', () => {
+	it('ignores a column the log cannot be sorted by', () => {
 		expect(parseAuditSort(params('sort=ip&time=sideways'))).toEqual({
 			order: 'desc',
 			sort: undefined,
@@ -51,10 +50,23 @@ describe('withAuditSort', () => {
 	});
 });
 
-describe('AUDIT_SORT_VALUES', () => {
-	it('sorts an actor by what the table shows for it', () => {
-		const entry = { actor_type: 'token', actor_id: 'abc' } as AuditLogEntry;
+describe('auditSortQuery', () => {
+	it('asks for the time order when no column is sorted', () => {
+		expect(auditSortQuery('asc', undefined)).toEqual({ order: 'asc' });
+	});
 
-		expect(AUDIT_SORT_VALUES.actor(entry)).toBe('token:abc');
+	it('asks for the column and its direction, over the time order', () => {
+		expect(auditSortQuery('asc', { column: 'object', order: 'desc' })).toEqual({
+			sort: 'object_id',
+			order: 'desc',
+		});
+		expect(auditSortQuery('desc', { column: 'actor', order: 'asc' })).toEqual({
+			sort: 'actor',
+			order: 'asc',
+		});
+		expect(auditSortQuery('desc', { column: 'action', order: 'asc' })).toEqual({
+			sort: 'action',
+			order: 'asc',
+		});
 	});
 });
