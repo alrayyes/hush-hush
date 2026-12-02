@@ -24,6 +24,7 @@ type Workflow = {
 			needs?: string | string[];
 			steps?: {
 				id?: string;
+				if?: string;
 				uses?: string;
 				with?: Record<string, string>;
 			}[];
@@ -607,6 +608,26 @@ for (const entry of dependabot.updates) {
 			`dependabot.yml: docker entry for ${dirs.join(", ")} needs a last group with patterns ["*"], no update-types and group-by: dependency-name, or a digest-only bump lands as one red pull request per directory`,
 		);
 }
+
+// A failed browser test has to leave its trace and page snapshot behind, or a
+// failure on main can only be rerun and guessed at.
+const playwright = "cmd/hush-hush/web/playwright.config.ts";
+if (!/^\t\ttrace: ["']retain-on-failure["'],$/m.test(await read(playwright)))
+	fail(`${playwright}: use.trace should be "retain-on-failure"`);
+const kept = ci.jobs.e2e?.steps?.find((s) =>
+	s.with?.name?.startsWith("e2e-failure-"),
+);
+if (
+	kept?.if !== "failure()" ||
+	!kept.uses?.startsWith("actions/upload-artifact@") ||
+	kept.with?.name !== "e2e-failure-${{ github.run_attempt }}" ||
+	kept.with?.path !== "cmd/hush-hush/web/test-results"
+)
+	fail(
+		"ci.yml: the e2e job should upload cmd/hush-hush/web/test-results as e2e-failure-${{ github.run_attempt }} if: failure()",
+	);
+if (!filterMatches("ci-config", playwright))
+	fail(`ci.yml: the ci-config filter should list ${playwright}`);
 
 // ---- result -----------------------------------------------------------------
 

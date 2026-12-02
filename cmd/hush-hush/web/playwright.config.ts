@@ -22,6 +22,8 @@ export default defineConfig({
 		: 'list',
 	use: {
 		baseURL,
+		// What a failure on main leaves behind, from the first attempt too.
+		trace: 'retain-on-failure',
 	},
 	webServer: {
 		command: 'bash e2e/server.sh',
