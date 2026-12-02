@@ -11,7 +11,7 @@
     "lint:prose": "./scripts/lint-prose.sh",
     "lint:spectral": "spectral lint api/openapi.yaml",
     "prepare": "lefthook install",
-    "test:ci": "bun scripts/test-ci.ts && bash scripts/test-build-reports.sh && sh scripts/test-hook-tool.sh"
+    "test:ci": "bun scripts/test-ci.ts && bash scripts/test-build-reports.sh && sh scripts/test-hook-tool.sh && sh scripts/test-check-image-pins.sh && sh scripts/check-image-pins.sh"
   },
   "overrides": {
     "katex": "0.19.0",
@@ -30,7 +30,7 @@
     "prettier": "3.10.1",
     "sort-package-json": "4.1.0"
   },
-  "packageManager": "bun@1.3.14",
+  "packageManager": "bun@1.4.5",
   "trustedDependencies": [
     "lefthook"
   ]
