@@ -9,13 +9,16 @@ for whoever runs it.
   run by hand) and the container-integration test, which needs a real Go
   toolchain outside the hooks. Not required for the hooks themselves; see
   below.
-- **[Docker](https://docs.docker.com/get-docker/)**, running. Every Go hook
-  command (`golangci-lint fmt`/`run`, `go mod edit -fmt`, `go test`) runs
-  through the `golang`/`golangci-lint` image `go.mod`'s own `go` directive
-  and CI both pin, not whatever Go/golangci-lint happen to be on your
-  `PATH` — a host toolchain drifting from the pinned image independently
-  (a package manager updating one without the other) is a real failure
-  mode this closes, not a hypothetical one.
+- **[Docker](https://docs.docker.com/get-docker/)**, running. Every hook tool
+  runs from a pinned container image, the same one CI runs, so a machine
+  installs none of them: golangci-lint, the Go toolchain behind the Go hook
+  commands (`golangci-lint fmt`/`run`, `go mod edit -fmt`, `go test`),
+  hadolint, gitleaks, goreleaser, Vale and `ltex-cli-plus`. Each image is one
+  `FROM` line in `.github/<tool>/Dockerfile`, which Dependabot bumps, and
+  `scripts/hook-tool.sh` (or `scripts/vale.sh` and `scripts/lint-mechanics.sh`)
+  reads it. A hook fails and says so when Docker is missing; there is no
+  fallback to a tool on your `PATH` or a download. The Go image matches the
+  Dockerfile's builder, and `bun run test:ci` fails when they differ.
 - **[bun](https://bun.sh) 1.3.x** for the tooling that isn't Go — commitlint,
   Prettier, markdownlint, [Redocly](https://redocly.com/docs/cli), and the
   [lefthook](https://lefthook.dev) that runs the git hooks. There's a
@@ -23,18 +26,8 @@ for whoever runs it.
   tools resolve and stay pinned. `cmd/hush-hush/web` is a **second, separate**
   bun project — the actual web UI frontend — with its own `package.json` and
   `bun install`; see [its own README](cmd/hush-hush/web/README.md).
-- **[Vale](https://vale.sh)**, for the style tier of the prose lint, or
-  Docker. `scripts/vale.sh` uses a `vale` on your `PATH` and otherwise runs
-  the same pinned `jdkato/vale` image CI does, so you can skip installing it.
-  Don't `go install` it: that needs a Go toolchain and breaks when Vale moves
-  its module path.
-  `.vale.ini` pins each style package to a release URL, so bump them by hand;
-  `bun run test:ci` fails on an unpinned one. `bun run lint:prose` fetches the
-  packages on a fresh clone and again after that line changes. The `pre-commit`
-  hook doesn't, so after a bump run it once.
-
-  `ltex-cli-plus` needs nothing installed: the hook fetches and caches it
-  on first use.
+  The Vale image carries the Google and proselint styles, so there is nothing
+  to fetch or sync, and `.vale.ini` has no `Packages` line.
 
 One command installs the linters and the git hooks:
 

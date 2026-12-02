@@ -39,11 +39,12 @@ Full list and what each one does: [CONTRIBUTING.md](CONTRIBUTING.md).
   `go.md`'s "a server keeps everything in `internal/` and its commands in
   `cmd/`" — there's nothing here worth exporting, since the API this
   service offers is its endpoints, not its Go packages.
-- **Vale runs through `scripts/vale.sh`**, which uses a `vale` on `PATH` and
-  otherwise the pinned `jdkato/vale` image (needs Docker). Its style packages
-  aren't committed: run `scripts/vale.sh sync` once on a fresh clone, or the
-  first commit that touches Markdown fails with `style 'Google' does not
-exist`. Don't `go install` Vale.
+- **Hook tools run from pinned images**, through `scripts/hook-tool.sh`
+  (golangci-lint, Go, hadolint, gitleaks, goreleaser), `scripts/vale.sh` and
+  `scripts/lint-mechanics.sh`. Each image is one `FROM` line in
+  `.github/<tool>/Dockerfile`; CI runs the same wrappers. They need Docker and
+  fall back to nothing, so don't install, download or `go install` a tool. Vale's
+  styles ship in its image.
 - **`LICENSE` is GPL-3.0**, decided when this repo was created from the
   scaffold (the scaffold itself ships unlicensed on purpose - that's a
   decision each stamped project makes for itself).

@@ -55,7 +55,7 @@
       token shows no purge action; a revoked token's purge removes it
       immediately. The 409-on-clock-skew path isn't separately tested
       (hard to simulate deterministically without mocking the browser
-      clock) - `confirmPurge`/`confirmPurgeConsumerToken` reuse the exact
+      clock) - `confirmPurge`/`confirmPurgeConsumerToken` reuse the
       same try/catch + `apiErrorMessage` pattern every other action on
       this page already uses for surfacing a server error, so this rides
       on that already-proven path rather than needing its own test

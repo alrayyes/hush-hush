@@ -41,7 +41,7 @@ guard calls today.
   guard (`web-ui/spec.md`'s "Unauthenticated access is blocked"
   requirement, unaffected by this change). This is simpler than adding a
   second, parallel "public chrome" component, and it's the only way
-  changelog/disclaimer/privacy/login end up sharing the exact same markup
+  changelog/disclaimer/privacy/login end up sharing the same markup
   as the authenticated pages rather than a close copy that can drift.
 - **Design tokens as CSS custom properties on `:root`**, redefined under
   `@media (prefers-color-scheme: dark)` and again under

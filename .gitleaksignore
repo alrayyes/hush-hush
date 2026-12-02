@@ -1,0 +1,24 @@
+# Test fixtures and OpenAPI examples that generic-api-key reads as secrets: the
+# literal `token: ...` example values in internal/store tests, the audit-log and
+# consumers specs, api/openapi.yaml and its generated api-schema.d.ts. None is a
+# credential. Each entry is a fingerprint (commit:file:rule:line), so a new
+# finding in the same files still fails the scan.
+#
+# The scan found these the first time it ran from the pinned image. Before that
+# `git` refused the checkout inside the job's container ("dubious ownership"),
+# gitleaks logged the error, and the job passed having scanned nothing.
+70400948e6c3b2ce4cc722962cb4083cc3377f47:cmd/hush-hush/web/src/routes/(app)/consumers/consumers.svelte.spec.ts:generic-api-key:26
+c15b94fc0a4cb8fb11d8dc88329c8a41ac184df0:internal/store/audit_query_test.go:generic-api-key:92
+c6a3cae8433195d8ee23d8c086d91fc47ef77c7a:internal/store/update_consumer_test.go:generic-api-key:11
+eeb0f19a1f74cba7cac562516f8a6a36eb02c7e1:cmd/hush-hush/web/src/lib/api-schema.d.ts:generic-api-key:1028
+eeb0f19a1f74cba7cac562516f8a6a36eb02c7e1:cmd/hush-hush/web/src/lib/api-schema.d.ts:generic-api-key:2057
+eeb1f6522c354911eab2afca53b2b2588c727b53:api/openapi.yaml:generic-api-key:1250
+eeb1f6522c354911eab2afca53b2b2588c727b53:api/openapi.yaml:generic-api-key:595
+eeb1f6522c354911eab2afca53b2b2588c727b53:internal/store/audit_query_test.go:generic-api-key:187
+eeb1f6522c354911eab2afca53b2b2588c727b53:internal/store/audit_query_test.go:generic-api-key:196
+f5a18bb576932697c6f52ad657d93f96d460c75e:cmd/hush-hush/web/src/routes/(app)/audit-log/audit-log.svelte.spec.ts:generic-api-key:290
+f5a18bb576932697c6f52ad657d93f96d460c75e:cmd/hush-hush/web/src/routes/(app)/audit-log/audit-log.svelte.spec.ts:generic-api-key:312
+f5a18bb576932697c6f52ad657d93f96d460c75e:cmd/hush-hush/web/src/routes/(app)/audit-log/audit-log.svelte.spec.ts:generic-api-key:336
+f5a18bb576932697c6f52ad657d93f96d460c75e:cmd/hush-hush/web/src/routes/(app)/audit-log/audit-log.svelte.spec.ts:generic-api-key:340
+f5a18bb576932697c6f52ad657d93f96d460c75e:internal/store/audit_query_test.go:generic-api-key:226
+f5a18bb576932697c6f52ad657d93f96d460c75e:internal/store/audit_query_test.go:generic-api-key:232

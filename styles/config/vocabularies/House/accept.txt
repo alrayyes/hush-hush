@@ -160,3 +160,4 @@ golangci
 prerendered
 proselint
 JUnit
+gitleaks

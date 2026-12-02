@@ -181,9 +181,31 @@ const cases: [path: string, expected: string[]][] = [
 	// The reports assembly script and its test run under `bun run test:ci`.
 	["scripts/build-reports.sh", ["ci-config"]],
 	["scripts/test-build-reports.sh", ["ci-config"]],
-	// So does the test of when the prose lint fetches Vale's styles.
 	["scripts/lint-prose.sh", ["ci-config"]],
-	["scripts/test-lint-prose.sh", ["ci-config"]],
+	// The wrapper every hook tool runs through, and its test, which `test:ci`
+	// runs. A change to either can break any job that calls it.
+	[
+		"scripts/hook-tool.sh",
+		[...GO, "container-integration", "dockerfile", "goreleaser", "ci-config"],
+	],
+	["scripts/test-hook-tool.sh", ["ci-config"]],
+	// One pin file per tool image. A bump runs the job that image runs, and the
+	// pipeline-wiring test, which reads the pins.
+	[".github/golang/Dockerfile", [...GO, "container-integration", "ci-config"]],
+	[
+		".github/golangci-lint/Dockerfile",
+		[...GO, "container-integration", "ci-config"],
+	],
+	[
+		".github/hadolint/Dockerfile",
+		["dockerfile", "container-integration", "ci-config"],
+	],
+	[".github/goreleaser/Dockerfile", ["goreleaser", "ci-config"]],
+	// Vale and ltex run in prose.yml, whose own `paths:` filter covers their pins.
+	[".github/vale/Dockerfile", ["ci-config"]],
+	[".github/ltex/Dockerfile", ["ci-config"]],
+	// gitleaks.yml is never filtered, so ci.yml has nothing to run for it.
+	[".github/gitleaks/Dockerfile", ["ci-config"]],
 ];
 
 for (const [path, expected] of cases) {
@@ -307,6 +329,9 @@ for (const input of [
 	"scripts/lint-prose.sh",
 	"scripts/lint-mechanics.sh",
 	"scripts/vale.sh",
+	"scripts/hook-tool.sh",
+	".github/vale/Dockerfile",
+	".github/ltex/Dockerfile",
 	".github/workflows/prose.yml",
 	".vale.ini",
 	".ltex.json",
@@ -366,12 +391,14 @@ if (allGreen) {
 		fail(`ci.yml: all-green's allowed-skips should be every job but changes`);
 }
 
-// One Go toolchain image everywhere: the Dockerfile, the hook and every
-// workflow. Dependabot bumps the Dockerfile only, so the rest drift.
+// One Go toolchain image everywhere: the Dockerfile, the pin file the hooks
+// and `gomod` run it from, and every workflow's job container. Dependabot
+// watches the first two together; the workflows are bumped by hand.
 const imageRef = /golang:[0-9][0-9.]*-bookworm@sha256:[0-9a-f]{64}/g;
 const imageFiles = [
 	"Dockerfile",
 	"Dockerfile.release",
+	".github/golang/Dockerfile",
 	"lefthook.yml",
 	...readdirSync(".github/workflows")
 		.filter((f) => f.endsWith(".yml"))
@@ -476,27 +503,64 @@ if (documented !== moduleVersion) {
 	);
 }
 
-// `vale sync` fetches the latest release of a bare package name, so an upstream
-// rule change can fail the style check on an unchanged tree. Exactly one line:
-// Vale reads a later `Packages` over an earlier one.
-const packageLines = [
-	...(await read(".vale.ini")).matchAll(/^[ \t]*Packages[ \t]*=(.*)$/gm),
-];
-if (packageLines.length !== 1)
-	fail(
-		`.vale.ini: needs exactly one Packages line, not ${packageLines.length}`,
-	);
-const releaseUrl =
-	/^https:\/\/.+\/releases\/download\/v\d+\.\d+\.\d+\/[A-Za-z-]+\.zip$/;
-const valePackages = packageLines
-	.flatMap((m) => m[1].split(","))
-	.map((p) => p.trim())
-	.filter(Boolean);
-if (valePackages.length === 0) fail(".vale.ini: the Packages line is empty");
-for (const name of valePackages) {
-	if (!releaseUrl.test(name))
-		fail(`.vale.ini: ${name} is not pinned to a versioned release URL`);
+// ---- 5. Tool images are pinned once -----------------------------------------
+
+// Each hook tool's image is one `FROM <image>:<tag>@sha256:<digest>` line in
+// .github/<tool>/Dockerfile, which a dependency bot reads. The hooks and CI run
+// it through scripts/hook-tool.sh (or the Vale and ltex scripts), so no other
+// file may spell the image out: a second copy is how the hook and CI end up
+// running different versions.
+const toolImages: Record<string, string> = {
+	vale: "ghcr.io/alrayyes/vale",
+	ltex: "ghcr.io/alrayyes/ltex-cli-plus",
+	gitleaks: "ghcr.io/gitleaks/gitleaks",
+	"golangci-lint": "golangci/golangci-lint",
+	golang: "golang",
+	hadolint: "hadolint/hadolint",
+	goreleaser: "goreleaser/goreleaser",
+};
+const pinned = /^FROM ([^\s:@]+):\S+@sha256:[0-9a-f]{64}$/;
+for (const [tool, image] of Object.entries(toolImages)) {
+	const file = `.github/${tool}/Dockerfile`;
+	const from = (await read(file).catch(() => ""))
+		.split("\n")
+		.filter((line) => line.startsWith("FROM "));
+	if (from.length !== 1) {
+		fail(`${file}: needs exactly one FROM line, found ${from.length}`);
+		continue;
+	}
+	const match = from[0].match(pinned);
+	if (!match) fail(`${file}: ${from[0]} is not pinned by tag and digest`);
+	else if (match[1] !== image)
+		fail(`${file}: pins ${match[1]}, expected ${image}`);
 }
+
+// The Go image is exempt in the workflows: `test` and `pact` use it as their
+// job container, and section 4 holds every copy to the one the Dockerfile ships.
+const specialised = Object.entries(toolImages).filter(([t]) => t !== "golang");
+const spelled = [
+	"lefthook.yml",
+	...readdirSync(".github/workflows")
+		.filter((f) => f.endsWith(".yml"))
+		.map((f) => `.github/workflows/${f}`),
+	...readdirSync("scripts")
+		.filter((f) => f.endsWith(".sh") && !f.startsWith("test-"))
+		.map((f) => `scripts/${f}`),
+];
+for (const file of spelled) {
+	const text = await read(file);
+	for (const [, image] of specialised) {
+		if (
+			new RegExp(`${image.replace(/[./]/g, "\\$&")}:[^\\s]*@sha256:`).test(text)
+		)
+			fail(`${file}: names the ${image} image, which belongs in its pin file`);
+	}
+}
+
+// The styles ship in the Vale image, so there is nothing to fetch and pin. A
+// `Packages` line would make the check depend on a download again.
+if (/^[ \t]*Packages[ \t]*=/m.test(await read(".vale.ini")))
+	fail(".vale.ini: has a Packages line, but the Vale image carries the styles");
 
 // ---- result -----------------------------------------------------------------
 
