@@ -3,13 +3,19 @@ import { splitPage } from '#lib/audit-paging.js';
 import { AUDIT_SIZES, parsePageSize } from '#lib/pageSize.js';
 import type { PageLoad } from './$types';
 
+const NO_FILTER_OPTIONS = { object_ids: [], actors: [], callers: [] };
+
 export const load: PageLoad = async ({ url }) => {
 	const size = parsePageSize(url.searchParams, AUDIT_SIZES);
 
 	// One row more than a page, to learn whether an older page exists.
 	const [rows, filterOptions] = await Promise.all([
 		queryAuditLog({ order: 'desc', limit: size + 1 }),
-		queryAuditLogFilterOptions(),
+		// The menus are a convenience over the log: without them the entries
+		// still read and the filters still work as free choices from the URL,
+		// so a failure here must not take the whole page down
+		// (alrayyes/hush-hush#1130).
+		queryAuditLogFilterOptions().catch(() => NO_FILTER_OPTIONS),
 	]);
 	const { entries, hasMore } = splitPage(rows, size);
 

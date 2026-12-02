@@ -322,3 +322,20 @@ func objectIDs(entries []store.AuditLogEntry) []string {
 
 	return ids
 }
+
+// Rows with no actor type and rows with one the menu doesn't know both read
+// as "none". They are separate rows to DISTINCT, so "none" was offered twice
+// and the web UI, which keys options by value, would crash on the pair.
+func TestQueryAuditLogFilterOptionsOffersNoneOnce(t *testing.T) {
+	t.Parallel()
+
+	s := openTestStore(t)
+	ctx := context.Background()
+	require.NoError(t, s.RecordAuditLog(ctx, "a", store.AuditActionRead, "", "203.0.113.1", "", ""))
+	require.NoError(t, s.RecordAuditLog(ctx, "a", store.AuditActionRead, "", "203.0.113.2", "legacy", "x"))
+	require.NoError(t, s.RecordAuditLog(ctx, "a", store.AuditActionRead, "", "203.0.113.3", "legacy", "y"))
+
+	options, err := s.QueryAuditLogFilterOptions(ctx)
+	require.NoError(t, err)
+	require.Equal(t, []store.AuditActorOption{{Value: "none", Label: "none"}}, options.Actors)
+}
