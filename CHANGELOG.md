@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.39.0](https://github.com/alrayyes/hush-hush/compare/v3.38.11...v3.39.0) (2026-12-02)
+
+
+### Features
+
+* **web:** put the settings lists behind addressable tabs ([#1152](https://github.com/alrayyes/hush-hush/issues/1152)) ([84d6982](https://github.com/alrayyes/hush-hush/commit/84d6982ef98a7384402a3f377fdfe1184b68182b))
+
+
+### Bug Fixes
+
+* **web:** stop the token tables scrolling the page sideways at 768px ([#1151](https://github.com/alrayyes/hush-hush/issues/1151)) ([bcf3819](https://github.com/alrayyes/hush-hush/commit/bcf38198207cd16016daac809c738b7fff54c9ea))
+
 ## [3.38.11](https://github.com/alrayyes/hush-hush/compare/v3.38.10...v3.38.11) (2026-12-02)
 
 
