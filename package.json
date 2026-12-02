@@ -30,7 +30,7 @@
     "prettier": "3.10.1",
     "sort-package-json": "4.1.0"
   },
-  "packageManager": "bun@1.3.14",
+  "packageManager": "bun@1.4.5",
   "trustedDependencies": [
     "lefthook"
   ]
