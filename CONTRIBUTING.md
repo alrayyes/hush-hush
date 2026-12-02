@@ -139,6 +139,15 @@ or a filter, add a case for it. A job reads more than its name suggests, which
 is how `.editorconfig` went unlisted for the prose job even though prettier
 reads it.
 
+A Go image bump arrives from Dependabot as one pull request that changes the
+root `Dockerfile` and `.github/golang/Dockerfile` together. It can't reach the
+three `container: image:` lines in `.github/workflows/ci.yml` (the `test`,
+`pact` and `build` jobs), because Dependabot reads Dockerfiles and not a
+workflow's `container:` block. Until those lines carry the same tag and digest,
+`ci-config` stays red, so a person copies them over by hand. Pushing that
+commit to the bot's branch makes Dependabot stop updating it, which is fine
+once the branch is otherwise done.
+
 The pre-push hook filters the same way. Each job in `lefthook.yml`'s `pre-push`
 section carries a `glob:` copied from the matching filter, with a comment
 naming it, so pushing only a README runs the prose checks and no Go. Editing
