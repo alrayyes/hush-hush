@@ -1153,6 +1153,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	// openspec/changes/consumer-read-tokens-web-ui/design.md). "ci-runner"
 	// is deliberately a consumer with no registered public key; that the
 	// picker then shows no "(no key)" hint is settings.svelte.spec.ts's.
+	await page.getByRole('tab', { name: 'Consumer tokens' }).click();
 	await page.getByRole('button', { name: 'New consumer token' }).click();
 	const createConsumerTokenDialog = page.getByRole('dialog', {
 		name: 'Create a consumer token',
@@ -1309,7 +1310,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	// Before the clock-skew page below: page.clock is the context's clock, so a
 	// page opened after it would see the skewed time.
 	await expectListParity(page, {
-		path: '/settings',
+		path: '/settings?tab=consumer-tokens',
 		list: 'Consumer token list',
 		ids: ['ci-runner'],
 		facts: {
@@ -1442,7 +1443,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	expect(filteredSettingsResults.violations).toEqual([]);
 
 	await page.getByRole('button', { name: 'Remove consumer filter' }).click();
-	await page.waitForURL('/settings');
+	await page.waitForURL('/settings?tab=consumer-tokens');
 	await expect(page.getByText('consumer: homelab-new')).toHaveCount(0);
 	await expect(page.getByRole('row', { name: /ci-runner/ })).toBeVisible();
 
@@ -1485,11 +1486,11 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		headers: { 'X-CSRF-Token': csrfToken },
 	});
 	await page.reload();
-	await page.getByRole('heading', { name: 'Settings' }).waitFor();
+	await page.getByRole('tab', { name: 'Bearer tokens' }).click();
 
 	const deadRow = page.getByRole('row', { name: /revoked token/ });
 	await expectListParity(page, {
-		path: '/settings',
+		path: '/settings?tab=tokens',
 		list: 'Bearer token list',
 		ids: [],
 		facts: {
