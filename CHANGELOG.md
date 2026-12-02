@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.41.0](https://github.com/alrayyes/hush-hush/compare/v3.40.0...v3.41.0) (2026-12-02)
+
+
+### Features
+
+* sort the whole audit log on the server ([#1157](https://github.com/alrayyes/hush-hush/issues/1157)) ([6de3c45](https://github.com/alrayyes/hush-hush/commit/6de3c45962b0d22d47660b2c90478b5d07fe4185))
+
 ## [3.40.0](https://github.com/alrayyes/hush-hush/compare/v3.39.0...v3.40.0) (2026-12-02)
 
 
