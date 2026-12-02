@@ -8,37 +8,79 @@ import { expect, test } from '@playwright/test';
 // keeping the other list's position, a page past the end, the consumer filter
 // and the phone cards are settings.svelte.spec.ts's. What these real clicks, the
 // scroll and the reload prove is that the address really carries both positions.
+const LONG_CONSUMER = 'scaffolding/scaffold-typescript-cli';
+
 test('the Settings lists page on their own and the address carries both positions', async ({
 	page,
 	context,
+	playwright,
+	baseURL,
 }) => {
 	const csrfToken =
 		(await context.cookies()).find((c) => c.name === 'csrf_token')?.value ?? '';
 	const headers = { 'X-CSRF-Token': csrfToken };
 
-	const seeded = await Promise.all(
+	// Seeded on its own and first, so it lands on the first page of its list.
+	const long = await page.request.post('/consumer-tokens', {
+		headers,
+		data: {
+			consumer: LONG_CONSUMER,
+			description: 'pager consumer 00',
+			ttl_seconds: 86_400,
+		},
+	});
+	// Used once, so Last used holds its widest value, a date and a time.
+	const caller = await playwright.request.newContext({
+		baseURL,
+		// No session cookie, or the session answers and the token goes unused.
+		storageState: { cookies: [], origins: [] },
+		extraHTTPHeaders: {
+			Authorization: `Bearer ${((await long.json()) as { value: string }).value}`,
+		},
+	});
+	// Nothing is bound to it, so the object is a 404, and the token still counts
+	// as used.
+	expect((await caller.get('/objects/nothing-here')).status()).toBe(404);
+	await caller.dispose();
+
+	const rest = await Promise.all(
 		Array.from({ length: 12 }, (_, i) => {
 			const n = String(i).padStart(2, '0');
-
-			return [
+			const requests = [
 				page.request.post('/tokens', {
 					headers,
 					data: { description: `pager bearer ${n}`, ttl_seconds: 86_400 },
 				}),
-				page.request.post('/consumer-tokens', {
-					headers,
-					data: {
-						consumer:
-							i === 0
-								? 'scaffolding/scaffold-typescript-cli'
-								: `pager-consumer-${n}`,
-						description: `pager consumer ${n}`,
-						ttl_seconds: 86_400,
-					},
-				}),
 			];
+
+			// The long name above is consumer token 00.
+			if (i > 0) {
+				requests.push(
+					page.request.post('/consumer-tokens', {
+						headers,
+						data: {
+							consumer: `pager-consumer-${n}`,
+							description: `pager consumer ${n}`,
+							ttl_seconds: 86_400,
+						},
+					}),
+				);
+			}
+
+			return requests;
 		}).flat(),
 	);
+	const seeded = [long, ...rest];
+	// One bearer token used too, for the same widest Last used in that list.
+	const bearer = await playwright.request.newContext({
+		baseURL,
+		storageState: { cookies: [], origins: [] },
+		extraHTTPHeaders: {
+			Authorization: `Bearer ${((await rest[0].json()) as { value: string }).value}`,
+		},
+	});
+	expect((await bearer.get('/objects/nothing-here')).status()).toBe(404);
+	await bearer.dispose();
 
 	try {
 		for (const created of seeded) {
@@ -74,6 +116,9 @@ test('the Settings lists page on their own and the address carries both position
 		for (const width of [768, 900, 1024, 1280]) {
 			await page.setViewportSize({ width, height: 900 });
 			await page.goto('/settings');
+			// The rows arrive after the page, and an empty page always fits.
+			const name = page.getByRole('cell', { name: LONG_CONSUMER, exact: true });
+			await expect(name).toBeVisible();
 			expect(
 				await page.evaluate(
 					() =>
@@ -82,6 +127,26 @@ test('the Settings lists page on their own and the address carries both position
 				),
 				`no horizontal scroll at ${String(width)}px`,
 			).toBe(true);
+
+			if (width === 1280) {
+				const lines = (el: Element) => {
+					const range = document.createRange();
+					range.selectNodeContents(el);
+
+					return new Set(
+						[...range.getClientRects()].map((r) => Math.round(r.top)),
+					).size;
+				};
+				const row = page.getByRole('row').filter({ has: name });
+				await expect(
+					row.locator('td[data-label="Last used"] time'),
+				).toBeVisible();
+				expect(await name.evaluate(lines), 'consumer name').toBe(1);
+				expect(
+					await row.locator('td[data-label="Last used"] time').evaluate(lines),
+					'last used',
+				).toBe(1);
+			}
 		}
 
 		// The paged state, in both themes.
