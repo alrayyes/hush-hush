@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.38.10](https://github.com/alrayyes/hush-hush/compare/v3.38.9...v3.38.10) (2026-12-02)
+
+
+### Bug Fixes
+
+* audit log page 500s when SQLite has no temp directory ([#1135](https://github.com/alrayyes/hush-hush/issues/1135)) ([053c2dc](https://github.com/alrayyes/hush-hush/commit/053c2dcf3fd0258b41105ca72542889f78b8d953)), closes [#1130](https://github.com/alrayyes/hush-hush/issues/1130)
+
 ## [3.38.9](https://github.com/alrayyes/hush-hush/compare/v3.38.8...v3.38.9) (2026-12-02)
 
 
