@@ -148,6 +148,8 @@ jobs:
               - 'scripts/lint-prose.sh'
               - 'scripts/hook-tool.sh'
               - 'scripts/test-hook-tool.sh'
+              - 'scripts/check-image-pins.sh'
+              - 'scripts/test-check-image-pins.sh'
               - '.github/*/Dockerfile'
               - 'Dockerfile*'
               - 'go.mod'
