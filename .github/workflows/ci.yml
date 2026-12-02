@@ -66,6 +66,9 @@ jobs:
               - 'api/openapi.yaml'
               - 'pacts/**'
               - 'cmd/hush-hush/web/build/**'
+              - '.github/golang/**'
+              - '.github/golangci-lint/**'
+              - 'scripts/hook-tool.sh'
               - '.github/workflows/ci.yml'
             # web adds CHANGELOG.md and LICENSE, which the web build copies in
             # and a unit test parses; web-src is the sources alone, for the
@@ -109,10 +112,14 @@ jobs:
               - 'Dockerfile*'
               - '.dockerignore'
               - '.hadolint.y*ml'
+              - '.github/hadolint/**'
+              - 'scripts/hook-tool.sh'
               - '.github/workflows/ci.yml'
             goreleaser:
               - '.goreleaser.y*ml'
               - 'Dockerfile.release'
+              - '.github/goreleaser/**'
+              - 'scripts/hook-tool.sh'
               - '.github/workflows/ci.yml'
             integration:
               - 'integration/**'
@@ -139,7 +146,9 @@ jobs:
               - 'scripts/build-reports.sh'
               - 'scripts/test-build-reports.sh'
               - 'scripts/lint-prose.sh'
-              - 'scripts/test-lint-prose.sh'
+              - 'scripts/hook-tool.sh'
+              - 'scripts/test-hook-tool.sh'
+              - '.github/*/Dockerfile'
               - 'Dockerfile*'
               - 'go.mod'
               - 'package.json'
@@ -150,29 +159,16 @@ jobs:
     if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    container:
-      # Version-pinned by the image tag itself, so there's nothing separate
-      # to keep in sync with a golangci-lint-action version. This image is
-      # built FROM golang, so `go` and `gofmt` are on PATH too.
-      image: golangci/golangci-lint:v2.13.1@sha256:d371321370bf2907bd13a8f6f8baff0e0ca7438d76fdf636b281eadf7e2305e3
     steps:
-      # actions/checkout is a JavaScript action and needs node; installing
-      # git pulls in the need for ca-certificates too, since git reads the
-      # system CA store a minimal image hasn't got.
-      - run: |
-          if command -v apk >/dev/null 2>&1; then
-            apk add --no-cache ca-certificates git nodejs
-          else
-            apt-get update && apt-get install -y --no-install-recommends ca-certificates git nodejs
-          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      # The image .github/golangci-lint pins, run by the same wrapper as the
+      # hooks. It is built FROM golang, so `go` and `gofmt` are on PATH too.
       - name: golangci-lint fmt
         # --diff reports rather than rewrites here; this is the check that a
         # file was committed unformatted.
-        run: golangci-lint fmt --diff
+        run: ./scripts/hook-tool.sh golangci-lint golangci-lint fmt --diff
       - name: golangci-lint run
-        run: golangci-lint run
+        run: ./scripts/hook-tool.sh golangci-lint golangci-lint run
 
   # Runs on every push to main, filter or not: `pages` replaces the whole
   # site on each deploy, and the reports it publishes come from this job.
@@ -291,26 +287,22 @@ jobs:
     if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    container:
-      image: golang:1.27.4-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea
     steps:
-      - run: apt-get update && apt-get install -y --no-install-recommends ca-certificates git nodejs
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      # The image .github/golang pins, run by the same wrapper as the hooks.
       - name: go mod edit -fmt
-        run: go mod edit -fmt go.mod && git diff --exit-code go.mod
+        run: ./scripts/hook-tool.sh go go mod edit -fmt go.mod && git diff --exit-code go.mod
       - name: go mod tidy -diff
         # Broader than the -fmt check above: catches a stale require, a
         # non-canonical version string, or an orphaned go.sum entry that
         # -mod=readonly alone won't - go-mod.md's own reasoning for why
         # this is a separate, wider check kept out of pre-commit.
-        run: go mod tidy -diff
+        run: ./scripts/hook-tool.sh go go mod tidy -diff
 
   # goreleaser's config is validated here without cutting a release - a typo
   # in .goreleaser.yml otherwise only surfaces the day a release actually
-  # runs. No container/Go toolchain needed: `check` only reads the config,
-  # and goreleaser-action fetches a prebuilt, checksum-verified binary
-  # instead of `go install`-ing the whole tool from source on every run.
+  # runs. `check` only reads the config, so the pinned image
+  # (.github/goreleaser) is all it needs.
   goreleaser:
     needs: changes
     if: needs.changes.outputs.goreleaser == 'true'
@@ -318,28 +310,18 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
-        with:
-          version: v2.17.1
-          args: check
+      - run: ./scripts/hook-tool.sh goreleaser check
 
-  # hadolint runs as the job's own container rather than via `docker run`
-  # from inside another one — no Docker-outside-of-Docker needed at all.
-  # Must be the `-alpine` tag specifically: the default hadolint image is
-  # `FROM scratch`, no shell, and can't run a checkout step.
+  # hadolint runs from the image .github/hadolint pins, through the wrapper
+  # the hooks use, so both lint with the same version.
   dockerfile:
     needs: changes
     if: needs.changes.outputs.docker == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    container:
-      image: hadolint/hadolint:v2.15.1-alpine@sha256:a1d49ae1a4e83c1dbad26b8c1ad7588c8bd1e04f4866b34ad3cac50335198552
     steps:
-      # hadolint never shells out to git, so unlike every other job here it
-      # doesn't need the safe.directory fix (or git installed at all).
-      - run: apk add --no-cache nodejs
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: hadolint Dockerfile Dockerfile.release
+      - run: ./scripts/hook-tool.sh hadolint hadolint Dockerfile Dockerfile.release
 
   # No container: block, deliberately - testcontainers-go needs a real
   # Docker daemon to build and run against, which the bare runner already

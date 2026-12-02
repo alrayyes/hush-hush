@@ -30,6 +30,7 @@
       "golangci",
       "golangci-lint",
       "hadolint",
+      "gitleaks",
       "healthcheck",
       "keypair",
       "keypairs",
@@ -153,6 +154,14 @@
       "A_INSTALL",
       "PCT_SINGULAR_NOUN_PLURAL_VERB_AGREEMENT",
       "SPURIOUS_APOSTROPHE"
+    ]
+  },
+  "ltex.hiddenFalsePositives": {
+    "en-GB": [
+      "{\"rule\":\"MORFOLOGIK_RULE_EN_GB\",\"sentence\":\"(?s)^.*handwritten ARIA combobox \\\\(tag picker\\\\).*$\"}",
+      "{\"rule\":\"MORFOLOGIK_RULE_EN_GB\",\"sentence\":\"(?s)^.*gains the new endpoints \\\\(WebAuthn ceremonies.*$\"}",
+      "{\"rule\":\"MORFOLOGIK_RULE_EN_GB\",\"sentence\":\"(?s)^.*: WebAuthn passkey registration and login for a single admin.*$\"}",
+      "{\"rule\":\"MORFOLOGIK_RULE_EN_GB\",\"sentence\":\"(?s)^.*: WebMCP tool declarations mirroring.*$\"}"
     ]
   }
 }

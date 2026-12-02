@@ -18,22 +18,13 @@ pre-commit:
     # run - calling plain gofmt here too would be two formatters arguing over
     # the same bytes, the exact thing rules/go-lint.md says not to do.
     #
-    # Docker-wrapped, like every other Go hook command below: a host go and
-    # golangci-lint drifting apart independently is a real failure mode
-    # (go.md), not a hypothetical - hit live on this machine once already.
-    # --user keeps the fixer's writes owned by the invoking user, not root;
-    # the GOCACHE/GOMODCACHE/GOLANGCI_LINT_CACHE mounts keep a second run
-    # from paying a cold cache every time.
+    # Every tool below runs from the image its .github/<tool>/Dockerfile pins,
+    # through scripts/hook-tool.sh, which also keeps the fixer's writes owned by
+    # the invoking user and gives each Go cache a directory. CI runs the same
+    # wrapper, so the hook and the pipeline cannot run different versions.
     - name: golangci-lint fmt
       glob: "*.go"
-      run: >-
-        docker run --rm --user "$(id -u):$(id -g)"
-        -v "$(pwd):/src" -w /src
-        -e GOCACHE=/gocache -v "$HOME/.cache/go-build-docker:/gocache"
-        -e GOMODCACHE=/gomod -v "$HOME/.cache/go-mod-docker:/gomod"
-        -e GOLANGCI_LINT_CACHE=/lintcache -v "$HOME/.cache/golangci-lint-docker:/lintcache"
-        golangci/golangci-lint:v2.13.1@sha256:d371321370bf2907bd13a8f6f8baff0e0ca7438d76fdf636b281eadf7e2305e3
-        golangci-lint fmt {staged_files}
+      run: ./scripts/hook-tool.sh golangci-lint golangci-lint fmt {staged_files}
       stage_fixed: true
 
     # go mod edit -fmt is the canonicalizer for go.mod itself: a builtin `go`
@@ -43,13 +34,7 @@ pre-commit:
     # Dockerfile and CI's pin exactly.
     - name: gomod
       glob: "go.mod"
-      run: >-
-        docker run --rm --user "$(id -u):$(id -g)"
-        -v "$(pwd):/src" -w /src
-        -e GOCACHE=/gocache -v "$HOME/.cache/go-build-docker:/gocache"
-        -e GOMODCACHE=/gomod -v "$HOME/.cache/go-mod-docker:/gomod"
-        golang:1.27.4-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea
-        go mod edit -fmt go.mod
+      run: ./scripts/hook-tool.sh go go mod edit -fmt go.mod
       stage_fixed: true
 
     # Prettier decides the layout, markdownlint then judges what Prettier
@@ -100,22 +85,14 @@ pre-commit:
     # (rules/linting.md, "pre-commit judges only what the commit contains").
     # pre-push (`bun run lint:api`) and CI's `api` job lint the whole spec.
 
-    # Pinned by digest rather than `latest`, like any other container image —
-    # dependencies.md's rule applies to an image named in a hook command just
-    # as much as one named in the Dockerfile itself. Both Dockerfiles get
-    # hadolint (containers.md: "every Dockerfile, no exceptions") - passed
-    # as file arguments rather than stdin so one invocation covers both.
+    # Both Dockerfiles get hadolint (containers.md: "every Dockerfile, no
+    # exceptions") - passed as file arguments rather than stdin so one
+    # invocation covers both.
     - name: hadolint
       glob:
         - "Dockerfile"
         - "Dockerfile.release"
-      run: >-
-        docker run --rm
-        -v "$(pwd)/.hadolint.yaml:/.hadolint.yaml"
-        -v "$(pwd)/Dockerfile:/Dockerfile"
-        -v "$(pwd)/Dockerfile.release:/Dockerfile.release"
-        hadolint/hadolint:v2.15.1@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d
-        hadolint Dockerfile Dockerfile.release
+      run: ./scripts/hook-tool.sh hadolint hadolint Dockerfile Dockerfile.release
 
 commit-msg:
   jobs:
@@ -173,9 +150,9 @@ commit-msg:
 #   scan on every push and pull request; a local clone may not have it.
 # - e2e and lighthouse: see web-check below.
 #
-# The toolchain pins below (golang:1.27.4-bookworm@sha256:4fa7...) are the same
-# image as the Dockerfile's and CI's. Dependabot bumps the Dockerfile only, so
-# change them together.
+# The Go toolchain and golangci-lint come from .github/golang and
+# .github/golangci-lint, through scripts/hook-tool.sh. The first matches the
+# Dockerfile's builder and is bumped with it (.github/dependabot.yml).
 pre-push:
   parallel: true
   jobs:
@@ -198,27 +175,16 @@ pre-push:
         - "api/openapi.yaml"
         - "pacts/**"
         - "cmd/hush-hush/web/build/**"
+        - ".github/golang/**"
+        - ".github/golangci-lint/**"
+        - "scripts/hook-tool.sh"
         - ".github/workflows/ci.yml"
         - "lefthook.yml"
-      run: >-
-        docker run --rm --user "$(id -u):$(id -g)"
-        -v "$(pwd):/src" -w /src
-        -e GOCACHE=/gocache -v "$HOME/.cache/go-build-docker:/gocache"
-        -e GOMODCACHE=/gomod -v "$HOME/.cache/go-mod-docker:/gomod"
-        -e GOLANGCI_LINT_CACHE=/lintcache -v "$HOME/.cache/golangci-lint-docker:/lintcache"
-        golangci/golangci-lint:v2.13.1@sha256:d371321370bf2907bd13a8f6f8baff0e0ca7438d76fdf636b281eadf7e2305e3
-        golangci-lint fmt --diff
+      run: ./scripts/hook-tool.sh golangci-lint golangci-lint fmt --diff
 
     - name: golangci-lint run
       glob: *go-files
-      run: >-
-        docker run --rm --user "$(id -u):$(id -g)"
-        -v "$(pwd):/src" -w /src
-        -e GOCACHE=/gocache -v "$HOME/.cache/go-build-docker:/gocache"
-        -e GOMODCACHE=/gomod -v "$HOME/.cache/go-mod-docker:/gomod"
-        -e GOLANGCI_LINT_CACHE=/lintcache -v "$HOME/.cache/golangci-lint-docker:/lintcache"
-        golangci/golangci-lint:v2.13.1@sha256:d371321370bf2907bd13a8f6f8baff0e0ca7438d76fdf636b281eadf7e2305e3
-        golangci-lint run
+      run: ./scripts/hook-tool.sh golangci-lint golangci-lint run
 
     # Docker-wrapped, same reasoning and pin as pre-commit's Go jobs above.
     # `-race` like CI's own test job, so a data race fails here instead of in
@@ -226,13 +192,7 @@ pre-push:
     # a push can carry. CI also writes coverage, which only matters there.
     - name: test
       glob: *go-files
-      run: >-
-        docker run --rm --user "$(id -u):$(id -g)"
-        -v "$(pwd):/src" -w /src
-        -e GOCACHE=/gocache -v "$HOME/.cache/go-build-docker:/gocache"
-        -e GOMODCACHE=/gomod -v "$HOME/.cache/go-mod-docker:/gomod"
-        golang:1.27.4-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea
-        go test -race ./...
+      run: ./scripts/hook-tool.sh go go test -race ./...
 
     # No check-only flag on `go mod edit -fmt`, so the gate is running it
     # again and diffing. A no-op on a go.mod pre-commit already canonicalized;
@@ -247,19 +207,9 @@ pre-push:
     - name: gomod
       glob: *go-files
       run: >-
-        docker run --rm --user "$(id -u):$(id -g)"
-        -v "$(pwd):/src" -w /src
-        -e GOCACHE=/gocache -v "$HOME/.cache/go-build-docker:/gocache"
-        -e GOMODCACHE=/gomod -v "$HOME/.cache/go-mod-docker:/gomod"
-        golang:1.27.4-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea
-        go mod edit -fmt go.mod
+        ./scripts/hook-tool.sh go go mod edit -fmt go.mod
         && git diff --exit-code go.mod
-        && docker run --rm --user "$(id -u):$(id -g)"
-        -v "$(pwd):/src" -w /src
-        -e GOCACHE=/gocache -v "$HOME/.cache/go-build-docker:/gocache"
-        -e GOMODCACHE=/gomod -v "$HOME/.cache/go-mod-docker:/gomod"
-        golang:1.27.4-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea
-        go mod tidy -diff
+        && ./scripts/hook-tool.sh go go mod tidy -diff
 
     # cmd/hush-hush/web is its own bun project (CONTRIBUTING.md), so its
     # checks `cd` there to run `bun run <script>`, where those scripts exist.
@@ -387,7 +337,9 @@ pre-push:
         - "scripts/build-reports.sh"
         - "scripts/test-build-reports.sh"
         - "scripts/lint-prose.sh"
-        - "scripts/test-lint-prose.sh"
+        - "scripts/hook-tool.sh"
+        - "scripts/test-hook-tool.sh"
+        - ".github/*/Dockerfile"
         - "Dockerfile*"
         - "go.mod"
         - "package.json"
@@ -421,6 +373,10 @@ pre-push:
         - "api/openapi.yaml"
         - "pacts/**"
         - "cmd/hush-hush/web/**"
+        - ".github/golang/**"
+        - ".github/golangci-lint/**"
+        - ".github/hadolint/**"
+        - "scripts/hook-tool.sh"
         - "Dockerfile*"
         - ".dockerignore"
         - ".hadolint.y*ml"
