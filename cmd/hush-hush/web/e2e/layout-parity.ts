@@ -136,6 +136,33 @@ export async function expectListParity(page: Page, spec: ListParity) {
 			};
 		}, spec.list);
 
+		// alrayyes/hush-hush#1132: every cell in a row ends on the same line and
+		// inside the table. An Actions cell made display: flex stops being a
+		// table cell, so it neither stretches to the row's height nor keeps to
+		// its column.
+		const misaligned = await checker.evaluate((listLabel) => {
+			const ul = document.querySelector(`ul[aria-label="${listLabel}"]`);
+			const table = ul?.parentElement?.querySelector('table.responsive-table');
+			const edge = Math.round(table?.getBoundingClientRect().right ?? 0);
+
+			return [...(table?.querySelectorAll('tbody tr') ?? [])].flatMap((tr) => {
+				const boxes = [...tr.querySelectorAll('td')].map((td) =>
+					td.getBoundingClientRect(),
+				);
+				const bottoms = new Set(boxes.map((box) => Math.round(box.bottom)));
+				const overhang = boxes.some((box) => Math.round(box.right) > edge);
+
+				return bottoms.size > 1 || overhang
+					? [tr.textContent?.trim().slice(0, 40) ?? '']
+					: [];
+			});
+		}, spec.list);
+
+		expect(
+			misaligned,
+			`${spec.list}: every table cell shares its row's bottom edge and stays inside the table`,
+		).toEqual([]);
+
 		expect(
 			metrics.padding,
 			`${spec.list}: table cells have horizontal padding`,
