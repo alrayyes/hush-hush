@@ -33,17 +33,23 @@ export function tokenStatusLabel(status: TokenStatus | undefined): string {
 
 // tokenRemaining is the short word under a token's expiry, in the card and
 // the table alike: the time left while the server calls the token active,
-// otherwise its status. The status is the server's answer (#536); the clock
-// only describes how long an active token has left.
+// otherwise Revoked or Expired. The status is the server's answer (#536); the
+// clock only describes how long an active token has left. It's the only place
+// a token's state shows (#1132), so an active token whose time left the clock
+// can't give says nothing rather than Active.
 export function tokenRemaining(
 	token: { status?: TokenStatus; expires_at: string },
 	now: Date = new Date(),
 ): string {
-	if (token.status === 'revoked' || token.status === 'expired') {
-		return token.status;
-	}
+	if (tokenIsDead(token)) return tokenStatusLabel(token.status);
 
-	return formatRemaining(token.expires_at, now) ?? token.status ?? '';
+	return formatRemaining(token.expires_at, now) ?? '';
+}
+
+// tokenIsDead is whether the server calls the token revoked or expired, for
+// the error colour on its note under the expiry date.
+export function tokenIsDead(token: { status?: TokenStatus }): boolean {
+	return token.status === 'revoked' || token.status === 'expired';
 }
 
 // findDuplicateToken is the active token the form is about to repeat: same
