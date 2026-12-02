@@ -2,6 +2,7 @@ package store
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 )
 
@@ -12,7 +13,7 @@ var errNoTempDir = errors.New("SQLite found no writable temp directory (SQLITE_I
 // driver text alone doesn't say. Anything else comes back unchanged.
 func explainSQLiteError(err error) error {
 	if err != nil && strings.Contains(err.Error(), "(6410)") {
-		return errors.Join(err, errNoTempDir)
+		return fmt.Errorf("%w: %w", err, errNoTempDir)
 	}
 
 	return err
