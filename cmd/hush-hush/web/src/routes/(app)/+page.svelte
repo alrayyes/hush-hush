@@ -852,42 +852,44 @@ async function confirmDelete() {
 						</td>
 						<!-- The card list above offers the same actions; e2e/layout-parity.ts
 							fails if the two drift (alrayyes/hush-hush#577). -->
-						<td data-label="Actions" class="row-actions min-w-36 xl:min-w-44 gap-3 md:flex-wrap xl:flex-nowrap">
-							<Button
-								variant="outline"
-								size="sm"
-								aria-label={copiedId === object.id
-									? `Copied ${object.slug}`
-									: `Copy slug ${object.slug}`}
-								onclick={() => copier.copy(object.id, object.slug)}
-							>
-								{#if copiedId === object.id}
-									<CheckIcon aria-hidden="true" />
-								{:else}
-									<CopyIcon aria-hidden="true" />
-								{/if}
-								<span class="sr-only">{copiedId === object.id ? 'Copied' : 'Copy'}</span>
-							</Button>
-							<Button
-								href={`/secrets/${encodeURIComponent(object.slug)}?id=${encodeURIComponent(object.id)}`}
-								variant="outline"
-								size="sm"
-							>
-								Inspect
-							</Button>
-							<Button variant="outline" size="sm" onclick={() => openView(object)}>
-								View
-							</Button>
-							<Button variant="outline" size="sm" onclick={() => openEdit(object)}>
-								Edit
-							</Button>
-							<Button
-								variant="destructive"
-								size="sm"
-								onclick={() => openDelete(object)}
-							>
-								Delete
-							</Button>
+						<td data-label="Actions" class="row-actions min-w-36 xl:min-w-44">
+							<div class="flex flex-wrap items-center justify-end gap-3 xl:flex-nowrap">
+								<Button
+									variant="outline"
+									size="sm"
+									aria-label={copiedId === object.id
+										? `Copied ${object.slug}`
+										: `Copy slug ${object.slug}`}
+									onclick={() => copier.copy(object.id, object.slug)}
+								>
+									{#if copiedId === object.id}
+										<CheckIcon aria-hidden="true" />
+									{:else}
+										<CopyIcon aria-hidden="true" />
+									{/if}
+									<span class="sr-only">{copiedId === object.id ? 'Copied' : 'Copy'}</span>
+								</Button>
+								<Button
+									href={`/secrets/${encodeURIComponent(object.slug)}?id=${encodeURIComponent(object.id)}`}
+									variant="outline"
+									size="sm"
+								>
+									Inspect
+								</Button>
+								<Button variant="outline" size="sm" onclick={() => openView(object)}>
+									View
+								</Button>
+								<Button variant="outline" size="sm" onclick={() => openEdit(object)}>
+									Edit
+								</Button>
+								<Button
+									variant="destructive"
+									size="sm"
+									onclick={() => openDelete(object)}
+								>
+									Delete
+								</Button>
+							</div>
 						</td>
 					</tr>
 				{/each}

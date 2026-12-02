@@ -54,19 +54,21 @@ describe('tokenRemaining', () => {
 	it('names a dead token by its status, whatever the clock says', () => {
 		expect(
 			tokenRemaining({ status: 'revoked', expires_at: in3Days }, now),
-		).toBe('revoked');
+		).toBe('Revoked');
 		expect(
 			tokenRemaining({ status: 'expired', expires_at: in3Days }, now),
-		).toBe('expired');
+		).toBe('Expired');
 	});
 
-	it('falls back to the status when the browser clock says the time is up', () => {
+	// alrayyes/hush-hush#1132: no column says Active any more, so a live token
+	// whose time left the clock can't give shows nothing rather than the word.
+	it('is empty for an active token when the browser clock says the time is up', () => {
 		expect(
 			tokenRemaining(
 				{ status: 'active', expires_at: '2026-01-01T00:00:00Z' },
 				now,
 			),
-		).toBe('active');
+		).toBe('');
 	});
 
 	it('is empty when the server sent no status and the clock gives no time left', () => {

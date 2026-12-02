@@ -28,7 +28,10 @@ test('the Settings lists page on their own and the address carries both position
 				page.request.post('/consumer-tokens', {
 					headers,
 					data: {
-						consumer: `pager-consumer-${n}`,
+						consumer:
+							i === 0
+								? 'scaffolding/scaffold-typescript-cli'
+								: `pager-consumer-${n}`,
 						description: `pager consumer ${n}`,
 						ttl_seconds: 86_400,
 					},
@@ -64,6 +67,22 @@ test('the Settings lists page on their own and the address carries both position
 		await page.reload();
 		await expect(bearerPager).toContainText('Showing 11');
 		await expect(consumerPager).toContainText('Showing 11');
+
+		// alrayyes/hush-hush#1132: the tables show from 768px, and no value
+		// wraps from there up, so none of the widths in between may scroll the
+		// page sideways with the longest real consumer name in the list.
+		for (const width of [768, 900, 1024, 1280]) {
+			await page.setViewportSize({ width, height: 900 });
+			await page.goto('/settings');
+			expect(
+				await page.evaluate(
+					() =>
+						document.documentElement.scrollWidth <=
+						document.documentElement.clientWidth,
+				),
+				`no horizontal scroll at ${String(width)}px`,
+			).toBe(true);
+		}
 
 		// The paged state, in both themes.
 		for (const theme of ['light', 'dark']) {

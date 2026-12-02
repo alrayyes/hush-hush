@@ -1,8 +1,8 @@
 <script lang="ts">
 import type { TokenAction, TokenStatus } from '#lib/api.js';
 import { Button } from '#lib/components/ui/button/index.js';
-import { formatTimestamp } from '#lib/datetime.js';
-import { tokenRemaining, tokenStatusLabel } from '#lib/tokens.js';
+import { formatDate, formatTimestamp } from '#lib/datetime.js';
+import { tokenIsDead, tokenRemaining } from '#lib/tokens.js';
 
 // One token as a card, for the below-md list on the Settings page
 // (alrayyes/hush-hush#484). Bearer and consumer tokens share the shape
@@ -35,10 +35,9 @@ let {
 	onpurge: () => void;
 } = $props();
 
-const statusLabel = $derived(tokenStatusLabel(token.status));
 const remaining = $derived(tokenRemaining(token));
 const badgeClass = $derived(
-	token.status === 'revoked' || token.status === 'expired'
+	tokenIsDead(token)
 		? 'border-error text-error'
 		: remaining.endsWith('m left') || remaining.endsWith('h left')
 			? 'border-warning text-warning'
@@ -49,12 +48,14 @@ const badgeClass = $derived(
 <li class="space-y-2 rounded-lg border border-border bg-background p-4">
 	<div class="flex items-start justify-between gap-2">
 		<span class="min-w-0 break-words font-semibold">{token.description}</span>
-		<span
-			data-testid="ttl-badge"
-			class="shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold {badgeClass}"
-		>
-			{remaining}
-		</span>
+		{#if remaining}
+			<span
+				data-testid="ttl-badge"
+				class="shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold {badgeClass}"
+			>
+				{remaining}
+			</span>
+		{/if}
 	</div>
 	<p class="m-0 text-sm text-text-muted">{subtitle}</p>
 	{#if showId && token.id}
@@ -62,18 +63,17 @@ const badgeClass = $derived(
 			ID <code data-testid="token-id" class="font-mono select-all">{token.id}</code>
 		</p>
 	{/if}
-	<p class="m-0 text-sm">{statusLabel}</p>
 	<dl class="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
 		<dt class="text-text-muted">Created</dt>
 		<dd class="m-0">
 			<time datetime={token.created_at} title={token.created_at}>
-				{formatTimestamp(token.created_at)}
+				{formatDate(token.created_at)}
 			</time>
 		</dd>
 		<dt class="text-text-muted">Expires</dt>
 		<dd class="m-0">
 			<time datetime={token.expires_at} title={token.expires_at}>
-				{formatTimestamp(token.expires_at)}
+				{formatDate(token.expires_at)}
 			</time>
 		</dd>
 		<dt class="text-text-muted">Last used</dt>

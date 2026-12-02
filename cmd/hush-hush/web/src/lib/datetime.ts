@@ -23,6 +23,22 @@ export function formatTimestamp(
 	}).format(new Date(iso));
 }
 
+// formatDate is formatTimestamp without the time of day, for an instant whose
+// minute nobody acts on: when a token was made or runs out
+// (alrayyes/hush-hush#1132). Cloudscape's timestamp pattern shows the date
+// alone when a value doesn't need time precision
+// (https://cloudscape.design/patterns/general/timestamps/). The day is the
+// viewer's own, and the caller's <time> keeps the full instant in its title.
+export function formatDate(
+	iso: string,
+	options?: { locale?: string; timeZone?: string },
+): string {
+	return new Intl.DateTimeFormat(options?.locale, {
+		dateStyle: 'medium',
+		timeZone: options?.timeZone,
+	}).format(new Date(iso));
+}
+
 // formatRemaining turns an expiry instant into a short "time left" label
 // for a token's badge: whole days, else whole hours, else whole minutes,
 // rounding down so it never promises more time than there is. `now` is a
