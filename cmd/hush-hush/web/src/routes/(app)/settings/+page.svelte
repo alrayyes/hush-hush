@@ -706,7 +706,7 @@ async function confirmPurgeConsumerToken() {
 								</span>
 							{/if}
 						</td>
-						<td data-label="Last used" class="whitespace-nowrap">
+						<td data-label="Last used" class="xl:whitespace-nowrap">
 							{#if token.last_used_at}
 								<time datetime={token.last_used_at} title={token.last_used_at}>
 									{formatTimestamp(token.last_used_at)}
@@ -894,7 +894,7 @@ async function confirmPurgeConsumerToken() {
 			<tbody>
 				{#each pagedConsumerTokens as token (token.id)}
 					<tr>
-						<td data-label="Consumer" class="whitespace-nowrap">{token.consumer}</td>
+						<td data-label="Consumer" class="xl:whitespace-nowrap">{token.consumer}</td>
 						<td data-label="Description">
 							{token.description}
 							<span class="block text-xs text-text-muted">
@@ -921,7 +921,7 @@ async function confirmPurgeConsumerToken() {
 								</span>
 							{/if}
 						</td>
-						<td data-label="Last used" class="whitespace-nowrap">
+						<td data-label="Last used" class="xl:whitespace-nowrap">
 							{#if token.last_used_at}
 								<time datetime={token.last_used_at} title={token.last_used_at}>
 									{formatTimestamp(token.last_used_at)}
