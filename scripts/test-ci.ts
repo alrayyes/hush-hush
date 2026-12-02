@@ -189,6 +189,8 @@ const cases: [path: string, expected: string[]][] = [
 		[...GO, "container-integration", "dockerfile", "goreleaser", "ci-config"],
 	],
 	["scripts/test-hook-tool.sh", ["ci-config"]],
+	["scripts/check-image-pins.sh", ["ci-config"]],
+	["scripts/test-check-image-pins.sh", ["ci-config"]],
 	// One pin file per tool image. A bump runs the job that image runs, and the
 	// pipeline-wiring test, which reads the pins.
 	[".github/golang/Dockerfile", [...GO, "container-integration", "ci-config"]],
