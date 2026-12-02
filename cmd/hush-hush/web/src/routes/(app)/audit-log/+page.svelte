@@ -166,7 +166,8 @@ async function go(move: PageMove) {
 	} catch (err) {
 		if (!isCurrent()) return;
 		restoreControls();
-		writeAddress();
+		// The address belongs to whatever page is showing by now.
+		if (!gone) writeAddress();
 		loadError =
 			err instanceof ApiError ? err.message : 'Failed to load the audit log.';
 	} finally {
@@ -274,7 +275,11 @@ const curlCommand = $derived.by(() => {
 // timer that reverts it; a newer copy replaces an older timer.
 let copied = $state(false);
 const copier = createCopier<true>((copiedNow) => (copied = copiedNow === true));
-onDestroy(copier.dispose);
+let gone = false;
+onDestroy(() => {
+	gone = true;
+	copier.dispose();
+});
 
 const actionPillClass: Record<string, string> = {
 	create: 'border-accent text-accent',

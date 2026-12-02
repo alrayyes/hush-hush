@@ -666,3 +666,20 @@ test('a failed order change leaves the address on the order the table shows', as
 	await expect.element(screen.getByRole('alert')).toBeVisible();
 	expect(lastAddress()).toBe('');
 });
+
+// The address is global: a read that fails after the reader has left must not
+// rewrite the page they are on now.
+test('a read that fails after the page is gone leaves the address alone', async () => {
+	const read = held<never>();
+	stub.queryAuditLog.mockReturnValueOnce(read.promise);
+	const screen = await render(AuditLog, { data });
+	await orderButton(screen).click();
+	await vi.waitFor(() => expect(stub.queryAuditLog).toHaveBeenCalled());
+	const writes = stub.replaceState.mock.calls.length;
+
+	await screen.unmount();
+	read.reject(new Error('network'));
+	await new Promise((resolve) => setTimeout(resolve, 50));
+
+	expect(stub.replaceState).toHaveBeenCalledTimes(writes);
+});
