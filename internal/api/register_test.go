@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -370,4 +371,41 @@ func TestRegistrationWithoutPublicURLConfiguredIsBadRequest(t *testing.T) {
 	mux.ServeHTTP(rec, req)
 
 	require.Equal(t, http.StatusBadRequest, rec.Code)
+}
+
+// staleStore answers ListCredentials as it did before anything was stored, so
+// a request takes the path of one that passed the "no account yet" check just
+// before another request stored the first credential.
+type staleStore struct{ *store.Store }
+
+func (staleStore) ListCredentials(context.Context) ([]store.Credential, error) { return nil, nil }
+
+// TestOnlyOneOfTwoRacingFirstRegistrationsClaimsTheAccount covers two
+// anonymous ceremonies that both passed the account check: the second to be
+// stored is refused, and gets neither a passkey nor a session.
+func TestOnlyOneOfTwoRacingFirstRegistrationsClaimsTheAccount(t *testing.T) {
+	t.Parallel()
+
+	_, s := newTestMux(t)
+	mux := hushhush.NewMux(staleStore{s}, testPublicURL, testWebBuild(), testVersion)
+
+	winner := registerCredentialWithEscrow(t, mux, nil, "winner", hushhush.RegistrationFinishRequest{
+		PublicKey: "age1winner", RecoveryWrappedIdentity: "recovery-winner",
+	})
+	require.Equal(t, http.StatusCreated, winner.Code, winner.Body.String())
+
+	loser := registerCredentialWithEscrow(t, mux, nil, "loser", hushhush.RegistrationFinishRequest{
+		PublicKey: "age1loser", RecoveryWrappedIdentity: "recovery-loser",
+	})
+	require.Equal(t, http.StatusUnauthorized, loser.Code, loser.Body.String())
+	require.Empty(t, loser.Result().Cookies())
+
+	stored, err := s.ListCredentials(t.Context())
+	require.NoError(t, err)
+	require.Len(t, stored, 1)
+	require.Equal(t, "winner", stored[0].Nickname)
+
+	var sessions int
+	require.NoError(t, s.DB().QueryRow(`SELECT COUNT(*) FROM sessions`).Scan(&sessions))
+	require.Equal(t, 1, sessions)
 }
