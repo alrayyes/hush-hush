@@ -98,31 +98,48 @@ func requireCSRF(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// issueSession creates a new session and sets its cookie. Called only
-// when the caller doesn't already have a valid one - registering an
-// additional passkey while already logged in leaves the active session
-// untouched (auth/spec.md's "Registering an additional passkey" scenario).
+// issueSession creates a new session and sets its cookie. Login calls it
+// whether or not the caller already has one, so every login gets fresh
+// tokens.
 func issueSession(w http.ResponseWriter, r *http.Request, s objectStore) error {
-	id, err := randomToken(32)
+	sess, err := newSession()
 	if err != nil {
 		return err
+	}
+
+	if err := s.CreateSession(r.Context(), sess); err != nil {
+		return fmt.Errorf("create session: %w", err)
+	}
+
+	setSessionCookies(w, sess)
+
+	return nil
+}
+
+// newSession builds a session with fresh random tokens, not yet stored.
+func newSession() (store.Session, error) {
+	id, err := randomToken(32)
+	if err != nil {
+		return store.Session{}, err
 	}
 
 	csrf, err := randomToken(32)
 	if err != nil {
-		return err
+		return store.Session{}, err
 	}
 
 	now := time.Now().UTC()
-	if err := s.CreateSession(r.Context(), store.Session{
+
+	return store.Session{
 		ID: id, CSRFToken: csrf,
 		CreatedAt: now.Format(time.RFC3339), ExpiresAt: now.Add(sessionTTL).Format(time.RFC3339),
-	}); err != nil {
-		return fmt.Errorf("create session: %w", err)
-	}
+	}, nil
+}
 
+// setSessionCookies hands a stored session to the browser.
+func setSessionCookies(w http.ResponseWriter, sess store.Session) {
 	http.SetCookie(w, &http.Cookie{
-		Name: sessionCookieName, Value: id, Path: "/",
+		Name: sessionCookieName, Value: sess.ID, Path: "/",
 		HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode,
 		MaxAge: int(sessionTTL.Seconds()),
 	})
@@ -135,12 +152,10 @@ func issueSession(w http.ResponseWriter, r *http.Request, s objectStore) error {
 	// also holding the session cookie, which it can't read or send
 	// cross-site.
 	http.SetCookie(w, &http.Cookie{ //nolint:gosec // HttpOnly omitted deliberately, see comment above
-		Name: csrfCookieName, Value: csrf, Path: "/",
+		Name: csrfCookieName, Value: sess.CSRFToken, Path: "/",
 		Secure: true, SameSite: http.SameSiteLaxMode,
 		MaxAge: int(sessionTTL.Seconds()),
 	})
-
-	return nil
 }
 
 // handleLogout invalidates the presented session immediately.
@@ -158,7 +173,7 @@ func handleLogout(s objectStore) http.HandlerFunc {
 			Name: sessionCookieName, Value: "", Path: "/", MaxAge: -1,
 			HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode,
 		})
-		http.SetCookie(w, &http.Cookie{ //nolint:gosec // HttpOnly omitted deliberately, see issueSession
+		http.SetCookie(w, &http.Cookie{ //nolint:gosec // HttpOnly omitted deliberately, see setSessionCookies
 			Name: csrfCookieName, Value: "", Path: "/", MaxAge: -1,
 			Secure: true, SameSite: http.SameSiteLaxMode,
 		})
