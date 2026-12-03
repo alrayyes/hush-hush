@@ -251,9 +251,10 @@ func TestAFailedFirstRegistrationLeavesNothingBehind(t *testing.T) {
 	retry := registerCredentialWithEscrow(t, mux, nil, "YubiKey 5C", escrow)
 	require.Equal(t, http.StatusCreated, retry.Code, retry.Body.String())
 
-	publicKey, err := s.CurrentUserPublicKey(t.Context())
-	require.NoError(t, err)
+	var publicKey, recoveryWrapped string
+	require.NoError(t, s.DB().QueryRow(`SELECT public_key, recovery_wrapped_identity FROM users`).Scan(&publicKey, &recoveryWrapped))
 	require.Equal(t, "age1exampleexampleexample", publicKey)
+	require.Equal(t, "recovery-wrapped-identity", recoveryWrapped)
 }
 
 // TestRegistrationWithoutPRFSupportStoresNoWrappedIdentity covers
