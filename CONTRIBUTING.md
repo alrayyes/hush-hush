@@ -14,7 +14,7 @@ for whoever runs it.
   installs none of them: golangci-lint, the Go toolchain behind the Go hook
   commands (`golangci-lint fmt`/`run`, `go mod edit -fmt`, `go test`),
   hadolint, gitleaks, goreleaser, Vale and `ltex-cli-plus`. Each image is one
-  `FROM` line in `.github/<tool>/Dockerfile`, which Dependabot bumps, and
+  `FROM` line in `docker/<tool>/Dockerfile`, which Dependabot bumps, and
   `scripts/hook-tool.sh` (or `scripts/vale.sh` and `scripts/lint-mechanics.sh`)
   reads it. A hook fails and says so when Docker is missing; there is no
   fallback to a tool on your `PATH` or a download. The Go image matches the
@@ -146,7 +146,7 @@ is how `.editorconfig` went unlisted for the prose job even though prettier
 reads it.
 
 A Go image bump arrives from Dependabot as one pull request that changes the
-root `Dockerfile` and `.github/golang/Dockerfile` together. It can't reach the
+root `Dockerfile` and `docker/golang/Dockerfile` together. It can't reach the
 three `container: image:` lines in `.github/workflows/ci.yml` (the `test`,
 `pact` and `build` jobs), because Dependabot reads Dockerfiles and not a
 workflow's `container:` block. Until those lines carry the same tag and digest,

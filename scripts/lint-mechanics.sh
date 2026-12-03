@@ -2,7 +2,7 @@
 # Grammar, spelling and the phonetic article, over the prose this repository
 # owns. The tier with a right answer, so it fails rather than advises.
 #
-# Runs ltex-cli-plus from the image .github/ltex/Dockerfile pins, the same one
+# Runs ltex-cli-plus from the image docker/ltex/Dockerfile pins, the same one
 # in the pre-push hook as in CI. A machine needs Docker and nothing else: no
 # archive to download, no JDK to find, no fallback when Docker is missing.
 set -uo pipefail
@@ -13,9 +13,9 @@ if ! command -v docker >/dev/null 2>&1; then
   echo "lint-mechanics needs docker: ltex-cli-plus runs from its pinned image" >&2
   exit 1
 fi
-image=$(grep -oE -m 1 'ghcr\.io/alrayyes/ltex-cli-plus:[^[:space:]]+@sha256:[0-9a-f]{64}' .github/ltex/Dockerfile) || true
+image=$(grep -oE -m 1 'ghcr\.io/alrayyes/ltex-cli-plus:[^[:space:]]+@sha256:[0-9a-f]{64}' docker/ltex/Dockerfile) || true
 if [ -z "$image" ]; then
-  echo "no ltex-cli-plus image pinned by tag and digest in .github/ltex/Dockerfile" >&2
+  echo "no ltex-cli-plus image pinned by tag and digest in docker/ltex/Dockerfile" >&2
   exit 1
 fi
 
