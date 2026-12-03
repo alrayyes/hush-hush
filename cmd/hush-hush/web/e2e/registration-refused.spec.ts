@@ -4,7 +4,10 @@ import { expect, type Page, test } from '@playwright/test';
 // The server's refusal of a second escrowed identity can't be produced from
 // the page, so the three auth calls are stubbed. The passkey ceremony is real,
 // against a virtual authenticator.
-async function refuseRegistration(page: Page, passkeyAfter: boolean) {
+async function refuseRegistration(
+	page: Page,
+	passkeyAfter: boolean | 'unknown',
+) {
 	const client = await page.context().newCDPSession(page);
 	await client.send('WebAuthn.enable');
 	await client.send('WebAuthn.addVirtualAuthenticator', {
@@ -20,9 +23,15 @@ async function refuseRegistration(page: Page, passkeyAfter: boolean) {
 
 	let refused = false;
 
-	await page.route('**/auth/status', (route) =>
-		route.fulfill({ json: { bootstrapped: refused && passkeyAfter } }),
-	);
+	await page.route('**/auth/status', (route) => {
+		if (refused && passkeyAfter === 'unknown') {
+			return route.fulfill({ status: 500, json: { error: 'broken' } });
+		}
+
+		return route.fulfill({
+			json: { bootstrapped: refused && passkeyAfter === true },
+		});
+	});
 	await page.route('**/auth/register/begin', (route) =>
 		route.fulfill({
 			json: {
@@ -69,4 +78,13 @@ test('A refused registration with no passkey on record points to the README', as
 
 	await expect(page.getByRole('alert')).toContainText('README');
 	await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('A refusal never claims there is no passkey when the status is unknown', async ({
+	page,
+}) => {
+	await refuseRegistration(page, 'unknown');
+
+	await expect(page.getByText("wasn't saved")).toBeVisible();
+	await expect(page.getByText('README')).toHaveCount(0);
 });
