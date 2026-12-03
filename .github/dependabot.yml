@@ -72,13 +72,13 @@ updates:
         update-types: [minor, patch]
       major:
         update-types: [major]
-  # .github/golang pins the Go image the hooks run, and has to match the
+  # docker/golang pins the Go image the hooks run, and has to match the
   # Dockerfile's builder, so both are bumped in one pull request
   # (scripts/test-ci.ts fails when they disagree).
   - package-ecosystem: docker
     directories:
       - /
-      - /.github/golang
+      - /docker/golang
     schedule:
       interval: weekly
     commit-message:
@@ -116,14 +116,17 @@ updates:
   # The stub Dockerfiles that pin the other images the hooks and CI run, because
   # Dependabot reads Dockerfiles and not a script or a workflow's `container:`.
   # ci: because it changes the pipeline, not what ships.
+  # The tool image pins live in docker/, not .github/: GitHub refused
+  # Dependabot's pull requests there, likely because only the github-actions
+  # ecosystem may write under .github/.
   - package-ecosystem: docker
     directories:
-      - /.github/vale
-      - /.github/ltex
-      - /.github/gitleaks
-      - /.github/golangci-lint
-      - /.github/hadolint
-      - /.github/goreleaser
+      - /docker/vale
+      - /docker/ltex
+      - /docker/gitleaks
+      - /docker/golangci-lint
+      - /docker/hadolint
+      - /docker/goreleaser
     schedule:
       interval: weekly
     commit-message:

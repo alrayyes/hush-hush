@@ -42,7 +42,7 @@ Full list and what each one does: [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Hook tools run from pinned images**, through `scripts/hook-tool.sh`
   (golangci-lint, Go, hadolint, gitleaks, goreleaser), `scripts/vale.sh` and
   `scripts/lint-mechanics.sh`. Each image is one `FROM` line in
-  `.github/<tool>/Dockerfile`; CI runs the same wrappers. They need Docker and
+  `docker/<tool>/Dockerfile`; CI runs the same wrappers. They need Docker and
   fall back to nothing, so don't install, download or `go install` a tool. Vale's
   styles ship in its image.
 - **`LICENSE` is GPL-3.0**, decided when this repo was created from the

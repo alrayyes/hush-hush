@@ -9,6 +9,7 @@
         "openspec",
         "styles",
         ".github",
+        "docker",
         ".claude",
         "integration",
         "pacts",

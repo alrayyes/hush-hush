@@ -22,8 +22,8 @@ on:
       - scripts/lint-mechanics.sh
       - scripts/vale.sh
       - scripts/hook-tool.sh
-      - .github/vale/Dockerfile
-      - .github/ltex/Dockerfile
+      - docker/vale/Dockerfile
+      - docker/ltex/Dockerfile
       - .github/workflows/prose.yml
   pull_request:
     paths:
@@ -35,8 +35,8 @@ on:
       - scripts/lint-mechanics.sh
       - scripts/vale.sh
       - scripts/hook-tool.sh
-      - .github/vale/Dockerfile
-      - .github/ltex/Dockerfile
+      - docker/vale/Dockerfile
+      - docker/ltex/Dockerfile
       - .github/workflows/prose.yml
 
 permissions:
@@ -46,7 +46,7 @@ concurrency:
   group: prose-${{ github.ref }}
   cancel-in-progress: true
 
-# Both tools run from the images .github/vale and .github/ltex pin, through the
+# Both tools run from the images docker/vale and docker/ltex pin, through the
 # same scripts the pre-push hook calls, so the hook and this workflow cannot
 # check with different versions.
 
