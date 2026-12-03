@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.41.1](https://github.com/alrayyes/hush-hush/compare/v3.41.0...v3.41.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* let only one first registration claim the account ([#1172](https://github.com/alrayyes/hush-hush/issues/1172)) ([1ed6480](https://github.com/alrayyes/hush-hush/commit/1ed6480c03766d9956780df86acec8dce79e7ecd)), closes [#1168](https://github.com/alrayyes/hush-hush/issues/1168)
+* store a first passkey and its escrow in one transaction ([#1165](https://github.com/alrayyes/hush-hush/issues/1165)) ([063aa0d](https://github.com/alrayyes/hush-hush/commit/063aa0dc29134fcb4aedbf4454603e2a9ec93d98))
+* store the first session with the registration it belongs to ([#1175](https://github.com/alrayyes/hush-hush/issues/1175)) ([de7073f](https://github.com/alrayyes/hush-hush/commit/de7073f273ba5f8800fa555dbe6457b41d743864))
+
 ## [3.41.0](https://github.com/alrayyes/hush-hush/compare/v3.40.0...v3.41.0) (2026-12-02)
 
 
