@@ -26,5 +26,8 @@ jobs:
           fetch-depth: 0
       # The image docker/gitleaks pins, run by the wrapper the hooks use. HEAD,
       # because a pull request is checked out as a detached merge commit that no
-      # branch or tag reaches.
-      - run: ./scripts/hook-tool.sh gitleaks git --redact --no-banner --log-opts="HEAD --branches --tags" .
+      # branch or tag reaches. --diff-merges, or git shows no diff for a merge
+      # and a line typed while resolving one goes unread. In a conflicted file
+      # gitleaks reports the path as b/<path>, so a path allowlist doesn't match
+      # it there. Octopus merges stay unread.
+      - run: ./scripts/hook-tool.sh gitleaks git --redact --no-banner --log-opts="HEAD --branches --tags --diff-merges=remerge" .
