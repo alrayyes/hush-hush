@@ -409,3 +409,39 @@ func TestOnlyOneOfTwoRacingFirstRegistrationsClaimsTheAccount(t *testing.T) {
 	require.NoError(t, s.DB().QueryRow(`SELECT COUNT(*) FROM sessions`).Scan(&sessions))
 	require.Equal(t, 1, sessions)
 }
+
+// TestAFirstRegistrationWhoseSessionFailsLeavesNothingBehind covers the owner
+// who gets a 500 instead of a session: the browser never shows the recovery
+// phrase then, so no escrow wrapped with it may stay behind.
+func TestAFirstRegistrationWhoseSessionFailsLeavesNothingBehind(t *testing.T) {
+	t.Parallel()
+
+	mux, s := newTestMux(t)
+	_, err := s.DB().Exec(`CREATE TRIGGER fail_session BEFORE INSERT ON sessions BEGIN SELECT RAISE(ABORT, 'disk full'); END`)
+	require.NoError(t, err)
+
+	failed := registerCredentialWithEscrow(t, mux, nil, "first", hushhush.RegistrationFinishRequest{
+		PublicKey: "age1lost", RecoveryWrappedIdentity: "recovery-lost",
+	})
+	require.Equal(t, http.StatusInternalServerError, failed.Code, failed.Body.String())
+
+	stored, err := s.ListCredentials(t.Context())
+	require.NoError(t, err)
+	require.Empty(t, stored)
+
+	_, err = s.DB().Exec(`DROP TRIGGER fail_session`)
+	require.NoError(t, err)
+
+	retried := registerCredentialWithEscrow(t, mux, nil, "first", hushhush.RegistrationFinishRequest{
+		PublicKey: "age1retry", RecoveryWrappedIdentity: "recovery-retry",
+	})
+	require.Equal(t, http.StatusCreated, retried.Code, retried.Body.String())
+	cookieFrom(t, retried, "session")
+
+	var publicKey, recoveryWrapped string
+	require.NoError(t, s.DB().QueryRow(
+		`SELECT public_key, recovery_wrapped_identity FROM users`,
+	).Scan(&publicKey, &recoveryWrapped))
+	require.Equal(t, "age1retry", publicKey)
+	require.Equal(t, "recovery-retry", recoveryWrapped)
+}
