@@ -243,6 +243,20 @@ page can't read a secret before it's sealed
 ([ADR 32](docs/adr/0032-content-security-policy-for-the-web-ui.md)). A reverse
 proxy in front must pass the header through, not replace it.
 
+### Starting over without a passkey
+
+The escrowed identity is written once. If every passkey has been deleted from
+the database by hand, the web app can't register a new first one, because it
+brings a new identity and the server keeps the old one. The API still accepts
+an anonymous registration that sends no identity, as on a fresh server.
+
+Clearing the old identity gives it up, along with the recovery phrase that
+opened it. Do this only when no passkey is left:
+
+```sh
+sqlite3 hush-hush.db 'UPDATE users SET public_key = NULL, recovery_wrapped_identity = NULL'
+```
+
 ### Configuration
 
 The server (`hush-hush`) takes its settings from the environment alone -

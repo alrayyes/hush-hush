@@ -79,12 +79,17 @@ func (s *Store) CreateCredential(ctx context.Context, c Credential) error {
 // already stored.
 var ErrAccountExists = errors.New("account already exists")
 
+// ErrEscrowExists is returned for a registration that sends an escrowed
+// identity other than the one already recorded.
+var ErrEscrowExists = errors.New("account already has a different escrowed identity")
+
 // Registration is everything one WebAuthn registration stores.
 type Registration struct {
 	Credential Credential
 
 	// PublicKey and RecoveryWrappedIdentity are the user's escrowed identity,
-	// recorded as SetUserEscrow does. Empty PublicKey records nothing.
+	// recorded as SetUserEscrow does. Empty PublicKey records nothing. Either
+	// one differing from an identity already recorded refuses the registration.
 	PublicKey               string
 	RecoveryWrappedIdentity string
 
@@ -114,6 +119,10 @@ func (s *Store) Register(ctx context.Context, reg Registration) error {
 		if err := requireNoCredential(ctx, tx); err != nil {
 			return err
 		}
+	}
+
+	if err := requireSameEscrow(ctx, tx, reg); err != nil {
+		return err
 	}
 
 	if err := insertRegistration(ctx, tx, reg); err != nil {
@@ -171,6 +180,37 @@ func hasCredential(ctx context.Context, tx *sql.Tx) (bool, error) {
 	}
 
 	return exists, nil
+}
+
+// requireSameEscrow returns ErrEscrowExists if reg carries an identity and its
+// user already has another. Storing the passkey anyway would leave the caller
+// with a recovery phrase that opens nothing, and a passkey wrapping the identity
+// that was thrown away.
+func requireSameEscrow(ctx context.Context, tx *sql.Tx, reg Registration) error {
+	if reg.PublicKey == "" && reg.RecoveryWrappedIdentity == "" {
+		return nil
+	}
+
+	var publicKey, recoveryWrapped sql.NullString
+
+	err := tx.QueryRowContext(ctx,
+		`SELECT public_key, recovery_wrapped_identity FROM users WHERE id = ?`, reg.Credential.UserID,
+	).Scan(&publicKey, &recoveryWrapped)
+	if err != nil {
+		return fmt.Errorf("look for an escrowed identity: %w", err)
+	}
+
+	if !publicKey.Valid || sameEscrow(reg, publicKey.String, recoveryWrapped.String) {
+		return nil
+	}
+
+	return ErrEscrowExists
+}
+
+// sameEscrow reports whether every identity field reg carries is the recorded one.
+func sameEscrow(reg Registration, publicKey, recoveryWrapped string) bool {
+	return (reg.PublicKey == "" || reg.PublicKey == publicKey) &&
+		(reg.RecoveryWrappedIdentity == "" || reg.RecoveryWrappedIdentity == recoveryWrapped)
 }
 
 // ListCredentials returns every registered credential, oldest first. An

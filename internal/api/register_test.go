@@ -321,40 +321,54 @@ func TestRegisteringASecondPRFCapablePasskeyWrapsASecondCopy(t *testing.T) {
 }
 
 // TestALaterRegistrationCannotOverwriteTheEscrowedIdentity covers
-// specs/users/spec.md's "Escrowed identity generated once" scenario
-// against a buggy or malicious later registration request that resends
-// public_key/recovery_wrapped_identity: the server never trusts a client's
-// say-so on when "first" is, so the original identity survives.
+// specs/users/spec.md's "Escrowed identity generated once" scenario against a
+// later registration that sends a different identity: it's refused whole, since
+// storing the passkey would leave its sender holding a recovery phrase that
+// opens nothing and a wrapped copy of a discarded identity.
 func TestALaterRegistrationCannotOverwriteTheEscrowedIdentity(t *testing.T) {
 	t.Parallel()
 
-	mux, s := newTestMux(t)
-
-	firstRec := registerCredentialWithEscrow(t, mux, nil, "first", hushhush.RegistrationFinishRequest{
+	original := hushhush.RegistrationFinishRequest{
 		PublicKey:               "age1original",
 		RecoveryWrappedIdentity: "recovery-wrapped-original",
 		WrappedIdentity:         "wrapped-copy-1",
-	})
-	require.Equal(t, http.StatusCreated, firstRec.Code, firstRec.Body.String())
-	sessionCookie := cookieFrom(t, firstRec, "session")
+	}
 
-	secondRec := registerCredentialWithEscrow(t, mux, sessionCookie, "second", hushhush.RegistrationFinishRequest{
-		PublicKey:               "age1attacker",
-		RecoveryWrappedIdentity: "recovery-wrapped-attacker",
-		WrappedIdentity:         "wrapped-copy-2",
-	})
-	require.Equal(t, http.StatusCreated, secondRec.Code, secondRec.Body.String())
+	for name, tc := range map[string]struct {
+		publicKey, recoveryWrapped string
+		status, passkeys           int
+	}{
+		"a different identity":      {"age1other", "recovery-wrapped-other", http.StatusConflict, 1},
+		"a different recovery wrap": {"age1original", "recovery-wrapped-other", http.StatusConflict, 1},
+		"a different public key":    {"age1other", "", http.StatusConflict, 1},
+		"a recovery wrap alone":     {"", "recovery-wrapped-other", http.StatusConflict, 1},
+		"the same identity again":   {"age1original", "recovery-wrapped-original", http.StatusCreated, 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 
-	stored, err := s.ListCredentials(t.Context())
-	require.NoError(t, err)
-	require.NotEmpty(t, stored)
+			mux, s := newTestMux(t)
 
-	var publicKey, recoveryWrapped string
-	require.NoError(t, s.DB().QueryRow(
-		`SELECT public_key, recovery_wrapped_identity FROM users WHERE id = ?`, stored[0].UserID,
-	).Scan(&publicKey, &recoveryWrapped))
-	require.Equal(t, "age1original", publicKey)
-	require.Equal(t, "recovery-wrapped-original", recoveryWrapped)
+			first := registerCredentialWithEscrow(t, mux, nil, "first", original)
+			require.Equal(t, http.StatusCreated, first.Code, first.Body.String())
+
+			second := registerCredentialWithEscrow(t, mux, cookieFrom(t, first, "session"), "second", hushhush.RegistrationFinishRequest{
+				PublicKey:               tc.publicKey,
+				RecoveryWrappedIdentity: tc.recoveryWrapped,
+				WrappedIdentity:         "wrapped-copy-2",
+			})
+			require.Equal(t, tc.status, second.Code, second.Body.String())
+
+			stored, err := s.ListCredentials(t.Context())
+			require.NoError(t, err)
+			require.Len(t, stored, tc.passkeys)
+
+			var publicKey, recoveryWrapped string
+			require.NoError(t, s.DB().QueryRow(`SELECT public_key, recovery_wrapped_identity FROM users`).Scan(&publicKey, &recoveryWrapped))
+			require.Equal(t, "age1original", publicKey)
+			require.Equal(t, "recovery-wrapped-original", recoveryWrapped)
+		})
+	}
 }
 
 func TestRegistrationWithoutPublicURLConfiguredIsBadRequest(t *testing.T) {
