@@ -1,13 +1,29 @@
-# Arms auto-merge on the pull request release-please opens. The job lives in
-# alrayyes/ci-workflows, shared with the client repos. labeled is in types
-# because release-please opens its pull request and labels it in two API calls.
+# release-please has no built-in auto-merge either — same gap as
+# Dependabot, same fix: gate on the label release-please itself applies,
+# wait for the same checks every other pull request waits for, then arm
+# auto-merge the same way a human would from the UI.
+#
+# pull_request, not pull_request_target: release-please's pull request
+# comes from a branch on this repo, never a fork, so there's no untrusted
+# checkout to guard against.
+#
+# types lists labeled on purpose: release-please-action opens its pull
+# request and applies the autorelease: pending label as two separate API
+# calls, about a second apart, so the opened run can see no label and skip,
+# and nothing re-checks it. labeled re-runs this once the label lands. For
+# any other label the job's if still skips it, and arming auto-merge again
+# is idempotent.
+# https://docs.github.com/en/actions/writing-workflows/choosing-when-your-workflow-runs/events-that-trigger-workflows#pull_request
 name: release-auto-merge
 
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled]
 
-permissions: {}
+# The default GITHUB_TOKEN gets read access only: the one step authenticates as
+# RELEASE_TOKEN (see below), so nothing here uses the default token's write scopes.
+permissions:
+  contents: read
 
 concurrency:
   group: release-auto-merge-${{ github.ref }}
@@ -15,6 +31,24 @@ concurrency:
 
 jobs:
   auto-merge:
-    uses: alrayyes/ci-workflows/.github/workflows/release-auto-merge.yml@5b5b77caf1b0fd3988aec7a5d3a8b89d496ac4ab # v0.1.2
-    secrets:
-      RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+    # release-please labels its own pull request "autorelease: pending"
+    # and re-labels it "autorelease: tagged" once merged — checking the
+    # label rather than the actor, since the PR is opened by whichever
+    # identity runs googleapis/release-please-action, not a bot account.
+    if: "contains(github.event.pull_request.labels.*.name, 'autorelease: pending')"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # RELEASE_TOKEN, not the default GITHUB_TOKEN: GitHub suppresses the
+      # push event a GITHUB_TOKEN-performed merge produces (to stop
+      # recursive runs), which would otherwise leave this repo's own
+      # release workflow's `push` trigger never firing after an
+      # auto-merged release PR lands on main. #410 tried a GitHub App
+      # installation token here for its own rate-limit budget, but hit an
+      # unresolved App-installation/permissions gap - reverted back to
+      # the token that's known to work.
+      - name: Enable auto-merge
+        run: gh pr merge --auto --squash "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
