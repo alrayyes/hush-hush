@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -223,6 +224,40 @@ func TestFirstRegistrationStoresEscrowedIdentityPublicKeyAndRecoveryWrap(t *test
 	require.Equal(t, "recovery-wrapped-identity", recoveryWrapped)
 }
 
+// TestAFailedFirstRegistrationLeavesNothingBehind makes the escrow write fail
+// after the passkey's own, the way a full disk would: the passkey must go with
+// it, or the account exists with no escrowed identity and a retry is refused.
+func TestAFailedFirstRegistrationLeavesNothingBehind(t *testing.T) {
+	t.Parallel()
+
+	mux, s := newTestMux(t)
+	_, err := s.DB().Exec(`CREATE TRIGGER fail_escrow BEFORE UPDATE ON users BEGIN SELECT RAISE(ABORT, 'disk full'); END`)
+	require.NoError(t, err)
+
+	escrow := hushhush.RegistrationFinishRequest{
+		PublicKey:               "age1exampleexampleexample",
+		RecoveryWrappedIdentity: "recovery-wrapped-identity",
+	}
+
+	rec := registerCredentialWithEscrow(t, mux, nil, "YubiKey 5C", escrow)
+	require.Equal(t, http.StatusInternalServerError, rec.Code, rec.Body.String())
+
+	stored, err := s.ListCredentials(t.Context())
+	require.NoError(t, err)
+	require.Empty(t, stored)
+
+	_, err = s.DB().Exec(`DROP TRIGGER fail_escrow`)
+	require.NoError(t, err)
+
+	retry := registerCredentialWithEscrow(t, mux, nil, "YubiKey 5C", escrow)
+	require.Equal(t, http.StatusCreated, retry.Code, retry.Body.String())
+
+	var publicKey, recoveryWrapped string
+	require.NoError(t, s.DB().QueryRow(`SELECT public_key, recovery_wrapped_identity FROM users`).Scan(&publicKey, &recoveryWrapped))
+	require.Equal(t, "age1exampleexampleexample", publicKey)
+	require.Equal(t, "recovery-wrapped-identity", recoveryWrapped)
+}
+
 // TestRegistrationWithoutPRFSupportStoresNoWrappedIdentity covers
 // tasks.md group 3.1/3.3: a registration that sends no wrapped_identity
 // (the client's PRF-detection came back negative) still succeeds, and no
@@ -336,4 +371,77 @@ func TestRegistrationWithoutPublicURLConfiguredIsBadRequest(t *testing.T) {
 	mux.ServeHTTP(rec, req)
 
 	require.Equal(t, http.StatusBadRequest, rec.Code)
+}
+
+// staleStore answers ListCredentials as it did before anything was stored, so
+// a request takes the path of one that passed the "no account yet" check just
+// before another request stored the first credential.
+type staleStore struct{ *store.Store }
+
+func (staleStore) ListCredentials(context.Context) ([]store.Credential, error) { return nil, nil }
+
+// TestOnlyOneOfTwoRacingFirstRegistrationsClaimsTheAccount covers two
+// anonymous ceremonies that both passed the account check: the second to be
+// stored is refused, and gets neither a passkey nor a session.
+func TestOnlyOneOfTwoRacingFirstRegistrationsClaimsTheAccount(t *testing.T) {
+	t.Parallel()
+
+	_, s := newTestMux(t)
+	mux := hushhush.NewMux(staleStore{s}, testPublicURL, testWebBuild(), testVersion)
+
+	winner := registerCredentialWithEscrow(t, mux, nil, "winner", hushhush.RegistrationFinishRequest{
+		PublicKey: "age1winner", RecoveryWrappedIdentity: "recovery-winner",
+	})
+	require.Equal(t, http.StatusCreated, winner.Code, winner.Body.String())
+
+	loser := registerCredentialWithEscrow(t, mux, nil, "loser", hushhush.RegistrationFinishRequest{
+		PublicKey: "age1loser", RecoveryWrappedIdentity: "recovery-loser",
+	})
+	require.Equal(t, http.StatusUnauthorized, loser.Code, loser.Body.String())
+	require.Empty(t, loser.Result().Cookies())
+
+	stored, err := s.ListCredentials(t.Context())
+	require.NoError(t, err)
+	require.Len(t, stored, 1)
+	require.Equal(t, "winner", stored[0].Nickname)
+
+	var sessions int
+	require.NoError(t, s.DB().QueryRow(`SELECT COUNT(*) FROM sessions`).Scan(&sessions))
+	require.Equal(t, 1, sessions)
+}
+
+// TestAFirstRegistrationWhoseSessionFailsLeavesNothingBehind covers the owner
+// who gets a 500 instead of a session: the browser never shows the recovery
+// phrase then, so no escrow wrapped with it may stay behind.
+func TestAFirstRegistrationWhoseSessionFailsLeavesNothingBehind(t *testing.T) {
+	t.Parallel()
+
+	mux, s := newTestMux(t)
+	_, err := s.DB().Exec(`CREATE TRIGGER fail_session BEFORE INSERT ON sessions BEGIN SELECT RAISE(ABORT, 'disk full'); END`)
+	require.NoError(t, err)
+
+	failed := registerCredentialWithEscrow(t, mux, nil, "first", hushhush.RegistrationFinishRequest{
+		PublicKey: "age1lost", RecoveryWrappedIdentity: "recovery-lost",
+	})
+	require.Equal(t, http.StatusInternalServerError, failed.Code, failed.Body.String())
+
+	stored, err := s.ListCredentials(t.Context())
+	require.NoError(t, err)
+	require.Empty(t, stored)
+
+	_, err = s.DB().Exec(`DROP TRIGGER fail_session`)
+	require.NoError(t, err)
+
+	retried := registerCredentialWithEscrow(t, mux, nil, "first", hushhush.RegistrationFinishRequest{
+		PublicKey: "age1retry", RecoveryWrappedIdentity: "recovery-retry",
+	})
+	require.Equal(t, http.StatusCreated, retried.Code, retried.Body.String())
+	cookieFrom(t, retried, "session")
+
+	var publicKey, recoveryWrapped string
+	require.NoError(t, s.DB().QueryRow(
+		`SELECT public_key, recovery_wrapped_identity FROM users`,
+	).Scan(&publicKey, &recoveryWrapped))
+	require.Equal(t, "age1retry", publicKey)
+	require.Equal(t, "recovery-retry", recoveryWrapped)
 }

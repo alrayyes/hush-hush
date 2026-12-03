@@ -17,7 +17,7 @@ fail() {
   failed=1
 }
 
-mkdir -p "$tmp/bin" "$tmp/nodocker" "$tmp/repo/.github"
+mkdir -p "$tmp/bin" "$tmp/nodocker" "$tmp/repo/docker"
 cat >"$tmp/bin/docker" <<FAKE
 #!/usr/bin/env sh
 printf '%s\n' "\$*" >"$tmp/args"
@@ -28,7 +28,7 @@ chmod +x "$tmp/bin/docker"
 image="koalaman/shellcheck:v0.0.0@sha256:$(printf '%064d' 1)"
 cd "$tmp/repo"
 git init -q
-echo "FROM $image" >.github/Dockerfile
+echo "FROM $image" >docker/Dockerfile
 git add -A
 git -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false commit -qm pin
 
@@ -54,16 +54,16 @@ grep -Fq -- "-v $tmp/repo/.git:$tmp/repo/.git " "$tmp/args" || fail "a linked wo
 GIT_INDEX_FILE="$tmp/index" PATH="$tmp/bin:$PATH" "$script" shellcheck a.sh >"$tmp/log" 2>&1 || fail "the run failed under a hook: $(cat "$tmp/log")"
 grep -Fq -- '-e GIT_INDEX_FILE ' "$tmp/args" || fail "a hook's index is not passed on"
 
-echo "FROM rhysd/actionlint:v0.0.0@sha256:$(printf '%064d' 2)" >.github/Dockerfile.a
+echo "FROM rhysd/actionlint:v0.0.0@sha256:$(printf '%064d' 2)" >docker/Dockerfile.a
 PATH="$tmp/bin:$PATH" "$script" actionlint >"$tmp/log" 2>&1 || fail "actionlint did not run: $(cat "$tmp/log")"
 grep -Eq -- "rhysd/actionlint:v0.0.0@sha256:0+2\$" "$tmp/args" || fail "actionlint is not run from its pin: $(cat "$tmp/args")"
 
 # Go tools get cache directories made as the caller first (Docker would create
 # them as root) and mounted with the env vars the toolchain reads, and a tool
 # whose image has no entrypoint is handed its own command.
-echo "FROM golang:0.0.0-bookworm@sha256:$(printf '%064d' 3)" >.github/Dockerfile.b
-echo "FROM golangci/golangci-lint:v0.0.0@sha256:$(printf '%064d' 4)" >.github/Dockerfile.c
-echo "FROM hadolint/hadolint:v0.0.0@sha256:$(printf '%064d' 5)" >.github/Dockerfile.d
+echo "FROM golang:0.0.0-bookworm@sha256:$(printf '%064d' 3)" >docker/Dockerfile.b
+echo "FROM golangci/golangci-lint:v0.0.0@sha256:$(printf '%064d' 4)" >docker/Dockerfile.c
+echo "FROM hadolint/hadolint:v0.0.0@sha256:$(printf '%064d' 5)" >docker/Dockerfile.d
 XDG_CACHE_HOME="$tmp/home/.cache" PATH="$tmp/bin:$PATH" "$script" go go test ./... >"$tmp/log" 2>&1 || fail "go did not run: $(cat "$tmp/log")"
 grep -Eq -- "golang:0.0.0-bookworm@sha256:0+3 go test ./...\$" "$tmp/args" || fail "go is not run from its pin: $(cat "$tmp/args")"
 grep -Fq -- "-v $tmp/home/.cache/go-build-docker:/gocache" "$tmp/args" || fail "the build cache is not mounted: $(cat "$tmp/args")"
@@ -74,7 +74,7 @@ grep -Fq -- "-v $tmp/home/.cache/golangci-lint-docker:/lintcache" "$tmp/args" ||
 grep -Eq -- "golangci-lint:v0.0.0@sha256:0+4 golangci-lint run ./...\$" "$tmp/args" || fail "golangci-lint is not run from its pin: $(cat "$tmp/args")"
 PATH="$tmp/bin:$PATH" "$script" hadolint hadolint - >"$tmp/log" 2>&1 || fail "hadolint did not run: $(cat "$tmp/log")"
 grep -Eq -- "hadolint/hadolint:v0.0.0@sha256:0+5 hadolint -\$" "$tmp/args" || fail "hadolint is not run from its pin: $(cat "$tmp/args")"
-echo "FROM goreleaser/goreleaser:v0.0.0@sha256:$(printf '%064d' 6)" >.github/Dockerfile.e
+echo "FROM goreleaser/goreleaser:v0.0.0@sha256:$(printf '%064d' 6)" >docker/Dockerfile.e
 PATH="$tmp/bin:$PATH" "$script" goreleaser check >"$tmp/log" 2>&1 || fail "goreleaser did not run: $(cat "$tmp/log")"
 grep -Eq -- "goreleaser/goreleaser:v0.0.0@sha256:0+6 check\$" "$tmp/args" || fail "goreleaser is not run from its pin: $(cat "$tmp/args")"
 grep -Fq -- ' -i ' "$tmp/args" || fail "stdin is not passed to the container: $(cat "$tmp/args")"

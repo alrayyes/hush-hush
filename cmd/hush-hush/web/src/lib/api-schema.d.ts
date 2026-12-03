@@ -426,7 +426,8 @@ export interface paths {
          * @description Verifies the browser's attestation response and stores the new
          *     credential. The first successful call (no admin account yet)
          *     creates the account; every later call adds another credential to
-         *     it. Issues a new session either way.
+         *     it. A caller without a valid session gets a new one; a signed-in
+         *     caller keeps theirs.
          */
         post: operations["finishRegistration"];
         delete?: never;
@@ -2421,10 +2422,10 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The credential was stored and a session issued. */
+            /** @description The credential was stored. A caller without a valid session also got a new one. */
             201: {
                 headers: {
-                    /** @description The new session cookie, and a second, readable csrf_token cookie carrying its CSRF token. */
+                    /** @description For a new session, its cookie and a readable csrf_token cookie carrying its CSRF token. Absent for a signed-in caller. */
                     "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };

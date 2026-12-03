@@ -3,6 +3,7 @@
 # hash and send to the daemon before the first instruction even runs.
 .git/
 .github/
+docker/
 node_modules/
 .bun-cache/
 styles/Google/

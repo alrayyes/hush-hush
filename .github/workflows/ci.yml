@@ -66,8 +66,8 @@ jobs:
               - 'api/openapi.yaml'
               - 'pacts/**'
               - 'cmd/hush-hush/web/build/**'
-              - '.github/golang/**'
-              - '.github/golangci-lint/**'
+              - 'docker/golang/**'
+              - 'docker/golangci-lint/**'
               - 'scripts/hook-tool.sh'
               - '.github/workflows/ci.yml'
             # web adds CHANGELOG.md and LICENSE, which the web build copies in
@@ -112,13 +112,13 @@ jobs:
               - 'Dockerfile*'
               - '.dockerignore'
               - '.hadolint.y*ml'
-              - '.github/hadolint/**'
+              - 'docker/hadolint/**'
               - 'scripts/hook-tool.sh'
               - '.github/workflows/ci.yml'
             goreleaser:
               - '.goreleaser.y*ml'
               - 'Dockerfile.release'
-              - '.github/goreleaser/**'
+              - 'docker/goreleaser/**'
               - 'scripts/hook-tool.sh'
               - '.github/workflows/ci.yml'
             integration:
@@ -150,7 +150,7 @@ jobs:
               - 'scripts/test-hook-tool.sh'
               - 'scripts/check-image-pins.sh'
               - 'scripts/test-check-image-pins.sh'
-              - '.github/*/Dockerfile'
+              - 'docker/*/Dockerfile'
               - 'Dockerfile*'
               - 'go.mod'
               - 'package.json'
@@ -164,7 +164,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The image .github/golangci-lint pins, run by the same wrapper as the
+      # The image docker/golangci-lint pins, run by the same wrapper as the
       # hooks. It is built FROM golang, so `go` and `gofmt` are on PATH too.
       - name: golangci-lint fmt
         # --diff reports rather than rewrites here; this is the check that a
@@ -292,7 +292,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The image .github/golang pins, run by the same wrapper as the hooks.
+      # The image docker/golang pins, run by the same wrapper as the hooks.
       - name: go mod edit -fmt
         run: ./scripts/hook-tool.sh go go mod edit -fmt go.mod && git diff --exit-code go.mod
       - name: go mod tidy -diff
@@ -305,7 +305,7 @@ jobs:
   # goreleaser's config is validated here without cutting a release - a typo
   # in .goreleaser.yml otherwise only surfaces the day a release actually
   # runs. `check` only reads the config, so the pinned image
-  # (.github/goreleaser) is all it needs.
+  # (docker/goreleaser) is all it needs.
   goreleaser:
     needs: changes
     if: needs.changes.outputs.goreleaser == 'true'
@@ -315,7 +315,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: ./scripts/hook-tool.sh goreleaser check
 
-  # hadolint runs from the image .github/hadolint pins, through the wrapper
+  # hadolint runs from the image docker/hadolint pins, through the wrapper
   # the hooks use, so both lint with the same version.
   dockerfile:
     needs: changes

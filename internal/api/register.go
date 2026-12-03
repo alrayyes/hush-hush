@@ -84,7 +84,7 @@ type RegistrationFinishRequest struct {
 	// PublicKey is the escrowed identity's age recipient string, safe to
 	// store in the clear; RecoveryWrappedIdentity is its private key
 	// wrapped by a key derived from the one-time break-glass recovery
-	// phrase, which this server never sees. Store.SetUserEscrow is
+	// phrase, which this server never sees. The store's escrow write is
 	// itself idempotent against a later registration resending these, so
 	// this handler doesn't need to re-derive "is this the first one"
 	// beyond what the client already decided.
@@ -190,7 +190,7 @@ func handleFinishRegistration(s objectStore, wa *webauthn.WebAuthn) http.Handler
 
 		stored := buildStoredCredential(credential, req.Nickname, len(user.credentials)+1, userID, req.WrappedIdentity)
 		if err := persistAndAuthenticate(w, r, s, stored, req); err != nil {
-			writeInternalError(w, r, err)
+			writeRegistrationError(w, r, err)
 
 			return
 		}
@@ -200,29 +200,48 @@ func handleFinishRegistration(s objectStore, wa *webauthn.WebAuthn) http.Handler
 	}
 }
 
-// persistAndAuthenticate stores a newly verified credential, records the
-// escrowed identity's public key and recovery-wrapped copy if this
-// request carried them (only the account's first-ever registration does -
-// store.SetUserEscrow is itself a no-op past that first time), and issues
-// a session if the caller isn't already authenticated - only the
-// bootstrap case (no session yet) issues one, since adding a passkey to
-// an already-authenticated session leaves that session untouched
-// (auth/spec.md's "Registering an additional passkey" scenario).
-func persistAndAuthenticate(w http.ResponseWriter, r *http.Request, s objectStore, stored store.Credential, req RegistrationFinishRequest) error {
-	if err := s.CreateCredential(r.Context(), stored); err != nil {
-		return fmt.Errorf("create credential: %w", err)
+// writeRegistrationError answers a registration that couldn't be stored. One
+// that lost the race to claim the account is refused like any other request
+// without a session.
+func writeRegistrationError(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, store.ErrAccountExists) {
+		writeError(w, r, http.StatusUnauthorized, "missing or invalid session")
+
+		return
 	}
 
-	if req.PublicKey != "" {
-		if err := s.SetUserEscrow(r.Context(), stored.UserID, req.PublicKey, req.RecoveryWrappedIdentity); err != nil {
-			return fmt.Errorf("set user escrow: %w", err)
-		}
+	writeInternalError(w, r, err)
+}
+
+// persistAndAuthenticate stores a newly verified credential, with the
+// escrowed identity if this request carried it (only the account's first-ever
+// registration does), and issues a session if the caller isn't already
+// authenticated - only the bootstrap case (no session yet) issues one, since
+// adding a passkey to an already-authenticated session leaves that session
+// untouched (auth/spec.md's "Registering an additional passkey" scenario). A
+// caller without a session was let in because no account existed, so the store
+// holds it to that: store.ErrAccountExists if another request got there first.
+func persistAndAuthenticate(w http.ResponseWriter, r *http.Request, s objectStore, stored store.Credential, req RegistrationFinishRequest) error {
+	reg := store.Registration{
+		Credential: stored, PublicKey: req.PublicKey,
+		RecoveryWrappedIdentity: req.RecoveryWrappedIdentity,
 	}
 
 	if !hasValidSession(r, s) {
-		if err := issueSession(w, r, s); err != nil {
+		sess, err := newSession()
+		if err != nil {
 			return err
 		}
+
+		reg.First, reg.Session = true, &sess
+	}
+
+	if err := s.Register(r.Context(), reg); err != nil {
+		return fmt.Errorf("register credential: %w", err)
+	}
+
+	if reg.Session != nil {
+		setSessionCookies(w, *reg.Session)
 	}
 
 	return nil
