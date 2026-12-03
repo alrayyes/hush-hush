@@ -1011,7 +1011,8 @@ paths:
         Verifies the browser's attestation response and stores the new
         credential. The first successful call (no admin account yet)
         creates the account; every later call adds another credential to
-        it. Issues a new session either way.
+        it. A caller without a valid session gets a new one; a signed-in
+        caller keeps theirs.
       tags: [auth]
       security:
         - {}
@@ -1026,10 +1027,10 @@ paths:
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
         "201":
-          description: The credential was stored and a session issued.
+          description: The credential was stored. A caller without a valid session also got a new one.
           headers:
             Set-Cookie:
-              description: The new session cookie, and a second, readable csrf_token cookie carrying its CSRF token.
+              description: For a new session, its cookie and a readable csrf_token cookie carrying its CSRF token. Absent for a signed-in caller.
               schema:
                 type: string
                 maxLength: 512
