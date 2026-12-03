@@ -348,6 +348,7 @@ pre-push:
         - "bun.lock"
         - ".vale.ini"
         - "CONTRIBUTING.md"
+        - "cmd/hush-hush/web/playwright.config.ts"
       run: bun run test:ci
 
     # A strict superset of a bare `docker build`: testcontainers-go builds
