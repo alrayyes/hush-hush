@@ -104,6 +104,8 @@ func (s *Store) CurrentUserPublicKey(ctx context.Context) (string, error) {
 	return publicKey.String, nil
 }
 
+const setUserEscrowQuery = `UPDATE users SET public_key = ?, recovery_wrapped_identity = ? WHERE id = ? AND public_key IS NULL`
+
 // SetUserEscrow records the escrowed writer identity's public key and its
 // recovery-phrase-wrapped private key copy against id, once
 // (openspec/changes/client-side-encryption/specs/users/spec.md's
@@ -115,10 +117,7 @@ func (s *Store) CurrentUserPublicKey(ctx context.Context) (string, error) {
 // registration would silently strand every credential's existing wrapped
 // copy, which was wrapped against the original identity, not a new one.
 func (s *Store) SetUserEscrow(ctx context.Context, id, publicKey, recoveryWrappedIdentity string) error {
-	if _, err := s.execWrite(ctx,
-		`UPDATE users SET public_key = ?, recovery_wrapped_identity = ? WHERE id = ? AND public_key IS NULL`,
-		publicKey, recoveryWrappedIdentity, id,
-	); err != nil {
+	if _, err := s.execWrite(ctx, setUserEscrowQuery, publicKey, recoveryWrappedIdentity, id); err != nil {
 		return fmt.Errorf("set user escrow: %w", err)
 	}
 

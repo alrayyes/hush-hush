@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -84,7 +85,7 @@ type RegistrationFinishRequest struct {
 	// PublicKey is the escrowed identity's age recipient string, safe to
 	// store in the clear; RecoveryWrappedIdentity is its private key
 	// wrapped by a key derived from the one-time break-glass recovery
-	// phrase, which this server never sees. Store.SetUserEscrow is
+	// phrase, which this server never sees. The store's escrow write is
 	// itself idempotent against a later registration resending these, so
 	// this handler doesn't need to re-derive "is this the first one"
 	// beyond what the client already decided.
@@ -200,29 +201,41 @@ func handleFinishRegistration(s objectStore, wa *webauthn.WebAuthn) http.Handler
 	}
 }
 
-// persistAndAuthenticate stores a newly verified credential, records the
-// escrowed identity's public key and recovery-wrapped copy if this
-// request carried them (only the account's first-ever registration does -
-// store.SetUserEscrow is itself a no-op past that first time), and issues
-// a session if the caller isn't already authenticated - only the
-// bootstrap case (no session yet) issues one, since adding a passkey to
-// an already-authenticated session leaves that session untouched
-// (auth/spec.md's "Registering an additional passkey" scenario).
+// persistAndAuthenticate stores a newly verified credential, with the
+// escrowed identity if this request carried it, and issues a session if the
+// caller isn't already authenticated - only the bootstrap case (no session
+// yet) issues one, since adding a passkey to an already-authenticated session
+// leaves that session untouched (auth/spec.md's "Registering an additional
+// passkey" scenario).
 func persistAndAuthenticate(w http.ResponseWriter, r *http.Request, s objectStore, stored store.Credential, req RegistrationFinishRequest) error {
-	if err := s.CreateCredential(r.Context(), stored); err != nil {
-		return fmt.Errorf("create credential: %w", err)
-	}
-
-	if req.PublicKey != "" {
-		if err := s.SetUserEscrow(r.Context(), stored.UserID, req.PublicKey, req.RecoveryWrappedIdentity); err != nil {
-			return fmt.Errorf("set user escrow: %w", err)
-		}
+	if err := persistCredential(r.Context(), s, stored, req); err != nil {
+		return err
 	}
 
 	if !hasValidSession(r, s) {
 		if err := issueSession(w, r, s); err != nil {
 			return err
 		}
+	}
+
+	return nil
+}
+
+// persistCredential stores the credential, together with the escrowed
+// identity's public key and recovery-wrapped copy if this request carried them
+// (only the account's first-ever registration does - the store ignores them
+// past that first time). Both are written or neither is.
+func persistCredential(ctx context.Context, s objectStore, stored store.Credential, req RegistrationFinishRequest) error {
+	if req.PublicKey == "" {
+		if err := s.CreateCredential(ctx, stored); err != nil {
+			return fmt.Errorf("create credential: %w", err)
+		}
+
+		return nil
+	}
+
+	if err := s.CreateCredentialWithEscrow(ctx, stored, req.PublicKey, req.RecoveryWrappedIdentity); err != nil {
+		return fmt.Errorf("create credential with escrow: %w", err)
 	}
 
 	return nil

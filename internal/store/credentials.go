@@ -51,10 +51,11 @@ type Credential struct {
 	WrappedIdentity string
 }
 
-// CreateCredential stores a newly registered credential.
-func (s *Store) CreateCredential(ctx context.Context, c Credential) error {
-	if _, err := s.execWrite(ctx,
-		`INSERT INTO webauthn_credentials (id, public_key, sign_count, aaguid, nickname, created_at, backup_eligible, user_id, wrapped_identity) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+const insertCredentialQuery = `INSERT INTO webauthn_credentials (id, public_key, sign_count, aaguid, nickname, created_at, backup_eligible, user_id, wrapped_identity) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+
+// insertCredentialArgs are insertCredentialQuery's arguments for c.
+func insertCredentialArgs(c Credential) []any {
+	return []any{
 		c.ID, c.PublicKey, c.SignCount, c.AAGUID, c.Nickname, c.CreatedAt, c.BackupEligible,
 		// nullableString (audit.go) turns an empty string into a real SQL
 		// NULL rather than storing an empty string - both user_id and
@@ -62,8 +63,40 @@ func (s *Store) CreateCredential(ctx context.Context, c Credential) error {
 		// caller has no value yet (a credential that doesn't support PRF,
 		// say).
 		nullableString(c.UserID), nullableString(c.WrappedIdentity),
-	); err != nil {
+	}
+}
+
+// CreateCredential stores a newly registered credential.
+func (s *Store) CreateCredential(ctx context.Context, c Credential) error {
+	if _, err := s.execWrite(ctx, insertCredentialQuery, insertCredentialArgs(c)...); err != nil {
 		return fmt.Errorf("create credential: %w", err)
+	}
+
+	return nil
+}
+
+// CreateCredentialWithEscrow stores a newly registered credential and records
+// its user's escrowed identity, as SetUserEscrow does, in one transaction: a
+// credential left behind without the escrow would close the account to a
+// retried first registration.
+func (s *Store) CreateCredentialWithEscrow(ctx context.Context, c Credential, publicKey, recoveryWrappedIdentity string) error {
+	tx, release, err := s.beginWrite(ctx)
+	if err != nil {
+		return fmt.Errorf("create credential with escrow: %w", err)
+	}
+	defer release()
+	defer func() { _ = tx.Rollback() }()
+
+	if _, err := tx.ExecContext(ctx, insertCredentialQuery, insertCredentialArgs(c)...); err != nil {
+		return fmt.Errorf("create credential: %w", err)
+	}
+
+	if _, err := tx.ExecContext(ctx, setUserEscrowQuery, publicKey, recoveryWrappedIdentity, c.UserID); err != nil {
+		return fmt.Errorf("set user escrow: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit credential with escrow: %w", err)
 	}
 
 	return nil
