@@ -10,7 +10,7 @@
 // from each job's `if:`, and the filters from the `changes` job itself, so
 // this can't drift from what it checks.
 
-import { readdirSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import picomatch from "picomatch";
@@ -645,6 +645,47 @@ if (
 	);
 if (!filterMatches("ci-config", playwright))
 	fail(`ci.yml: the ci-config filter should list ${playwright}`);
+
+// ---- 7. The secret scan sees a pull request's commits -----------------------
+
+// On pull_request the checkout is a detached merge commit: no local branch or
+// tag reaches it or the commits under it, so --log-opts has to name HEAD or the
+// job passes without reading them (#1182). Applied to a throwaway repository,
+// with only PATH in the environment, since a hook exports GIT_DIR.
+const scanOptions = (await read(".github/workflows/gitleaks.yml")).match(
+	/--log-opts="([^"]+)"/,
+)?.[1];
+const scanRepo = mkdtempSync(join(tmpdir(), "scan-"));
+const git = (...args: string[]) => {
+	const ran = Bun.spawnSync(["git", "-C", scanRepo, ...args], {
+		env: {
+			PATH: process.env.PATH,
+			GIT_CONFIG_GLOBAL: "/dev/null",
+			GIT_AUTHOR_NAME: "test",
+			GIT_AUTHOR_EMAIL: "test@example.invalid",
+			GIT_COMMITTER_NAME: "test",
+			GIT_COMMITTER_EMAIL: "test@example.invalid",
+		},
+	});
+	if (ran.exitCode !== 0)
+		throw new Error(`git ${args.join(" ")}: ${ran.stderr.toString()}`);
+	return ran.stdout.toString();
+};
+git("init", "-q", "-b", "main");
+git("commit", "-q", "--allow-empty", "-m", "base");
+git("checkout", "-q", "--detach");
+git("commit", "-q", "--allow-empty", "-m", "from the pull request");
+git("branch", "-q", "-D", "main");
+if (
+	!scanOptions ||
+	!git("log", "--format=%s", ...scanOptions.split(" ")).includes(
+		"from the pull request",
+	)
+)
+	fail(
+		`gitleaks.yml: --log-opts="${scanOptions ?? ""}" skips a commit only HEAD reaches, so a pull request's own commits go unscanned`,
+	);
+rmSync(scanRepo, { recursive: true, force: true });
 
 // ---- result -----------------------------------------------------------------
 
