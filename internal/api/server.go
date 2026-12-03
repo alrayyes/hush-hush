@@ -73,6 +73,7 @@ type objectStore interface {
 	UpdateConsumerTokenUsage(ctx context.Context, id, usedAt string) error
 
 	CreateCredential(ctx context.Context, c store.Credential) error
+	CreateCredentialWithEscrow(ctx context.Context, c store.Credential, publicKey, recoveryWrappedIdentity string) error
 	ListCredentials(ctx context.Context) ([]store.Credential, error)
 	UpdateCredentialUsage(ctx context.Context, id string, signCount uint32, lastUsedAt string) error
 	RenameCredential(ctx context.Context, id, nickname string) error
@@ -80,7 +81,6 @@ type objectStore interface {
 
 	CurrentUserID(ctx context.Context) (string, error)
 	CurrentUserPublicKey(ctx context.Context) (string, error)
-	SetUserEscrow(ctx context.Context, id, publicKey, recoveryWrappedIdentity string) error
 
 	CreateSession(ctx context.Context, sess store.Session) error
 	GetSession(ctx context.Context, id string) (store.Session, error)
