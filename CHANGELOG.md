@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.41.3](https://github.com/alrayyes/hush-hush/compare/v3.41.2...v3.41.3) (2026-12-03)
+
+
+### Bug Fixes
+
+* refuse a registration that brings a second identity ([#1178](https://github.com/alrayyes/hush-hush/issues/1178)) ([aebfab1](https://github.com/alrayyes/hush-hush/commit/aebfab1e4d66d9fdfab760bd586cce4f298cbafe))
+
 ## [3.41.2](https://github.com/alrayyes/hush-hush/compare/v3.41.1...v3.41.2) (2026-12-03)
 
 
