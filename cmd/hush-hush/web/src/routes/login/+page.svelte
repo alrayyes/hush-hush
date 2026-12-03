@@ -89,9 +89,9 @@ async function handleRegister() {
 			await goto('/');
 		}
 	} catch (err) {
-		error = registrationErrorMessage(err);
 		// Whatever refused it, there may be an account to log in to by now.
 		await loadStatus();
+		error = registrationErrorMessage(err, bootstrapped);
 	} finally {
 		pending = false;
 	}

@@ -22,11 +22,20 @@ export function errorCopy(status: number): ErrorCopy {
 }
 
 // What the login page says when registering the first passkey fails. A 409 is
-// the server refusing a second escrowed identity, which the visitor can act on.
-export function registrationErrorMessage(err: unknown): string {
-	if (err instanceof ApiError && err.status === 409) {
-		return "Your passkey wasn't saved: this server already holds a recovery identity. Log in with an existing passkey, then add this one from Settings.";
+// the server refusing a second escrowed identity. What to do about it depends
+// on whether there's a passkey to log in with.
+export function registrationErrorMessage(
+	err: unknown,
+	hasPasskey: boolean | undefined,
+): string {
+	if (!(err instanceof ApiError && err.status === 409)) {
+		return 'Registration failed. If an account already exists, log in with an existing passkey instead.';
 	}
 
-	return 'Registration failed. If an account already exists, log in with an existing passkey instead.';
+	const refused =
+		"Your passkey wasn't saved: this server already holds a recovery identity.";
+
+	return hasPasskey === false
+		? `${refused} It has no passkey, so see "Starting over without a passkey" in the README.`
+		: `${refused} Log in with an existing passkey, then add this one from Settings.`;
 }

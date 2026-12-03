@@ -1,0 +1,72 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, type Page, test } from '@playwright/test';
+
+// The server's refusal of a second escrowed identity can't be produced from
+// the page, so the three auth calls are stubbed. The passkey ceremony is real,
+// against a virtual authenticator.
+async function refuseRegistration(page: Page, passkeyAfter: boolean) {
+	const client = await page.context().newCDPSession(page);
+	await client.send('WebAuthn.enable');
+	await client.send('WebAuthn.addVirtualAuthenticator', {
+		options: {
+			protocol: 'ctap2',
+			transport: 'internal',
+			hasResidentKey: true,
+			hasUserVerification: true,
+			isUserVerified: true,
+			hasPrf: true,
+		},
+	});
+
+	let refused = false;
+
+	await page.route('**/auth/status', (route) =>
+		route.fulfill({ json: { bootstrapped: refused && passkeyAfter } }),
+	);
+	await page.route('**/auth/register/begin', (route) =>
+		route.fulfill({
+			json: {
+				publicKey: {
+					challenge: 'Y2hhbGxlbmdl',
+					rp: { name: 'hush-hush', id: 'localhost' },
+					user: { id: 'dXNlcg', name: 'admin', displayName: 'admin' },
+					pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+				},
+			},
+		}),
+	);
+	await page.route('**/auth/register/finish', (route) => {
+		refused = true;
+
+		return route.fulfill({
+			status: 409,
+			json: { error: 'account already has a different escrowed identity' },
+		});
+	});
+
+	await page.goto('/login');
+	await page.getByRole('button', { name: 'Register passkey' }).click();
+}
+
+test('A refused registration shows no recovery phrase and offers the login', async ({
+	page,
+}) => {
+	await refuseRegistration(page, true);
+
+	await expect(page.getByRole('alert')).toContainText("wasn't saved");
+	await expect(page.getByRole('alert')).toContainText('Settings');
+	await expect(
+		page.getByRole('button', { name: 'Log in with a passkey' }),
+	).toBeVisible();
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+	expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test('A refused registration with no passkey on record points to the README', async ({
+	page,
+}) => {
+	await refuseRegistration(page, false);
+
+	await expect(page.getByRole('alert')).toContainText('README');
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+});

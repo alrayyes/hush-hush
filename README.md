@@ -228,15 +228,6 @@ continuing, since the server never stores a copy and it's the only way
 back in if every passkey you register is ever lost outside this app's
 own settings page.
 
-The identity is written once. If you ever delete every passkey from the
-database by hand, the server refuses a new first registration while the old
-identity is still on record. Clearing it gives up that identity, and the
-recovery phrase that opened it:
-
-```sh
-sqlite3 hush-hush.db 'UPDATE users SET public_key = NULL, recovery_wrapped_identity = NULL'
-```
-
 ```sh
 PUBLIC_URL=http://localhost:8080 ./hush-hush
 ```
@@ -251,6 +242,20 @@ scripts run, plus the build's own inline ones, so a script injected into the
 page can't read a secret before it's sealed
 ([ADR 32](docs/adr/0032-content-security-policy-for-the-web-ui.md)). A reverse
 proxy in front must pass the header through, not replace it.
+
+### Starting over without a passkey
+
+The escrowed identity is written once. If every passkey has been deleted from
+the database by hand, the web app can't register a new first one, because it
+brings a new identity and the server keeps the old one. The API still accepts
+an anonymous registration that sends no identity, as on a fresh server.
+
+Clearing the old identity gives it up, along with the recovery phrase that
+opened it. Do this only when no passkey is left:
+
+```sh
+sqlite3 hush-hush.db 'UPDATE users SET public_key = NULL, recovery_wrapped_identity = NULL'
+```
 
 ### Configuration
 
