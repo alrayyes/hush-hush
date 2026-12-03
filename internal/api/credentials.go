@@ -2,16 +2,10 @@ package api
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 
 	"github.com/alrayyes/hush-hush/internal/store"
 )
-
-// errLastCredential is returned when a delete would leave the admin
-// account with no way to log in - auth/spec.md's "Refusing to delete the
-// last credential" scenario.
-var errLastCredential = errors.New("cannot remove the last remaining passkey")
 
 // CredentialRenameRequest is the PATCH /credentials/{id} body. Matches
 // components.schemas.CredentialRenameRequest in api/openapi.yaml.
@@ -86,12 +80,12 @@ func handleDeleteCredential(s objectStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 
-		if err := deleteCredentialUnlessLast(r, s, id); err != nil {
+		if err := s.DeleteCredential(r.Context(), id); err != nil {
 			switch {
 			case errors.Is(err, store.ErrCredentialNotFound):
 				writeError(w, r, http.StatusNotFound, "unknown credential")
-			case errors.Is(err, errLastCredential):
-				writeError(w, r, http.StatusConflict, errLastCredential.Error())
+			case errors.Is(err, store.ErrLastCredential):
+				writeError(w, r, http.StatusConflict, store.ErrLastCredential.Error())
 			default:
 				writeInternalError(w, r, err)
 			}
@@ -101,24 +95,4 @@ func handleDeleteCredential(s objectStore) http.HandlerFunc {
 
 		w.WriteHeader(http.StatusNoContent)
 	}
-}
-
-// deleteCredentialUnlessLast checks the current credential count before
-// deleting, so the admin account is never left with zero passkeys and no
-// way to log back in.
-func deleteCredentialUnlessLast(r *http.Request, s objectStore, id string) error {
-	creds, err := s.ListCredentials(r.Context())
-	if err != nil {
-		return fmt.Errorf("list credentials: %w", err)
-	}
-
-	if len(creds) <= 1 {
-		return errLastCredential
-	}
-
-	if err := s.DeleteCredential(r.Context(), id); err != nil {
-		return fmt.Errorf("delete credential: %w", err)
-	}
-
-	return nil
 }

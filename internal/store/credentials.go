@@ -151,9 +151,9 @@ func insertRegistration(ctx context.Context, tx *sql.Tx, reg Registration) error
 
 // requireNoCredential returns ErrAccountExists if any credential is stored.
 func requireNoCredential(ctx context.Context, tx *sql.Tx) error {
-	var exists bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM webauthn_credentials)`).Scan(&exists); err != nil {
-		return fmt.Errorf("look for an account: %w", err)
+	exists, err := hasCredential(ctx, tx)
+	if err != nil {
+		return err
 	}
 
 	if exists {
@@ -161,6 +161,16 @@ func requireNoCredential(ctx context.Context, tx *sql.Tx) error {
 	}
 
 	return nil
+}
+
+// hasCredential reports whether any credential is stored.
+func hasCredential(ctx context.Context, tx *sql.Tx) (bool, error) {
+	var exists bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM webauthn_credentials)`).Scan(&exists); err != nil {
+		return false, fmt.Errorf("look for an account: %w", err)
+	}
+
+	return exists, nil
 }
 
 // ListCredentials returns every registered credential, oldest first. An
@@ -225,12 +235,25 @@ func (s *Store) RenameCredential(ctx context.Context, id, nickname string) error
 	return nil
 }
 
+// ErrLastCredential is returned for a delete that would leave the admin account
+// with no passkey: nobody could log in, and the next anonymous registration
+// would count as a first one (auth/spec.md's "Refusing to delete the last
+// credential" scenario).
+var ErrLastCredential = errors.New("cannot remove the last remaining passkey")
+
 // DeleteCredential permanently removes a credential. Returns
-// ErrCredentialNotFound if no credential exists under id - the caller is
-// responsible for refusing to delete the last remaining one (this
-// package has no notion of "last" beyond ListCredentials' count).
+// ErrCredentialNotFound if no credential exists under id, and
+// ErrLastCredential if it is the only one. The delete and the count share a
+// transaction, so two deletes at once can't both pass the check.
 func (s *Store) DeleteCredential(ctx context.Context, id string) error {
-	result, err := s.execWrite(ctx, `DELETE FROM webauthn_credentials WHERE id = ?`, id)
+	tx, release, err := s.beginWrite(ctx)
+	if err != nil {
+		return fmt.Errorf("delete credential: %w", err)
+	}
+	defer release()
+	defer func() { _ = tx.Rollback() }()
+
+	result, err := tx.ExecContext(ctx, `DELETE FROM webauthn_credentials WHERE id = ?`, id)
 	if err != nil {
 		return fmt.Errorf("delete credential: %w", err)
 	}
@@ -242,6 +265,28 @@ func (s *Store) DeleteCredential(ctx context.Context, id string) error {
 
 	if n == 0 {
 		return ErrCredentialNotFound
+	}
+
+	if err := requireACredential(ctx, tx); err != nil {
+		return err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit credential delete: %w", err)
+	}
+
+	return nil
+}
+
+// requireACredential returns ErrLastCredential if no credential is stored.
+func requireACredential(ctx context.Context, tx *sql.Tx) error {
+	exists, err := hasCredential(ctx, tx)
+	if err != nil {
+		return err
+	}
+
+	if !exists {
+		return ErrLastCredential
 	}
 
 	return nil
