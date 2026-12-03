@@ -67,5 +67,19 @@ if [ -n "$go_cache" ]; then
     set -- -e GOLANGCI_LINT_CACHE=/lintcache -v "$cache/golangci-lint-docker:/lintcache" "$@"
   fi
 fi
-exec docker run --rm -i --user "$(id -u):$(id -g)" \
+set -- docker run --rm -i --user "$(id -u):$(id -g)" \
   -v "$top:$top" -v "$common:$common" -w "$(pwd -P)" "$@"
+[ "$tool" = gitleaks ] || exec "$@"
+
+# gitleaks logs what git writes to stderr and exits 0, having read part of the
+# history or none of it.
+log=$(mktemp)
+trap 'rm -f "$log"' EXIT
+status=0
+"$@" 2>"$log" || status=$?
+cat "$log" >&2
+if grep -qF '[git]' "$log"; then
+  echo "git failed during the scan, so the history wasn't all read" >&2
+  exit 1
+fi
+exit "$status"

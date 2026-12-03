@@ -21,6 +21,7 @@ mkdir -p "$tmp/bin" "$tmp/nodocker" "$tmp/repo/docker"
 cat >"$tmp/bin/docker" <<FAKE
 #!/usr/bin/env sh
 printf '%s\n' "\$*" >"$tmp/args"
+[ -z "\${FAKE_DOCKER_STDERR:-}" ] || printf '%s\n' "\$FAKE_DOCKER_STDERR" >&2
 exit "\${FAKE_DOCKER_EXIT:-0}"
 FAKE
 chmod +x "$tmp/bin/docker"
@@ -81,6 +82,18 @@ grep -Fq -- ' -i ' "$tmp/args" || fail "stdin is not passed to the container: $(
 
 ! PATH="$tmp/bin:$PATH" "$script" gitleaks >"$tmp/log" 2>&1 || fail "passed with no image pinned"
 grep -Fq 'no gitleaks image pinned' "$tmp/log" || fail "the missing pin is not named: $(cat "$tmp/log")"
+
+# gitleaks logs what git writes to stderr and exits 0, so the wrapper reads its
+# log: a scan that couldn't read the history isn't a pass.
+echo "FROM ghcr.io/gitleaks/gitleaks:v0.0.0@sha256:$(printf '%064d' 7)" >docker/Dockerfile.f
+status=0
+FAKE_DOCKER_STDERR='ERR [git] fatal: bad revision' PATH="$tmp/bin:$PATH" "$script" gitleaks git . >"$tmp/log" 2>&1 || status=$?
+[ "$status" -eq 1 ] || fail "a scan git failed in passed: got $status"
+grep -Fq 'fatal: bad revision' "$tmp/log" || fail "the scanner's own log was swallowed: $(cat "$tmp/log")"
+FAKE_DOCKER_STDERR='INF no leaks found' PATH="$tmp/bin:$PATH" "$script" gitleaks git . >"$tmp/log" 2>&1 || fail "a clean scan failed: $(cat "$tmp/log")"
+status=0
+FAKE_DOCKER_EXIT=3 PATH="$tmp/bin:$PATH" "$script" gitleaks git . >"$tmp/log" 2>&1 || status=$?
+[ "$status" -eq 3 ] || fail "the scanner's exit code did not reach the hook: got $status"
 
 for t in sh dirname git; do ln -s "$(command -v "$t")" "$tmp/nodocker/$t"; done
 ! PATH="$tmp/nodocker" "$script" shellcheck >"$tmp/log" 2>&1 || fail "passed without docker"
