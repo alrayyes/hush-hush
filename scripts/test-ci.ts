@@ -190,6 +190,11 @@ const cases: [path: string, expected: string[]][] = [
 		[...GO, "container-integration", "dockerfile", "goreleaser", "ci-config"],
 	],
 	["scripts/test-hook-tool.sh", ["ci-config"]],
+	// The commit lint and its test, which `test:ci` runs against the real configs.
+	["scripts/lint-commits.sh", ["ci-config"]],
+	["scripts/test-lint-commits.sh", ["ci-config"]],
+	[".commitlintrc.json", ["ci-config"]],
+	[".commitlintrc.dependabot.json", ["ci-config"]],
 	["scripts/check-image-pins.sh", ["ci-config"]],
 	["scripts/test-check-image-pins.sh", ["ci-config"]],
 	// One pin file per tool image. A bump runs the job that image runs, and the

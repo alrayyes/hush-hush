@@ -282,7 +282,9 @@ Two Dockerfiles, deliberately not one:
 `perf`/`test`/`build`/`ci`/`chore`/`revert`. Subject under 50 characters,
 lowercase, no trailing full stop. commitlint enforces the shape at
 commit-msg and again in CI; the length and case rules are tighter than
-what it checks, so hold to them anyway.
+what it checks, so hold to them anyway. CI checks only the subject of
+Dependabot's commits, whose body lines it can't be told to wrap
+(`scripts/lint-commits.sh`).
 
 ## Branching, review, and release
 
