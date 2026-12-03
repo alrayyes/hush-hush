@@ -24,5 +24,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      # The image docker/gitleaks pins, run by the wrapper the hooks use.
-      - run: ./scripts/hook-tool.sh gitleaks git --redact --no-banner --log-opts="--branches --tags" .
+      # The image docker/gitleaks pins, run by the wrapper the hooks use. HEAD,
+      # because a pull request is checked out as a detached merge commit that no
+      # branch or tag reaches.
+      - run: ./scripts/hook-tool.sh gitleaks git --redact --no-banner --log-opts="HEAD --branches --tags" .
