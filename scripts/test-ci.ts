@@ -194,21 +194,21 @@ const cases: [path: string, expected: string[]][] = [
 	["scripts/test-check-image-pins.sh", ["ci-config"]],
 	// One pin file per tool image. A bump runs the job that image runs, and the
 	// pipeline-wiring test, which reads the pins.
-	[".github/golang/Dockerfile", [...GO, "container-integration", "ci-config"]],
+	["docker/golang/Dockerfile", [...GO, "container-integration", "ci-config"]],
 	[
-		".github/golangci-lint/Dockerfile",
+		"docker/golangci-lint/Dockerfile",
 		[...GO, "container-integration", "ci-config"],
 	],
 	[
-		".github/hadolint/Dockerfile",
+		"docker/hadolint/Dockerfile",
 		["dockerfile", "container-integration", "ci-config"],
 	],
-	[".github/goreleaser/Dockerfile", ["goreleaser", "ci-config"]],
+	["docker/goreleaser/Dockerfile", ["goreleaser", "ci-config"]],
 	// Vale and ltex run in prose.yml, whose own `paths:` filter covers their pins.
-	[".github/vale/Dockerfile", ["ci-config"]],
-	[".github/ltex/Dockerfile", ["ci-config"]],
+	["docker/vale/Dockerfile", ["ci-config"]],
+	["docker/ltex/Dockerfile", ["ci-config"]],
 	// gitleaks.yml is never filtered, so ci.yml has nothing to run for it.
-	[".github/gitleaks/Dockerfile", ["ci-config"]],
+	["docker/gitleaks/Dockerfile", ["ci-config"]],
 ];
 
 for (const [path, expected] of cases) {
@@ -333,8 +333,8 @@ for (const input of [
 	"scripts/lint-mechanics.sh",
 	"scripts/vale.sh",
 	"scripts/hook-tool.sh",
-	".github/vale/Dockerfile",
-	".github/ltex/Dockerfile",
+	"docker/vale/Dockerfile",
+	"docker/ltex/Dockerfile",
 	".github/workflows/prose.yml",
 	".vale.ini",
 	".ltex.json",
@@ -401,7 +401,7 @@ const imageRef = /golang:[0-9][0-9.]*-bookworm@sha256:[0-9a-f]{64}/g;
 const imageFiles = [
 	"Dockerfile",
 	"Dockerfile.release",
-	".github/golang/Dockerfile",
+	"docker/golang/Dockerfile",
 	"lefthook.yml",
 	...readdirSync(".github/workflows")
 		.filter((f) => f.endsWith(".yml"))
@@ -509,7 +509,7 @@ if (documented !== moduleVersion) {
 // ---- 5. Tool images are pinned once -----------------------------------------
 
 // Each hook tool's image is one `FROM <image>:<tag>@sha256:<digest>` line in
-// .github/<tool>/Dockerfile, which a dependency bot reads. The hooks and CI run
+// docker/<tool>/Dockerfile, which a dependency bot reads. The hooks and CI run
 // it through scripts/hook-tool.sh (or the Vale and ltex scripts), so no other
 // file may spell the image out: a second copy is how the hook and CI end up
 // running different versions.
@@ -524,7 +524,7 @@ const toolImages: Record<string, string> = {
 };
 const pinned = /^FROM ([^\s:@]+):\S+@sha256:[0-9a-f]{64}$/;
 for (const [tool, image] of Object.entries(toolImages)) {
-	const file = `.github/${tool}/Dockerfile`;
+	const file = `docker/${tool}/Dockerfile`;
 	const from = (await read(file).catch(() => ""))
 		.split("\n")
 		.filter((line) => line.startsWith("FROM "));

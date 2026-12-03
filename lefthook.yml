@@ -18,7 +18,7 @@ pre-commit:
     # run - calling plain gofmt here too would be two formatters arguing over
     # the same bytes, the exact thing rules/go-lint.md says not to do.
     #
-    # Every tool below runs from the image its .github/<tool>/Dockerfile pins,
+    # Every tool below runs from the image its docker/<tool>/Dockerfile pins,
     # through scripts/hook-tool.sh, which also keeps the fixer's writes owned by
     # the invoking user and gives each Go cache a directory. CI runs the same
     # wrapper, so the hook and the pipeline cannot run different versions.
@@ -150,8 +150,8 @@ commit-msg:
 #   scan on every push and pull request; a local clone may not have it.
 # - e2e and lighthouse: see web-check below.
 #
-# The Go toolchain and golangci-lint come from .github/golang and
-# .github/golangci-lint, through scripts/hook-tool.sh. The first matches the
+# The Go toolchain and golangci-lint come from docker/golang and
+# docker/golangci-lint, through scripts/hook-tool.sh. The first matches the
 # Dockerfile's builder and is bumped with it (.github/dependabot.yml).
 pre-push:
   parallel: true
@@ -175,8 +175,8 @@ pre-push:
         - "api/openapi.yaml"
         - "pacts/**"
         - "cmd/hush-hush/web/build/**"
-        - ".github/golang/**"
-        - ".github/golangci-lint/**"
+        - "docker/golang/**"
+        - "docker/golangci-lint/**"
         - "scripts/hook-tool.sh"
         - ".github/workflows/ci.yml"
         - "lefthook.yml"
@@ -341,7 +341,7 @@ pre-push:
         - "scripts/test-hook-tool.sh"
         - "scripts/check-image-pins.sh"
         - "scripts/test-check-image-pins.sh"
-        - ".github/*/Dockerfile"
+        - "docker/*/Dockerfile"
         - "Dockerfile*"
         - "go.mod"
         - "package.json"
@@ -376,9 +376,9 @@ pre-push:
         - "api/openapi.yaml"
         - "pacts/**"
         - "cmd/hush-hush/web/**"
-        - ".github/golang/**"
-        - ".github/golangci-lint/**"
-        - ".github/hadolint/**"
+        - "docker/golang/**"
+        - "docker/golangci-lint/**"
+        - "docker/hadolint/**"
         - "scripts/hook-tool.sh"
         - "Dockerfile*"
         - ".dockerignore"

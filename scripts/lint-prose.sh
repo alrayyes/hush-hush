@@ -5,7 +5,7 @@
 # the hook and CI cannot end up checking different files or disagreeing about
 # what is worth failing on.
 #
-# Vale runs from the image .github/vale/Dockerfile pins (scripts/vale.sh), and
+# Vale runs from the image docker/vale/Dockerfile pins (scripts/vale.sh), and
 # that image carries the Google and proselint styles, so there is nothing to
 # fetch first.
 #
