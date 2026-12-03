@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { errorCopy } from './error-copy';
+import { ApiError } from './api';
+import { errorCopy, registrationErrorMessage } from './error-copy';
 
 describe('errorCopy', () => {
 	it('says a 404 is a missing page', () => {
@@ -12,6 +13,22 @@ describe('errorCopy', () => {
 
 			expect(title).toBe('Something went wrong');
 			expect(message).not.toMatch(/stack|trace|exception/i);
+		}
+	});
+});
+
+describe('registrationErrorMessage', () => {
+	it('says a refused escrow stored nothing, and what to do', () => {
+		const message = registrationErrorMessage(new ApiError(409, 'conflict'));
+
+		expect(message).toMatch(/wasn't saved/);
+		expect(message).toMatch(/log in with an existing passkey/i);
+		expect(message).toMatch(/settings/i);
+	});
+
+	it('says anything else failed', () => {
+		for (const err of [new ApiError(401, 'no'), new Error('cancelled')]) {
+			expect(registrationErrorMessage(err)).toMatch(/^Registration failed/);
 		}
 	});
 });

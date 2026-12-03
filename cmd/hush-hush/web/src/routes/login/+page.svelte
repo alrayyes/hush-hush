@@ -5,6 +5,7 @@ import { login, registerPasskey } from '#lib/auth.js';
 import CopyableValue from '#lib/CopyableValue.svelte';
 import { Button } from '#lib/components/ui/button/index.js';
 import * as Dialog from '#lib/components/ui/dialog/index.js';
+import { registrationErrorMessage } from '#lib/error-copy.js';
 import { goto, invalidate } from '$app/navigation';
 
 let pending = $state(false);
@@ -87,9 +88,10 @@ async function handleRegister() {
 			await invalidate('app:auth');
 			await goto('/');
 		}
-	} catch {
-		error =
-			'Registration failed. If an account already exists, log in with an existing passkey instead.';
+	} catch (err) {
+		error = registrationErrorMessage(err);
+		// Whatever refused it, there may be an account to log in to by now.
+		await loadStatus();
 	} finally {
 		pending = false;
 	}

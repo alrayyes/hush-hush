@@ -228,6 +228,15 @@ continuing, since the server never stores a copy and it's the only way
 back in if every passkey you register is ever lost outside this app's
 own settings page.
 
+The identity is written once. If you ever delete every passkey from the
+database by hand, the server refuses a new first registration while the old
+identity is still on record. Clearing it gives up that identity, and the
+recovery phrase that opened it:
+
+```sh
+sqlite3 hush-hush.db 'UPDATE users SET public_key = NULL, recovery_wrapped_identity = NULL'
+```
+
 ```sh
 PUBLIC_URL=http://localhost:8080 ./hush-hush
 ```

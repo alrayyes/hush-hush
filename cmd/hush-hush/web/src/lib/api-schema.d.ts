@@ -427,7 +427,8 @@ export interface paths {
          *     credential. The first successful call (no admin account yet)
          *     creates the account; every later call adds another credential to
          *     it. A caller without a valid session gets a new one; a signed-in
-         *     caller keeps theirs.
+         *     caller keeps theirs. The escrowed identity is written once: a
+         *     request that sends a different one is refused whole.
          */
         post: operations["finishRegistration"];
         delete?: never;
@@ -1230,9 +1231,9 @@ export interface components {
             wrapped_identity?: string;
             /**
              * @description The escrowed writer identity's age recipient string, sent
-             *     only on the account's first-ever registration - a repeat
-             *     registration resending this is a no-op against the identity
-             *     already recorded, never an overwrite.
+             *     only on the account's first-ever registration. Resending the
+             *     recorded one changes nothing; sending another refuses the
+             *     registration with a 409, never an overwrite.
              * @example age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
              */
             public_key?: string;
@@ -2435,6 +2436,20 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            /** @description The request sent a `public_key` or `recovery_wrapped_identity` other than the ones already recorded for the account. No passkey was stored. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "account already has a different escrowed identity"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             413: components["responses"]["PayloadTooLarge"];
         };
     };
