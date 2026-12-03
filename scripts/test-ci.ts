@@ -10,7 +10,7 @@
 // from each job's `if:`, and the filters from the `changes` job itself, so
 // this can't drift from what it checks.
 
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import picomatch from "picomatch";
@@ -656,17 +656,16 @@ const scanOptions = (await read(".github/workflows/gitleaks.yml")).match(
 	/--log-opts="([^"]+)"/,
 )?.[1];
 const scanRepo = mkdtempSync(join(tmpdir(), "scan-"));
+const scanEnv = {
+	PATH: process.env.PATH,
+	GIT_CONFIG_GLOBAL: "/dev/null",
+	GIT_AUTHOR_NAME: "test",
+	GIT_AUTHOR_EMAIL: "test@example.invalid",
+	GIT_COMMITTER_NAME: "test",
+	GIT_COMMITTER_EMAIL: "test@example.invalid",
+};
 const git = (...args: string[]) => {
-	const ran = Bun.spawnSync(["git", "-C", scanRepo, ...args], {
-		env: {
-			PATH: process.env.PATH,
-			GIT_CONFIG_GLOBAL: "/dev/null",
-			GIT_AUTHOR_NAME: "test",
-			GIT_AUTHOR_EMAIL: "test@example.invalid",
-			GIT_COMMITTER_NAME: "test",
-			GIT_COMMITTER_EMAIL: "test@example.invalid",
-		},
-	});
+	const ran = Bun.spawnSync(["git", "-C", scanRepo, ...args], { env: scanEnv });
 	if (ran.exitCode !== 0)
 		throw new Error(`git ${args.join(" ")}: ${ran.stderr.toString()}`);
 	return ran.stdout.toString();
@@ -684,6 +683,39 @@ if (
 )
 	fail(
 		`gitleaks.yml: --log-opts="${scanOptions ?? ""}" skips a commit only HEAD reaches, so a pull request's own commits go unscanned`,
+	);
+
+// ---- 8. The secret scan sees what a merge resolution adds -------------------
+
+// git shows no patch for a merge unless it's asked to, so a line typed while
+// resolving one would go unread (#1185).
+const commitLine = (line: string) => {
+	writeFileSync(join(scanRepo, "f"), `${line}\n`);
+	git("add", "f");
+	git("commit", "-q", "-m", line);
+};
+commitLine("base file");
+git("branch", "-q", "other");
+commitLine("ours");
+const ours = git("rev-parse", "HEAD").trim();
+git("checkout", "-q", "other");
+commitLine("theirs");
+git("checkout", "-q", "--detach", ours);
+// The merge is meant to conflict, so its exit status isn't an error.
+Bun.spawnSync(["git", "-C", scanRepo, "merge", "-q", "other"], {
+	env: scanEnv,
+});
+commitLine("typed while resolving");
+// Without a second parent there was no conflict and nothing is proved.
+git("rev-parse", "-q", "--verify", "HEAD^2");
+if (
+	!scanOptions ||
+	!git("log", "-p", "-U0", "--format=", ...scanOptions.split(" ")).includes(
+		"\n+typed while resolving\n",
+	)
+)
+	fail(
+		`gitleaks.yml: --log-opts="${scanOptions ?? ""}" skips what a merge resolution adds`,
 	);
 rmSync(scanRepo, { recursive: true, force: true });
 
