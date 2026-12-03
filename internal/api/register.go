@@ -222,17 +222,26 @@ func writeRegistrationError(w http.ResponseWriter, r *http.Request, err error) {
 // caller without a session was let in because no account existed, so the store
 // holds it to that: store.ErrAccountExists if another request got there first.
 func persistAndAuthenticate(w http.ResponseWriter, r *http.Request, s objectStore, stored store.Credential, req RegistrationFinishRequest) error {
-	anonymous := !hasValidSession(r, s)
-
-	if err := s.Register(r.Context(), store.Registration{
+	reg := store.Registration{
 		Credential: stored, PublicKey: req.PublicKey,
-		RecoveryWrappedIdentity: req.RecoveryWrappedIdentity, First: anonymous,
-	}); err != nil {
+		RecoveryWrappedIdentity: req.RecoveryWrappedIdentity,
+	}
+
+	if !hasValidSession(r, s) {
+		sess, err := newSession()
+		if err != nil {
+			return err
+		}
+
+		reg.First, reg.Session = true, &sess
+	}
+
+	if err := s.Register(r.Context(), reg); err != nil {
 		return fmt.Errorf("register credential: %w", err)
 	}
 
-	if anonymous {
-		return issueSession(w, r, s)
+	if reg.Session != nil {
+		setSessionCookies(w, *reg.Session)
 	}
 
 	return nil

@@ -91,12 +91,17 @@ type Registration struct {
 	// First marks a registration allowed only because no account existed. It
 	// stores nothing if one does by now.
 	First bool
+
+	// Session, if set, is the session this registration signs the caller in
+	// with.
+	Session *Session
 }
 
-// Register stores a registration in one transaction: a credential left behind
+// Register stores a registration in one transaction. A credential left behind
 // without its escrow would close the account to a retried first registration,
-// and the "no account yet" check has to still hold when the credential is
-// written.
+// an escrow left behind without its session is one whose recovery phrase the
+// caller was never shown, and the "no account yet" check has to still hold when
+// the credential is written.
 func (s *Store) Register(ctx context.Context, reg Registration) error {
 	tx, release, err := s.beginWrite(ctx)
 	if err != nil {
@@ -111,6 +116,19 @@ func (s *Store) Register(ctx context.Context, reg Registration) error {
 		}
 	}
 
+	if err := insertRegistration(ctx, tx, reg); err != nil {
+		return err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit registration: %w", err)
+	}
+
+	return nil
+}
+
+// insertRegistration writes reg's rows.
+func insertRegistration(ctx context.Context, tx *sql.Tx, reg Registration) error {
 	c := reg.Credential
 	if _, err := tx.ExecContext(ctx, insertCredentialQuery, insertCredentialArgs(c)...); err != nil {
 		return fmt.Errorf("create credential: %w", err)
@@ -122,8 +140,10 @@ func (s *Store) Register(ctx context.Context, reg Registration) error {
 		}
 	}
 
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit registration: %w", err)
+	if reg.Session != nil {
+		if _, err := tx.ExecContext(ctx, insertSessionQuery, insertSessionArgs(*reg.Session)...); err != nil {
+			return fmt.Errorf("create session: %w", err)
+		}
 	}
 
 	return nil

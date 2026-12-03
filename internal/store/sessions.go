@@ -24,12 +24,16 @@ type Session struct {
 	ExpiresAt string
 }
 
+const insertSessionQuery = `INSERT INTO sessions (id, csrf_token, created_at, expires_at) VALUES (?, ?, ?, ?)`
+
+// insertSessionArgs are insertSessionQuery's arguments for sess.
+func insertSessionArgs(sess Session) []any {
+	return []any{sess.ID, sess.CSRFToken, sess.CreatedAt, sess.ExpiresAt}
+}
+
 // CreateSession stores a newly issued session.
 func (s *Store) CreateSession(ctx context.Context, sess Session) error {
-	if _, err := s.execWrite(ctx,
-		`INSERT INTO sessions (id, csrf_token, created_at, expires_at) VALUES (?, ?, ?, ?)`,
-		sess.ID, sess.CSRFToken, sess.CreatedAt, sess.ExpiresAt,
-	); err != nil {
+	if _, err := s.execWrite(ctx, insertSessionQuery, insertSessionArgs(sess)...); err != nil {
 		return fmt.Errorf("create session: %w", err)
 	}
 
