@@ -72,8 +72,7 @@ type objectStore interface {
 	RotateConsumerToken(ctx context.Context, id string, ttl time.Duration) (store.ConsumerToken, string, error)
 	UpdateConsumerTokenUsage(ctx context.Context, id, usedAt string) error
 
-	CreateCredential(ctx context.Context, c store.Credential) error
-	CreateCredentialWithEscrow(ctx context.Context, c store.Credential, publicKey, recoveryWrappedIdentity string) error
+	Register(ctx context.Context, reg store.Registration) error
 	ListCredentials(ctx context.Context) ([]store.Credential, error)
 	UpdateCredentialUsage(ctx context.Context, id string, signCount uint32, lastUsedAt string) error
 	RenameCredential(ctx context.Context, id, nickname string) error

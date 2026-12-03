@@ -268,3 +268,26 @@ func TestCurrentUserPublicKeyBeforeAndAfterEscrow(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "age1ownerkey", publicKey)
 }
+
+func TestRegisterRefusesAFirstRegistrationOnceAnAccountExists(t *testing.T) {
+	t.Parallel()
+
+	s := openTestStore(t)
+	userID, err := s.CurrentUserID(t.Context())
+	require.NoError(t, err)
+
+	register := func(id string, first bool) error {
+		return s.Register(t.Context(), store.Registration{
+			Credential: store.Credential{ID: id, PublicKey: []byte("key"), CreatedAt: "2026-01-01T00:00:00Z", UserID: userID},
+			First:      first,
+		})
+	}
+
+	require.NoError(t, register("one", true))
+	require.ErrorIs(t, register("two", true), store.ErrAccountExists)
+	require.NoError(t, register("three", false))
+
+	creds, err := s.ListCredentials(t.Context())
+	require.NoError(t, err)
+	require.Len(t, creds, 2)
+}

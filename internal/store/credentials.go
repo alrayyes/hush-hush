@@ -75,28 +75,69 @@ func (s *Store) CreateCredential(ctx context.Context, c Credential) error {
 	return nil
 }
 
-// CreateCredentialWithEscrow stores a newly registered credential and records
-// its user's escrowed identity, as SetUserEscrow does, in one transaction: a
-// credential left behind without the escrow would close the account to a
-// retried first registration.
-func (s *Store) CreateCredentialWithEscrow(ctx context.Context, c Credential, publicKey, recoveryWrappedIdentity string) error {
+// ErrAccountExists is returned for a first registration when a credential is
+// already stored.
+var ErrAccountExists = errors.New("account already exists")
+
+// Registration is everything one WebAuthn registration stores.
+type Registration struct {
+	Credential Credential
+
+	// PublicKey and RecoveryWrappedIdentity are the user's escrowed identity,
+	// recorded as SetUserEscrow does. Empty PublicKey records nothing.
+	PublicKey               string
+	RecoveryWrappedIdentity string
+
+	// First marks a registration allowed only because no account existed. It
+	// stores nothing if one does by now.
+	First bool
+}
+
+// Register stores a registration in one transaction: a credential left behind
+// without its escrow would close the account to a retried first registration,
+// and the "no account yet" check has to still hold when the credential is
+// written.
+func (s *Store) Register(ctx context.Context, reg Registration) error {
 	tx, release, err := s.beginWrite(ctx)
 	if err != nil {
-		return fmt.Errorf("create credential with escrow: %w", err)
+		return fmt.Errorf("register: %w", err)
 	}
 	defer release()
 	defer func() { _ = tx.Rollback() }()
 
+	if reg.First {
+		if err := requireNoCredential(ctx, tx); err != nil {
+			return err
+		}
+	}
+
+	c := reg.Credential
 	if _, err := tx.ExecContext(ctx, insertCredentialQuery, insertCredentialArgs(c)...); err != nil {
 		return fmt.Errorf("create credential: %w", err)
 	}
 
-	if _, err := tx.ExecContext(ctx, setUserEscrowQuery, publicKey, recoveryWrappedIdentity, c.UserID); err != nil {
-		return fmt.Errorf("set user escrow: %w", err)
+	if reg.PublicKey != "" {
+		if _, err := tx.ExecContext(ctx, setUserEscrowQuery, reg.PublicKey, reg.RecoveryWrappedIdentity, c.UserID); err != nil {
+			return fmt.Errorf("set user escrow: %w", err)
+		}
 	}
 
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit credential with escrow: %w", err)
+		return fmt.Errorf("commit registration: %w", err)
+	}
+
+	return nil
+}
+
+// requireNoCredential returns ErrAccountExists if any credential is stored.
+func requireNoCredential(ctx context.Context, tx *sql.Tx) error {
+	var exists bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM webauthn_credentials)`).Scan(&exists); err != nil {
+		return fmt.Errorf("look for an account: %w", err)
+	}
+
+	if exists {
+		return ErrAccountExists
 	}
 
 	return nil
