@@ -22,10 +22,15 @@ export default defineConfig({
 		: 'list',
 	use: {
 		baseURL,
+		// What a failure on main leaves behind, from the first attempt too. No DOM
+		// snapshots here: they hang the specs that wait for animations to end.
+		trace: { mode: 'retain-on-failure', snapshots: false },
 	},
 	webServer: {
 		command: 'bash e2e/server.sh',
 		url: baseURL,
+		// The server logs its errors to stdout, which Playwright drops by default.
+		stdout: 'pipe',
 		reuseExistingServer: !process.env.CI,
 	},
 	// The journey registers the one passkey the server accepts and signs in, so it
@@ -42,7 +47,8 @@ export default defineConfig({
 		},
 		{
 			name: 'journey',
-			use: { ...devices['Desktop Chrome'] },
+			// The full trace, snapshots and network included.
+			use: { ...devices['Desktop Chrome'], trace: 'retain-on-failure' },
 			testMatch: 'journey.spec.ts',
 		},
 		{

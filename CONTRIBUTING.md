@@ -111,6 +111,12 @@ default. Two runs on one machine, such as two sessions working side by side,
 would share that server, so set `E2E_PORT` (and `E2E_DEBUG_PORT` for
 Lighthouse) to give each its own. The WebAuthn origin follows the port.
 
+A failed test keeps its trace and page snapshot in
+`cmd/hush-hush/web/test-results`, and the server's output is printed with the
+run. Open a trace with `bunx playwright show-trace <trace.zip>`; only the
+journey's has DOM snapshots and network. A failed `e2e` job in CI uploads that
+directory as the `e2e-failure-<attempt>` artifact, kept for seven days.
+
 ## Which CI jobs run
 
 A pull request only runs the CI jobs whose files it touched. The first job in
