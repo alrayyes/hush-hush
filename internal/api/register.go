@@ -84,10 +84,9 @@ type RegistrationFinishRequest struct {
 	// PublicKey is the escrowed identity's age recipient string, safe to
 	// store in the clear; RecoveryWrappedIdentity is its private key
 	// wrapped by a key derived from the one-time break-glass recovery
-	// phrase, which this server never sees. The store's escrow write is
-	// itself idempotent against a later registration resending these, so
-	// this handler doesn't need to re-derive "is this the first one"
-	// beyond what the client already decided.
+	// phrase, which this server never sees. The client decides whether this
+	// is the first one; the store refuses either field differing from an
+	// identity already recorded, so a wrong decision stores nothing.
 	PublicKey               string `json:"public_key,omitempty" maxLength:"512"`
 	RecoveryWrappedIdentity string `json:"recovery_wrapped_identity,omitempty" maxLength:"4096"`
 }
@@ -202,15 +201,17 @@ func handleFinishRegistration(s objectStore, wa *webauthn.WebAuthn) http.Handler
 
 // writeRegistrationError answers a registration that couldn't be stored. One
 // that lost the race to claim the account is refused like any other request
-// without a session.
+// without a session. One that brought a second escrowed identity is a conflict
+// with the one on record.
 func writeRegistrationError(w http.ResponseWriter, r *http.Request, err error) {
-	if errors.Is(err, store.ErrAccountExists) {
+	switch {
+	case errors.Is(err, store.ErrAccountExists):
 		writeError(w, r, http.StatusUnauthorized, "missing or invalid session")
-
-		return
+	case errors.Is(err, store.ErrEscrowExists):
+		writeError(w, r, http.StatusConflict, store.ErrEscrowExists.Error())
+	default:
+		writeInternalError(w, r, err)
 	}
-
-	writeInternalError(w, r, err)
 }
 
 // persistAndAuthenticate stores a newly verified credential, with the
