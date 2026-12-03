@@ -223,6 +223,40 @@ func TestFirstRegistrationStoresEscrowedIdentityPublicKeyAndRecoveryWrap(t *test
 	require.Equal(t, "recovery-wrapped-identity", recoveryWrapped)
 }
 
+// TestAFailedFirstRegistrationLeavesNothingBehind makes the escrow write fail
+// after the passkey's own, the way a full disk would: the passkey must go with
+// it, or the account exists with no escrowed identity and a retry is refused.
+func TestAFailedFirstRegistrationLeavesNothingBehind(t *testing.T) {
+	t.Parallel()
+
+	mux, s := newTestMux(t)
+	_, err := s.DB().Exec(`CREATE TRIGGER fail_escrow BEFORE UPDATE ON users BEGIN SELECT RAISE(ABORT, 'disk full'); END`)
+	require.NoError(t, err)
+
+	escrow := hushhush.RegistrationFinishRequest{
+		PublicKey:               "age1exampleexampleexample",
+		RecoveryWrappedIdentity: "recovery-wrapped-identity",
+	}
+
+	rec := registerCredentialWithEscrow(t, mux, nil, "YubiKey 5C", escrow)
+	require.Equal(t, http.StatusInternalServerError, rec.Code, rec.Body.String())
+
+	stored, err := s.ListCredentials(t.Context())
+	require.NoError(t, err)
+	require.Empty(t, stored)
+
+	_, err = s.DB().Exec(`DROP TRIGGER fail_escrow`)
+	require.NoError(t, err)
+
+	retry := registerCredentialWithEscrow(t, mux, nil, "YubiKey 5C", escrow)
+	require.Equal(t, http.StatusCreated, retry.Code, retry.Body.String())
+
+	var publicKey, recoveryWrapped string
+	require.NoError(t, s.DB().QueryRow(`SELECT public_key, recovery_wrapped_identity FROM users`).Scan(&publicKey, &recoveryWrapped))
+	require.Equal(t, "age1exampleexampleexample", publicKey)
+	require.Equal(t, "recovery-wrapped-identity", recoveryWrapped)
+}
+
 // TestRegistrationWithoutPRFSupportStoresNoWrappedIdentity covers
 // tasks.md group 3.1/3.3: a registration that sends no wrapped_identity
 // (the client's PRF-detection came back negative) still succeeds, and no
