@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.41.2](https://github.com/alrayyes/hush-hush/compare/v3.41.1...v3.41.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* refuse a concurrent delete of the last passkey ([#1177](https://github.com/alrayyes/hush-hush/issues/1177)) ([6682e52](https://github.com/alrayyes/hush-hush/commit/6682e528c8029bbebf0c623b1cee53a33361aca7)), closes [#1173](https://github.com/alrayyes/hush-hush/issues/1173)
+
 ## [3.41.1](https://github.com/alrayyes/hush-hush/compare/v3.41.0...v3.41.1) (2026-12-03)
 
 
