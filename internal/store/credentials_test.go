@@ -117,15 +117,35 @@ func TestDeleteCredentialRemovesIt(t *testing.T) {
 	t.Parallel()
 
 	s := openTestStore(t)
-	require.NoError(t, s.CreateCredential(t.Context(), store.Credential{
-		ID: "cred-1", PublicKey: []byte("pubkey"), CreatedAt: time.Now().UTC().Format(time.RFC3339),
-	}))
+
+	for _, id := range []string{"cred-1", "cred-2"} {
+		require.NoError(t, s.CreateCredential(t.Context(), store.Credential{
+			ID: id, PublicKey: []byte("pubkey"), CreatedAt: time.Now().UTC().Format(time.RFC3339),
+		}))
+	}
 
 	require.NoError(t, s.DeleteCredential(t.Context(), "cred-1"))
 
 	creds, err := s.ListCredentials(t.Context())
 	require.NoError(t, err)
-	require.Empty(t, creds)
+	require.Len(t, creds, 1)
+	require.Equal(t, "cred-2", creds[0].ID)
+}
+
+func TestDeleteCredentialRefusesTheLastOne(t *testing.T) {
+	t.Parallel()
+
+	s := openTestStore(t)
+	require.NoError(t, s.CreateCredential(t.Context(), store.Credential{
+		ID: "cred-1", PublicKey: []byte("pubkey"), CreatedAt: time.Now().UTC().Format(time.RFC3339),
+	}))
+
+	err := s.DeleteCredential(t.Context(), "cred-1")
+	require.ErrorIs(t, err, store.ErrLastCredential)
+
+	creds, err := s.ListCredentials(t.Context())
+	require.NoError(t, err)
+	require.Len(t, creds, 1)
 }
 
 func TestDeleteCredentialUnknownIDIsErrCredentialNotFound(t *testing.T) {
