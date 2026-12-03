@@ -612,8 +612,25 @@ for (const entry of dependabot.updates) {
 // A failed browser test has to leave its trace and page snapshot behind, or a
 // failure on main can only be rerun and guessed at.
 const playwright = "cmd/hush-hush/web/playwright.config.ts";
-if (!/^\t\ttrace: ["']retain-on-failure["'],$/m.test(await read(playwright)))
-	fail(`${playwright}: use.trace should be "retain-on-failure"`);
+const config = await read(playwright);
+if (
+	!/^\t\ttrace: \{ mode: ["']retain-on-failure["'], snapshots: false \},$/m.test(
+		config,
+	)
+)
+	fail(
+		`${playwright}: use.trace should keep failures, without snapshots, which hang the specs that wait for animations`,
+	);
+if (
+	!/name: ["']journey["'],[^}]*\buse: \{[^}]*\btrace: ["']retain-on-failure["']/.test(
+		config,
+	)
+)
+	fail(`${playwright}: the journey project should keep a full trace`);
+if (!/^\t\tstdout: ["']pipe["'],$/m.test(config))
+	fail(
+		`${playwright}: webServer.stdout should be "pipe", or its errors are lost`,
+	);
 const kept = ci.jobs.e2e?.steps?.find((s) =>
 	s.with?.name?.startsWith("e2e-failure-"),
 );
