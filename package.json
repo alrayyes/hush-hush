@@ -21,7 +21,7 @@
   "devDependencies": {
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
-    "@redocly/cli": "2.84.0",
+    "@redocly/cli": "2.86.0",
     "@stoplight/spectral-cli": "6.17.1",
     "@stoplight/spectral-owasp-ruleset": "2.0.1",
     "lefthook": "2.2.4",
