@@ -25,7 +25,7 @@ var (
 	errInvalidConsumerPageSize = errors.New("page_size must be an integer between 1 and 100")
 	// errPublicKeyNotAgeRecipient never carries the rejected value: it may
 	// be a private key somebody pasted into the wrong field.
-	errPublicKeyNotAgeRecipient = errors.New("public_key must be an age public key (age1...)")
+	errPublicKeyNotAgeRecipient = errors.New("public_key must be an age public key (age1... or age1pq1...)")
 )
 
 // ConsumerEntry is one entry in a paginated listConsumers response.
@@ -191,7 +191,7 @@ func handleAddConsumer(s objectStore) http.HandlerFunc {
 // through this endpoint, only to set or replace one.
 type UpdateConsumerRequest struct {
 	Name      string `json:"name,omitempty" maxLength:"128"`
-	PublicKey string `json:"public_key,omitempty" maxLength:"512"`
+	PublicKey string `json:"public_key,omitempty" maxLength:"2048"`
 }
 
 // handleUpdateConsumer renames a consumer, registers or updates its
@@ -242,6 +242,19 @@ func handleUpdateConsumer(s objectStore) http.HandlerFunc {
 	}
 }
 
+// isAgeRecipient reports whether key is an age public key the server can store
+// as a consumer's sealing recipient: a post-quantum hybrid one (age1pq1...), or
+// an X25519 one (age1...), which age 1.4.0 deprecates but clients still hold.
+func isAgeRecipient(key string) bool {
+	if _, err := age.ParseHybridRecipient(key); err == nil {
+		return true
+	}
+
+	_, err := age.ParseX25519Recipient(key) //nolint:staticcheck // X25519 is still accepted next to hybrid keys (alrayyes/hush-hush#1199)
+
+	return err == nil
+}
+
 // validateUpdateConsumer returns the 400 message for a request that can't be
 // applied, or "" for one that can.
 func validateUpdateConsumer(req UpdateConsumerRequest) string {
@@ -249,10 +262,8 @@ func validateUpdateConsumer(req UpdateConsumerRequest) string {
 		return "name or public_key is required"
 	}
 
-	if req.PublicKey != "" {
-		if _, err := age.ParseX25519Recipient(req.PublicKey); err != nil { //nolint:staticcheck // X25519 stays supported until hybrid keys are (alrayyes/hush-hush#1199)
-			return errPublicKeyNotAgeRecipient.Error()
-		}
+	if req.PublicKey != "" && !isAgeRecipient(req.PublicKey) {
+		return errPublicKeyNotAgeRecipient.Error()
 	}
 
 	return ""

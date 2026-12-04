@@ -107,7 +107,7 @@ func mcpAddConsumer(s objectStore) mcp.ToolHandlerFor[mcpAddConsumerInput, Consu
 type mcpUpdateConsumerInput struct {
 	Name      string `json:"name" maxLength:"128" jsonschema:"the consumer's current name"`
 	NewName   string `json:"new_name,omitempty" maxLength:"128" jsonschema:"renames the consumer; omit to keep the name"`
-	PublicKey string `json:"public_key,omitempty" maxLength:"512" jsonschema:"the consumer's age public key (age1...); omit to leave it unchanged"`
+	PublicKey string `json:"public_key,omitempty" maxLength:"2048" jsonschema:"the consumer's age public key (age1... or a post-quantum age1pq1...); omit to leave it unchanged"`
 }
 
 // mcpUpdateConsumer is the "update_consumer" tool's handler - the same change

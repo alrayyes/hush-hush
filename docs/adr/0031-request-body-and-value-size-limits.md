@@ -41,8 +41,12 @@ slow body was never cut off.
   | object `description`                            | 1000 characters |
   | token `description`                             | 200 characters  |
   | credential `nickname`                           | 100 characters  |
-  | consumer `public_key`, escrow `public_key`      | 512 characters  |
+  | escrow `public_key`                             | 512 characters  |
+  | consumer `public_key`                           | 2048 characters |
   | `wrapped_identity`, `recovery_wrapped_identity` | 4096 characters |
+
+  A consumer's key has the larger limit because a post-quantum hybrid
+  recipient is about 1,960 characters (alrayyes/hush-hush#1199).
 
   Tags keep their own limits (10 of at most 32 characters). The MCP tools'
   inputs are held to the same ones.
