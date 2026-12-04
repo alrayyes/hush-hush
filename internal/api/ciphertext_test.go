@@ -93,6 +93,28 @@ func TestCreateObjectAcceptsAWellFormedAgeCiphertext(t *testing.T) {
 	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
 }
 
+// A consumer's hybrid key (alrayyes/hush-hush#1199) means clients seal to a
+// post-quantum recipient, whose header stanza is far bigger than X25519's.
+func TestCreateObjectAcceptsAValueSealedToAHybridRecipient(t *testing.T) {
+	t.Parallel()
+
+	identity, err := age.GenerateHybridIdentity()
+	require.NoError(t, err)
+
+	var sealed bytes.Buffer
+	w, err := age.Encrypt(&sealed, identity.Recipient())
+	require.NoError(t, err)
+	_, err = w.Write([]byte("plaintext the server never sees"))
+	require.NoError(t, err)
+	require.NoError(t, w.Close())
+
+	mux, s := newTestMux(t)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, createRequest(t, hushhush.CreateObjectRequest{Slug: "hybrid_sealed", Value: sealed.Bytes()}, issueToken(t, s)))
+
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+}
+
 func TestWriteRejectsAValueThatIsNotAnAgeFile(t *testing.T) {
 	t.Parallel()
 

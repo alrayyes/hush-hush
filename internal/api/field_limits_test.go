@@ -83,7 +83,7 @@ func limitProbes() []limitProbe {
 		{"update object", "used_by", names(1, 128), names(1, 129)},
 		{"add consumer", "name", chars(128), chars(129)},
 		{"update consumer", "name", chars(128), chars(129)},
-		{"update consumer", "public_key", chars(512), chars(513)},
+		{"update consumer", "public_key", chars(2048), chars(2049)},
 		{"create token", "description", chars(200), chars(201)},
 		{"create consumer token", "consumer", chars(128), chars(129)},
 		{"create consumer token", "description", chars(200), chars(201)},

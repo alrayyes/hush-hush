@@ -653,15 +653,20 @@ func TestSessionRegistersConsumerPublicKeyWithoutCSRFTokenIsRejected(t *testing.
 func TestUpdateConsumerRejectsAPublicKeyThatIsNotAnAgeRecipient(t *testing.T) {
 	t.Parallel()
 
-	secretKey, err := age.GenerateX25519Identity() //nolint:staticcheck // X25519 stays supported until hybrid keys are (alrayyes/hush-hush#1199)
+	secretKey, err := age.GenerateX25519Identity() //nolint:staticcheck // X25519 is still accepted next to hybrid keys (alrayyes/hush-hush#1199)
+	require.NoError(t, err)
+
+	hybrid, err := age.GenerateHybridIdentity()
 	require.NoError(t, err)
 
 	for name, key := range map[string]string{
-		"random text":     "not-a-key",
-		"truncated":       "age1xl8amwv0vaxfk3gkrsgfv8l9nwkfuyqf448jwauhkn4vsw9jf",
-		"bad checksum":    "age1xl8amwv0vaxfk3gkrsgfv8l9nwkfuyqf448jwauhkn4vsw9jfqzq5290c1",
-		"a private key":   secretKey.String(),
-		"whitespace only": "   ",
+		"random text":      "not-a-key",
+		"truncated":        "age1xl8amwv0vaxfk3gkrsgfv8l9nwkfuyqf448jwauhkn4vsw9jf",
+		"bad checksum":     "age1xl8amwv0vaxfk3gkrsgfv8l9nwkfuyqf448jwauhkn4vsw9jfqzq5290c1",
+		"a private key":    secretKey.String(),
+		"a hybrid secret":  hybrid.String(),
+		"truncated hybrid": hybrid.Recipient().String()[:200],
+		"whitespace only":  "   ",
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -683,6 +688,28 @@ func TestUpdateConsumerRejectsAPublicKeyThatIsNotAnAgeRecipient(t *testing.T) {
 			require.Empty(t, page.Consumers[0].PublicKey)
 		})
 	}
+}
+
+// age 1.4.0 recommends post-quantum hybrid keys over X25519, so a consumer
+// can register either (alrayyes/hush-hush#1199). A hybrid recipient is about
+// 1,960 characters, well past the 512 an X25519 one fits in.
+func TestUpdateConsumerAcceptsAHybridPublicKey(t *testing.T) {
+	t.Parallel()
+
+	identity, err := age.GenerateHybridIdentity()
+	require.NoError(t, err)
+
+	key := identity.Recipient().String()
+
+	mux, s := newTestMux(t)
+	token := issueToken(t, s)
+	require.NoError(t, s.CreateObject(context.Background(), "keyed_secret", []byte("v"), []string{"homelab/vps-docker"}, "", ""))
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, updateConsumerRequest(t, "homelab/vps-docker", fmt.Sprintf(`{"public_key":%q}`, key), token))
+
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	require.Contains(t, rec.Body.String(), key)
 }
 
 func TestUpdateConsumerRejectingTheKeyAlsoSkipsTheRename(t *testing.T) {
