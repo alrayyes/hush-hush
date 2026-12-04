@@ -25,7 +25,7 @@ var (
 	errInvalidConsumerPageSize = errors.New("page_size must be an integer between 1 and 100")
 	// errPublicKeyNotAgeRecipient never carries the rejected value: it may
 	// be a private key somebody pasted into the wrong field.
-	errPublicKeyNotAgeRecipient = errors.New("public_key must be an age public key (age1...)")
+	errPublicKeyNotAgeRecipient = errors.New("public_key must be an age public key (age1... or age1pq1...)")
 )
 
 // ConsumerEntry is one entry in a paginated listConsumers response.

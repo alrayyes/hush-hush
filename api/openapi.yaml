@@ -648,8 +648,8 @@ paths:
         public key on the (possibly just-renamed) consumer, upserting a
         directory entry for it even if it had none before - unlike a bare
         rename, this never 404s on an unrecognized name. It must be a valid
-        age X25519 recipient (`age1...`); anything else, a private key
-        included, is a 400 and nothing in the request is applied. Sending both
+        age recipient, X25519 (`age1...`) or post-quantum hybrid
+        (`age1pq1...`); anything else, a private key included, is a 400 and nothing in the request is applied. Sending both
         fields in the same call renames first, then sets the key on the
         resulting name, in one step: if the key can't be written, the rename
         isn't applied either.
@@ -2253,9 +2253,9 @@ components:
             (`age1pq1...`, about 1,960 characters). age seals one file to
             one kind only, so every consumer a secret is shared with, and
             the owner's escrowed key if the writer keeps a readable copy,
-            has to be the same kind before that secret can be sealed. A consumer's private key
-            SHALL NOT be sent here or anywhere else in this API - this
-            field only ever accepts a public key. Registering a key
+            has to be the same kind before that secret can be sealed. A
+            consumer's private key SHALL NOT be sent here or anywhere
+            else in this API - this field only ever accepts a public key. Registering a key
             doesn't require the consumer to already be recorded anywhere;
             a name never referenced by any object's `used_by` list yet is
             accepted the same as an existing one.
