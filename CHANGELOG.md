@@ -1,5 +1,18 @@
 # Changelog
 
+## [3.42.0](https://github.com/alrayyes/hush-hush/compare/v3.41.3...v3.42.0) (2026-12-04)
+
+
+### Features
+
+* **consumers:** accept post-quantum hybrid public keys ([#1200](https://github.com/alrayyes/hush-hush/issues/1200)) ([3099e79](https://github.com/alrayyes/hush-hush/commit/3099e796c2ffbfb4642123779e45063660aa12ef)), closes [#1199](https://github.com/alrayyes/hush-hush/issues/1199)
+
+
+### Bug Fixes
+
+* bump the minor-and-patch group across 1 directory with 2 updates ([#1196](https://github.com/alrayyes/hush-hush/issues/1196)) ([aff248e](https://github.com/alrayyes/hush-hush/commit/aff248e1549be28e57268d91a1801217f95c3673))
+* bump the minor-and-patch group across 1 directory with 4 updates ([#1198](https://github.com/alrayyes/hush-hush/issues/1198)) ([cef516e](https://github.com/alrayyes/hush-hush/commit/cef516e74c0aae21f7e35e78186181a08aff2c4a))
+
 ## [3.41.3](https://github.com/alrayyes/hush-hush/compare/v3.41.2...v3.41.3) (2026-12-03)
 
 
