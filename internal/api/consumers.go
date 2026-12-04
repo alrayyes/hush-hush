@@ -250,7 +250,7 @@ func validateUpdateConsumer(req UpdateConsumerRequest) string {
 	}
 
 	if req.PublicKey != "" {
-		if _, err := age.ParseX25519Recipient(req.PublicKey); err != nil {
+		if _, err := age.ParseX25519Recipient(req.PublicKey); err != nil { //nolint:staticcheck // X25519 stays supported until hybrid keys are (alrayyes/hush-hush#1199)
 			return errPublicKeyNotAgeRecipient.Error()
 		}
 	}
