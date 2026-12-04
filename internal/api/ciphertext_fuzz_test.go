@@ -43,7 +43,7 @@ func FuzzValidateAgeCiphertext(f *testing.F) {
 // The converse: anything age itself produces for a recipient is accepted, whatever
 // it holds. Fuzzing the plaintext catches a size or content the check mishandles.
 func FuzzValidateAcceptsWhatAgeProduces(f *testing.F) {
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateX25519Identity() //nolint:staticcheck // X25519 stays supported until hybrid keys are (alrayyes/hush-hush#1199)
 	require.NoError(f, err)
 
 	f.Add([]byte{})

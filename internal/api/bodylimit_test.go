@@ -21,7 +21,7 @@ import (
 func sealedValueOfSize(t *testing.T, size int) []byte {
 	t.Helper()
 
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateX25519Identity() //nolint:staticcheck // X25519 stays supported until hybrid keys are (alrayyes/hush-hush#1199)
 	require.NoError(t, err)
 
 	plain := size
