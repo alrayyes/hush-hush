@@ -2189,7 +2189,7 @@ components:
             sent to or stored by this API. Absent entirely when no key has
             been registered for this consumer, rather than present as an
             error or `null`.
-          maxLength: 512
+          maxLength: 2048
       example:
         name: homelab/vps-docker
         secret_count: 1
@@ -2245,10 +2245,12 @@ components:
           examples: [homelab/vps-docker-2]
         public_key:
           type: string
-          maxLength: 512
+          maxLength: 2048
           description: |
             Registers or replaces the consumer's age public key, safe to
-            store server-side since it's public. A consumer's private key
+            store server-side since it's public. Either an X25519
+            recipient (`age1...`) or a post-quantum hybrid one
+            (`age1pq1...`, about 1,960 characters). A consumer's private key
             SHALL NOT be sent here or anywhere else in this API - this
             field only ever accepts a public key. Registering a key
             doesn't require the consumer to already be recorded anywhere;
