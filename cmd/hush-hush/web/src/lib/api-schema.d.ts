@@ -1062,7 +1062,12 @@ export interface components {
             name?: string;
             /**
              * @description Registers or replaces the consumer's age public key, safe to
-             *     store server-side since it's public. A consumer's private key
+             *     store server-side since it's public. Either an X25519
+             *     recipient (`age1...`) or a post-quantum hybrid one
+             *     (`age1pq1...`, about 1,960 characters). age seals one file to
+             *     one kind only, so every consumer a secret is shared with, and
+             *     the owner's escrowed key if the writer keeps a readable copy,
+             *     has to be the same kind before that secret can be sealed. A consumer's private key
              *     SHALL NOT be sent here or anywhere else in this API - this
              *     field only ever accepts a public key. Registering a key
              *     doesn't require the consumer to already be recorded anywhere;
