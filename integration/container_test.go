@@ -151,7 +151,7 @@ func TestContainerBecomesHealthyThroughItsOwnReadinessCheck(t *testing.T) {
 func sealForTest(t *testing.T) []byte {
 	t.Helper()
 
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateX25519Identity() //nolint:staticcheck // X25519 stays supported until hybrid keys are (alrayyes/hush-hush#1199)
 	require.NoError(t, err)
 
 	var out bytes.Buffer

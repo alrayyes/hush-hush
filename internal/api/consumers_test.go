@@ -653,7 +653,7 @@ func TestSessionRegistersConsumerPublicKeyWithoutCSRFTokenIsRejected(t *testing.
 func TestUpdateConsumerRejectsAPublicKeyThatIsNotAnAgeRecipient(t *testing.T) {
 	t.Parallel()
 
-	secretKey, err := age.GenerateX25519Identity()
+	secretKey, err := age.GenerateX25519Identity() //nolint:staticcheck // X25519 stays supported until hybrid keys are (alrayyes/hush-hush#1199)
 	require.NoError(t, err)
 
 	for name, key := range map[string]string{

@@ -21,7 +21,7 @@ import (
 func sealedValue(t *testing.T) []byte {
 	t.Helper()
 
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateX25519Identity() //nolint:staticcheck // X25519 stays supported until hybrid keys are (alrayyes/hush-hush#1199)
 	require.NoError(t, err)
 
 	var out bytes.Buffer
@@ -46,7 +46,7 @@ var (
 )
 
 func mustSeal() []byte {
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateX25519Identity() //nolint:staticcheck // X25519 stays supported until hybrid keys are (alrayyes/hush-hush#1199)
 	if err != nil {
 		panic(err)
 	}
