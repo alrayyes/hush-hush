@@ -50,7 +50,7 @@ guard calls today.
   real app. Preference cascade on load: `localStorage` choice > OS
   `prefers-color-scheme` > light default, matching the flash-avoidance
   approach in [whitep4nth3r's dark/light toggle
-  writeup](https://whitep4nth3r.com/blog/best-light-dark-mode-theme-toggle-javascript/):
+writeup](https://whitep4nth3r.com/blog/best-light-dark-mode-theme-toggle-javascript/):
   the theme attribute is set from an inline, render-blocking script in
   `app.html` before the page paints, not from a Svelte `onMount` (which
   would flash the default theme first).
@@ -74,8 +74,8 @@ guard calls today.
 ## Risks / Trade-offs
 
 - [Moving nav into the root layout means it runs `checkSession()` on
-  _every_ page load, including changelog/disclaimer/privacy, which didn't
-  need a session check before] → acceptable: it's the same one lightweight
+_every_ page load, including changelog/disclaimer/privacy, which didn't
+need a session check before] → acceptable: it's the same one lightweight
   call `(app)` already makes, and it's what makes an authenticated
   visitor's nav follow them onto those pages at all.
 - [A service worker precaching stale HTML after a deploy] → mitigated by
@@ -83,6 +83,6 @@ guard calls today.
   for a new service worker on each load and activates it once the old
   page's clients close.
 - [`{@html}` after Markdown parsing is an XSS vector if sanitization is
-  skipped or misconfigured] → mitigated by always piping `marked`'s output
+skipped or misconfigured] → mitigated by always piping `marked`'s output
   through `DOMPurify` before rendering, never `{@html}` on unsanitized
   output.

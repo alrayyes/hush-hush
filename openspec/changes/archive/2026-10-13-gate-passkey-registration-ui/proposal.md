@@ -27,7 +27,7 @@ for them. It's the wrong action to keep showing.
 - No change to server-side registration authorization. This is a
   discoverability/UX fix on top of an access control decision the server
   already enforces correctly ([OWASP Top 10 A01: Broken Access
-  Control](https://owasp.org/Top10/2025/A01_2025-Broken_Access_Control/) -
+Control](https://owasp.org/Top10/2025/A01_2025-Broken_Access_Control/) -
   the client-side toggle this change adds is a convenience, not the
   control).
 

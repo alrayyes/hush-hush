@@ -35,7 +35,7 @@ never touches the other.
 
 - `/objects` now accepts two credential types instead of one, each
   checked and audit logged independently - see [ADR
-  16](0016-audit-log-actor-columns.md) for how the audit log distinguishes
+16](0016-audit-log-actor-columns.md) for how the audit log distinguishes
   which one authenticated a given write.
 - No hidden token exists anywhere that a session implicitly wields; the
   session itself is the credential the handler checks.

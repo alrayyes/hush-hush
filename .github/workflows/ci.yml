@@ -88,7 +88,7 @@ jobs:
               - 'internal/api/**'
               - 'api/openapi.yaml'
               - '.github/workflows/ci.yml'
-            # .editorconfig is prettier's: it sets indentation, so editing it can
+            # .editorconfig is biome's: it sets indentation, so editing it can
             # change what the prose job reports.
             prose:
               - '**/*.{md,yml,yaml}'
@@ -96,7 +96,7 @@ jobs:
               - 'styles/**'
               - '.vale.ini'
               - '.markdownlint*'
-              - '.prettier*'
+              - '.biome*'
               - '.editorconfig'
               - 'package.json'
               - 'bun.lock'
@@ -372,7 +372,7 @@ jobs:
         # the `prepare` script (`lefthook install`) — hooks are a local dev
         # convenience with nothing to do in a one-shot CI container.
         run: bun install --frozen-lockfile --ignore-scripts
-      - name: prettier --check
+      - name: biome format
         run: bun run format:check
       - name: markdownlint
         run: bun run lint:md
@@ -508,7 +508,7 @@ jobs:
           grep -q '<coverage ' coverage.xml
 
   # package.json's own canonical shape - sort-package-json fills the same
-  # role here that Prettier fills for everything else.
+  # role here that Biome fills for everything else.
   package-json:
     needs: changes
     if: needs.changes.outputs.package-json == 'true'
