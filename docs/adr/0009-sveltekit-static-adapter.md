@@ -36,7 +36,7 @@ implementation leans on Svelte's own MCP-driven docs workflow and
 - Routing, typed `load` functions, and auth-guard structure come from
   SvelteKit's own conventions rather than a hand-rolled router.
 - The build output is fully static (see [ADR
-  10](0010-go-embed-single-binary.md) for how it's shipped), so there's no
+10](0010-go-embed-single-binary.md) for how it's shipped), so there's no
   Node runtime dependency in production despite using a full-featured
   meta-framework at build time.
 - Any future server-rendered page would need a different adapter and a

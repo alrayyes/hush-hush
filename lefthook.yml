@@ -37,22 +37,22 @@ pre-commit:
       run: ./scripts/hook-tool.sh go go mod edit -fmt go.mod
       stage_fixed: true
 
-    # Prettier decides the layout, markdownlint then judges what Prettier
-    # produced. The other order has markdownlint fixing something Prettier is
+    # Biome decides the layout, markdownlint then judges what Biome
+    # produced. The other order has markdownlint fixing something Biome is
     # about to overwrite.
-    - name: prettier
+    - name: biome
       glob:
         - "*.{md,yml,yaml}"
         - "scripts/*.ts"
-      run: bunx prettier --write {staged_files}
+      run: bunx biome format --write {staged_files}
       stage_fixed: true
 
     - name: markdownlint
       glob: "*.md"
       run: bunx markdownlint-cli2 {staged_files}
 
-    # Keeps package.json itself canonical, the same job Prettier does for
-    # everything else - Prettier doesn't format JSON key order, only the
+    # Keeps package.json itself canonical, the same job Biome does for
+    # everything else - Biome doesn't format JSON key order, only the
     # bytes.
     - name: sort-package-json
       glob: "package.json"
@@ -267,14 +267,14 @@ pre-push:
     # because CI runs the same ones and a literal copied into two files drifts
     # the first time somebody edits one of them.
     # Mirrors the `prose` filter.
-    - name: prettier
+    - name: biome
       glob: &prose-files
         - "*.{md,yml,yaml}"
         - "scripts/*.ts"
         - "styles/**"
         - ".vale.ini"
         - ".markdownlint*"
-        - ".prettier*"
+        - ".biome*"
         - ".editorconfig"
         - "package.json"
         - "bun.lock"

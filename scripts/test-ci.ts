@@ -155,7 +155,7 @@ const cases: [path: string, expected: string[]][] = [
 	// Its package pins are checked under `bun run test:ci` too.
 	[".vale.ini", ["prose", "ci-config"]],
 	["styles/config/vocabularies/House/accept.txt", ["prose"]],
-	// prettier reads .editorconfig, so the prose job's result can change with it.
+	// Biome reads .editorconfig, so the prose job's result can change with it.
 	[".editorconfig", ["prose"]],
 	// ltex runs in prose.yml, not here, so ci.yml has nothing to run for it.
 	[".ltex.json", []],
@@ -176,7 +176,7 @@ const cases: [path: string, expected: string[]][] = [
 			"ci-config",
 		],
 	],
-	// Hook config is yaml, so prettier covers it, and nothing else in ci.yml reads it.
+	// Hook config is yaml, so Biome covers it, and nothing else in ci.yml reads it.
 	["lefthook.yml", ["prose", "ci-config"]],
 	["scripts/test-ci.ts", ["ci-config", "prose"]],
 	// The reports assembly script and its test run under `bun run test:ci`.
@@ -245,7 +245,7 @@ const hookToCi: Record<string, string> = {
 	"web-lint": "web",
 	"web-lint-tailwind": "web",
 	"web-api-types": "web",
-	prettier: "prose",
+	biome: "prose",
 	markdownlint: "prose",
 	vale: "prose",
 	mechanics: "prose",
