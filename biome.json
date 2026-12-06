@@ -20,7 +20,8 @@
       "!CHANGELOG.md",
       "!.claude",
       "!.claude",
-      "!CHANGELOG.md"
+      "!CHANGELOG.md",
+      "!cmd/hush-hush/web"
     ]
   },
   "formatter": {
