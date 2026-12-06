@@ -23,7 +23,7 @@ updates:
     schedule:
       interval: weekly
     commit-message:
-      # Every bun devDependency here is pure tooling (prettier,
+      # Every bun devDependency here is pure tooling (biome,
       # markdownlint, redocly, commitlint, lefthook, sort-package-json) -
       # none of it ships in the released Go binary or container image, so
       # releases.md's fix: rationale (a change to what ships) doesn't hold

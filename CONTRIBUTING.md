@@ -22,7 +22,7 @@ for whoever runs it.
   `scripts/check-image-pins.sh`, which fails when one image, or the bun in the
   workflows and `packageManager`, is pinned at two versions anywhere.
 - **[bun](https://bun.sh) 1.4.x** for the tooling that isn't Go — commitlint,
-  Prettier, markdownlint, [Redocly](https://redocly.com/docs/cli), and the
+  Biome, markdownlint, [Redocly](https://redocly.com/docs/cli), and the
   [lefthook](https://lefthook.dev) that runs the git hooks. There's a
   `package.json`, but the project isn't JavaScript; it exists only so those
   tools resolve and stay pinned. `cmd/hush-hush/web` is a **second, separate**
@@ -54,7 +54,7 @@ go test -coverprofile=coverage.out -coverpkg=./... ./... && go tool cover -func=
 golangci-lint run
 golangci-lint fmt          # the fixer; `run` stays the check
 
-bun run format:check       # prettier --check, add --write to fix
+bun run format:check       # biome format, add --write to fix
 bun run lint:md
 bun run lint:api           # redocly lint, bare — no path argument
 bun run lint:spectral      # OWASP's API security rules over api/openapi.yaml
@@ -63,7 +63,7 @@ bun run lint:mechanics     # ltex-cli-plus
 bun run test:ci            # the pipeline's own wiring (see "Which CI jobs run")
 ```
 
-Prettier formats Markdown, YAML and `scripts/*.ts`, taking its indentation from
+Biome formats Markdown, YAML and `scripts/*.ts`, taking its indentation from
 `.editorconfig`. `pre-commit` rewrites a staged file, and `format:check` fails on
 one.
 
@@ -142,7 +142,7 @@ that go stale quietly: the `needs:` lists, the `golang` image pins, the Go
 version the audit and release jobs set up against the `Dockerfile`, and the
 `pact-go` version CI and this file install against `go.mod`. When you add a job
 or a filter, add a case for it. A job reads more than its name suggests, which
-is how `.editorconfig` went unlisted for the prose job even though prettier
+is how `.editorconfig` went unlisted for the prose job even though biome
 reads it.
 
 A Go image bump arrives from Dependabot as one pull request that changes the

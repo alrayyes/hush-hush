@@ -35,7 +35,7 @@ own, and without needing a consumer identity model to exist yet.
   server-side stops the request, only the encryption stops it being useful.
 - Detecting misuse is retrospective, off the audit log, not preventive.
 - Listing objects doesn't get this same treatment - see [ADR
-  7](0007-listing-gated-by-write-token.md) for why enumeration is treated
+7](0007-listing-gated-by-write-token.md) for why enumeration is treated
   differently from a `get` the caller already has an id for.
 - Per-consumer read authorization remains explicit deferred scope for a
   later change, not something this design closes off.

@@ -26,7 +26,7 @@ text field (`parseUsedBy`) today.
 ## Decisions
 
 - **The UI pattern is a "creatable combobox"**: the [ARIA APG combobox
-  pattern](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Roles/combobox_role)
+pattern](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Roles/combobox_role)
   (`role="combobox"` + `role="listbox"`/`role="option"`) as the base,
   with one added listbox option - "Add `<value>`" - appended only when
   the typed text matches no existing consumer. Selecting it behaves like

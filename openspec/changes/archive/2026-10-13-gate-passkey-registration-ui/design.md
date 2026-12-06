@@ -58,7 +58,7 @@ first passkey" link.
 ## Risks / Trade-offs
 
 - [An extra round trip before the login page can render its primary
-  action] → acceptable: `GET /auth/status` is a single indexed read, no
+action] → acceptable: `GET /auth/status` is a single indexed read, no
   ceremony, no cookie.
 - [A visitor's browser has JS disabled or the status call fails] →
   mitigated by the explicit retry state above rather than silently

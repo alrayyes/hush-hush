@@ -47,8 +47,8 @@ introducing a second listing endpoint.
 ## Risks / Trade-offs
 
 - [Extending `GET /consumers`'s response shape (adding a count, and
-  wrapping results for pagination) could break `consumer-combobox`'s
-  existing caller] → mitigated by keeping the no-parameters response
+wrapping results for pagination) could break `consumer-combobox`'s
+existing caller] → mitigated by keeping the no-parameters response
   unchanged, both its shape and its content: the combobox's own
   unfiltered call should be checked against this change's actual response
   once both are implemented, and adjusted if the wrapping shape changed.

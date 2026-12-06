@@ -128,19 +128,19 @@ reads were unauthenticated).
 ## Risks / Trade-offs
 
 - [A consumer token and a write token share one `Authorization: Bearer`
-  header shape, so a caller could try to use a consumer token against a
-  write endpoint] → `AuthenticateWriteToken` only matches rows in
+header shape, so a caller could try to use a consumer token against a
+write endpoint] → `AuthenticateWriteToken` only matches rows in
   `write_tokens`; a consumer token's hash won't be found there, so it
   falls through to 401 on write endpoints exactly like any other unknown
   bearer value. No new ambiguity - just a second table with the same
   never-collide-in-practice hash-lookup property `write_tokens` already
   has.
 - [`GET /objects/{slug}` now runs an extra `slices.Contains` per request
-  for consumer-token reads] → O(`len(used_by)`) on data already fetched in
+for consumer-token reads] → O(`len(used_by)`) on data already fetched in
   the same query; not a new round trip, not worth optimizing further at
   this scale.
 - [Existing anonymous integrations relying on today's open read path
-  break the moment this ships] → **BREAKING**, called out in proposal.md.
+break the moment this ships] → **BREAKING**, called out in proposal.md.
   CLI/Action/SDK follow-up issues exist precisely because of this; there
   is no deprecation window designed here since Ryan asked for the closed
   behaviour directly, not a transition period.

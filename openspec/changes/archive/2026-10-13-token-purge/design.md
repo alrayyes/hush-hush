@@ -67,7 +67,7 @@ to remove it.
 ## Risks / Trade-offs
 
 - [A purged token's audit-log entries lose their description/owner
-  forever] → Explicitly accepted by the issue itself; `QueryAuditLog`
+forever] → Explicitly accepted by the issue itself; `QueryAuditLog`
   already tolerates an unresolvable actor id (no foreign key to
   `write_tokens`/`consumer_tokens` in the first place), so no query-layer
   change is needed for this to work.
