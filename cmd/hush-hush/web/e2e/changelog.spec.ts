@@ -107,12 +107,22 @@ test('at 390px links stay inline and dependency updates open', async ({
 		box ? box.y + box.height / 2 : Number.NaN;
 	expect(Math.abs(middle(heading) - middle(release))).toBeLessThan(12);
 
+	// A flex row gives a long sentence the whole line and pushes its issue link
+	// onto the next one, so the entry has to flow as text.
+	const linked = first
+		.getByRole('listitem')
+		.filter({ has: page.getByRole('link', { name: /^#\d+$/ }) });
+	await expect(linked.first()).toHaveCSS('display', 'list-item');
+
 	const summary = page.getByText(/^Dependency updates/).first();
 	expect((await summary.boundingBox())?.height).toBeGreaterThanOrEqual(36);
 	await summary.click();
 
-	const results = await new AxeBuilder({ page })
-		.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-		.analyze();
-	expect(results.violations).toEqual([]);
+	for (const colorScheme of ['light', 'dark'] as const) {
+		await page.emulateMedia({ colorScheme });
+		const results = await new AxeBuilder({ page })
+			.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+			.analyze();
+		expect(results.violations).toEqual([]);
+	}
 });

@@ -102,6 +102,8 @@ export function parseChangelog(markdown: string): ChangelogRelease[] {
 // Dependabot's subjects all start with "bump" (.github/dependabot.yml types
 // them `fix:` so that they release, so the section can't tell them apart).
 export function isDependencyBump(entry: ChangelogEntry): boolean {
+	if (entry.badge === 'SECURITY' || entry.badge === 'BREAKING') return false;
+
 	return /^bump /i.test(entry.text);
 }
 

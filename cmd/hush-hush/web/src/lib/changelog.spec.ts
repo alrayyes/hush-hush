@@ -173,6 +173,8 @@ it.each([
 	['* **deps:** bump jsdom', true],
 	['* **web-ui:** keep filters when you go back', false],
 	['* stop the bumps in the table', false],
+	// A bump somebody has to act on stays in sight.
+	['* **security:** bump golang.org/x/crypto', false],
 ])('knows whether %s is a dependency bump', (line, expected) => {
 	const [release] = parseChangelog(
 		`## [1.0.0](x) (2026-01-01)\n\n### Bug Fixes\n\n${line}\n`,
