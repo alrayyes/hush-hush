@@ -1,5 +1,15 @@
 # Changelog
 
+## [4.0.4](https://github.com/alrayyes/hush-hush/compare/v4.0.3...v4.0.4) (2026-12-12)
+
+
+### Bug Fixes
+
+* fit the settings tabs at 320 pixels without scrolling ([#1288](https://github.com/alrayyes/hush-hush/issues/1288)) ([d9b2821](https://github.com/alrayyes/hush-hush/commit/d9b2821b523e0af6c5f6adf632857143e7cf31bd))
+* give every app page one width and one spacing ([#1284](https://github.com/alrayyes/hush-hush/issues/1284)) ([a40ca13](https://github.com/alrayyes/hush-hush/commit/a40ca13d3d8202bc4f30e63cb256cf821086036f))
+* set the licence in monospace and spell it one way ([#1286](https://github.com/alrayyes/hush-hush/issues/1286)) ([6ed10d1](https://github.com/alrayyes/hush-hush/commit/6ed10d1f58eac31ede7fceb0fab7cba4215fd441))
+* take the curl command and the IP column off the audit log ([#1287](https://github.com/alrayyes/hush-hush/issues/1287)) ([cedf220](https://github.com/alrayyes/hush-hush/commit/cedf220786ea2143ef6d9362bb8831f989edfb7c))
+
 ## [4.0.3](https://github.com/alrayyes/hush-hush/compare/v4.0.2...v4.0.3) (2026-12-12)
 
 
