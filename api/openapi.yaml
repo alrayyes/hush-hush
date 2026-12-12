@@ -9,8 +9,8 @@ info:
   title: Hush Hush
   summary: A standalone secrets object store.
   description: |
-    A writer only ever needs the consumers' public keys to seal a value; a
-    consumer needs a read token and its own private key. Every
+    A writer needs a write token and the consumers' public keys to seal a
+    value; a consumer needs a read token and its own private key. Every
     object is sealed (age) to one or more recipients chosen at write time -
     the service stores and serves ciphertext only, and never computes or
     returns plaintext.

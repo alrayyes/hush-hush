@@ -1,6 +1,6 @@
 # Hush Hush
 
-> A standalone secrets object store: a writer only ever needs the
+> A standalone secrets object store: a writer needs a write token and the
 > consumers' public keys to seal a value, and a consumer decrypts with its own
 > private key. Public-key encryption (age) end to end - the server stores and
 > serves sealed ciphertext and never computes or returns plaintext.
