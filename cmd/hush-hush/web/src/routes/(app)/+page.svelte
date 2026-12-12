@@ -683,7 +683,6 @@ function openConsumers(object: ObjectMetadata) {
 							consumers={object.used_by}
 							name={object.slug}
 							onmore={() => openConsumers(object)}
-							touch
 						/>
 					</p>
 					{#if object.tags.length > 0}
@@ -802,6 +801,7 @@ function openConsumers(object: ObjectMetadata) {
 								<Button
 									variant="outline"
 									size="sm"
+									class="min-h-11 compact:min-h-9"
 									aria-label={copiedId === object.id
 										? `Copied ${object.slug}`
 										: `Copy slug ${object.slug}`}
@@ -818,18 +818,30 @@ function openConsumers(object: ObjectMetadata) {
 									href={`/secrets/${encodeURIComponent(object.slug)}?id=${encodeURIComponent(object.id)}`}
 									variant="outline"
 									size="sm"
+									class="min-h-11 compact:min-h-9"
 								>
 									Inspect
 								</Button>
-								<Button variant="outline" size="sm" onclick={() => viewDialog?.open(object, variantLabelFor(object))}>
+								<Button
+									variant="outline"
+									size="sm"
+									class="min-h-11 compact:min-h-9"
+									onclick={() => viewDialog?.open(object, variantLabelFor(object))}
+								>
 									View
 								</Button>
-								<Button variant="outline" size="sm" onclick={() => editDialog?.open(object, variantLabelFor(object))}>
+								<Button
+									variant="outline"
+									size="sm"
+									class="min-h-11 compact:min-h-9"
+									onclick={() => editDialog?.open(object, variantLabelFor(object))}
+								>
 									Edit
 								</Button>
 								<Button
 									variant="destructive"
 									size="sm"
+									class="min-h-11 compact:min-h-9"
 									onclick={() => deleteDialog?.open(object, variantLabelFor(object))}
 								>
 									Delete
