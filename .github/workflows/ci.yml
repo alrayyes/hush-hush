@@ -766,6 +766,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: ./scripts/semgrep.sh
 
+  # The required check that covers this whole workflow (rules/ci.md, "A job that
+  # `needs` a skipped job is skipped too"): a failed `changes` job fails this one
+  # rather than turning everything it gates green by skipping it. Branch
+  # protection still lists most of the jobs above as well, so renaming one means
+  # updating that list too.
+  #
+  # `always()` so it reports even when a need failed. alls-green fails on a
+  # failed or cancelled need and on a skipped one that isn't allowed: every
+  # filtered job may skip, `changes` may not. `pages` is the deploy and
+  # needs the jobs above, so it can't be waited on here; `lighthouse` warns
+  # and is deliberately never required (see its own comment). Add a job to
+  # `needs` and `allowed-skips` when you add one above.
   all-green:
     if: always()
     needs:
