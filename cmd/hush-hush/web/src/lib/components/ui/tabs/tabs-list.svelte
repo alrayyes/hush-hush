@@ -12,6 +12,6 @@ let {
 <TabsPrimitive.List
 	bind:ref
 	data-slot="tabs-list"
-	class={cn('flex flex-wrap gap-x-6 border-b border-border', className)}
+	class={cn('flex gap-x-4 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-border)] sm:gap-x-6', className)}
 	{...restProps}
 />

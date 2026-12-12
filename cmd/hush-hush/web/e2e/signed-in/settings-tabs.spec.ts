@@ -56,3 +56,37 @@ test('each Settings tab is in the address, survives a reload and passes axe', as
 		}
 	}
 });
+
+// alrayyes/hush-hush#1253: on a phone the tabs are one row. At 390px all three
+// fit; narrower than that the row scrolls, and opens on the current tab.
+test('the Settings tabs stay on one row on a phone and open scrolled to the current one', async ({
+	page,
+}) => {
+	const tabs = page.getByRole('tab');
+	const tops = () =>
+		tabs.evaluateAll((all) =>
+			all.map((tab) => Math.round(tab.getBoundingClientRect().top)),
+		);
+
+	for (const width of [390, 280]) {
+		await page.setViewportSize({ width, height: 844 });
+		await page.goto('/settings?tab=consumer-tokens');
+		await expect(tabs).toHaveCount(3);
+		expect(new Set(await tops()).size, `one row at ${String(width)}px`).toBe(1);
+		await expect(
+			page.getByRole('tab', { name: 'Consumer tokens' }),
+		).toBeInViewport({ ratio: 0.99 }); // subpixel rounding
+	}
+
+	for (const theme of ['light', 'dark']) {
+		await page.evaluate(
+			(t) => document.documentElement.setAttribute('data-theme', t),
+			theme,
+		);
+		await page.waitForFunction(() => document.getAnimations().length === 0);
+		const results = await new AxeBuilder({ page })
+			.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+			.analyze();
+		expect(results.violations, `${theme} 280px`).toEqual([]);
+	}
+});
