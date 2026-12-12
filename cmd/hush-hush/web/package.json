@@ -22,7 +22,6 @@
 		"lint:tailwind": "oxlint -c .oxlintrc.json src",
 		"prepare": "svelte-kit sync || echo ''",
 		"preview": "vite preview",
-		"screenshots": "bun run e2e/screenshots.ts",
 		"test": "bun run test:unit -- --run",
 		"test:e2e": "playwright test",
 		"test:unit": "vitest"
