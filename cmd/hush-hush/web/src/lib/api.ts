@@ -216,6 +216,20 @@ export async function listObjects(usedBy?: string): Promise<ObjectMetadata[]> {
 	return listAllPages<ObjectMetadata>('/objects', filter);
 }
 
+// listVariants returns the metadata of one name only: each variant it holds,
+// optionally those a given consumer can read.
+export async function listVariants(
+	slug: string,
+	usedBy?: string,
+): Promise<ObjectMetadata[]> {
+	const query = new URLSearchParams({ slug });
+	if (usedBy) {
+		query.set('used_by', usedBy);
+	}
+
+	return listAllPages<ObjectMetadata>('/objects', query.toString());
+}
+
 // listConsumers returns every distinct used_by consumer name already
 // recorded across every object - the create/edit form's combobox offers
 // these instead of relying on free-text recall (alrayyes/hush-hush#251).

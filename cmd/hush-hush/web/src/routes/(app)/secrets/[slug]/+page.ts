@@ -2,7 +2,7 @@ import {
 	ApiError,
 	getObjectValue,
 	listConsumerDirectory,
-	listObjects,
+	listVariants,
 	queryAuditLog,
 } from '#lib/api.js';
 import type { PageLoad } from './$types';
@@ -13,11 +13,10 @@ export const load: PageLoad = async ({ depends, params, url }) => {
 	depends('app:objects');
 
 	const slug = params.slug;
-	const [objects, directory] = await Promise.all([
-		listObjects(),
+	const [variants, directory] = await Promise.all([
+		listVariants(slug),
 		listConsumerDirectory(),
 	]);
-	const variants = objects.filter((o) => o.slug === slug);
 
 	// A name can hold several variants (ADR 33), and the API won't pick one
 	// for a session. Without ?id= there is nothing to show but the choice.

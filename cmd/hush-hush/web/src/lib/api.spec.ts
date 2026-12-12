@@ -7,6 +7,7 @@ import {
 	listConsumerDirectory,
 	listObjects,
 	listTokens,
+	listVariants,
 	NetworkError,
 	patchObject,
 	setConsumerPublicKey,
@@ -163,6 +164,16 @@ describe('the paged list calls', () => {
 
 		expect(urls(fetchMock)).toEqual([
 			`/objects?used_by=homelab&limit=${PAGE_LIMIT_MAX}&offset=0`,
+		]);
+	});
+
+	it('asks for the variants of one name by slug', async () => {
+		const fetchMock = stubPages([{ rows: rows(2), total: 2 }]);
+
+		await listVariants('release_token', 'ci');
+
+		expect(urls(fetchMock)).toEqual([
+			`/objects?slug=release_token&used_by=ci&limit=${PAGE_LIMIT_MAX}&offset=0`,
 		]);
 	});
 });
