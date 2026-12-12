@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
+import * as age from 'age-encryption';
 
 // alrayyes/hush-hush#1242: one width for the app pages, a narrower one for the
 // prose pages, and the same space under every heading. All of it is layout, so
@@ -120,5 +121,48 @@ test('a list keeps 24px between its table and its pager', async ({
 			);
 			expect([200, 204, 404]).toContain(removed.status());
 		}
+	}
+});
+
+// The audit log pages with a different pager, which needs the same gap.
+test('the audit log keeps 24px between what it lists and its pager', async ({
+	page,
+	context,
+}) => {
+	const csrfToken =
+		(await context.cookies()).find((c) => c.name === 'csrf_token')?.value ?? '';
+	const headers = { 'X-CSRF-Token': csrfToken };
+	const slug = 'layout_pager_secret';
+	const recipient = await age.identityToRecipient(await age.generateIdentity());
+	const encrypter = new age.Encrypter();
+	encrypter.addRecipient(recipient);
+	const value = btoa(String.fromCharCode(...(await encrypter.encrypt('x'))));
+
+	try {
+		const created = await page.request.post('/objects', {
+			headers,
+			data: { slug, value },
+		});
+		expect(created.ok(), await created.text()).toBe(true);
+		// Each read is logged, so these push the log past one page.
+		await Promise.all(
+			Array.from({ length: 26 }, () => page.request.get(`/objects/${slug}`)),
+		);
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await page.goto('/audit-log');
+		const pager = page.getByRole('navigation', { name: 'Audit log pages' });
+		await expect(pager).toBeVisible();
+
+		const gap = await pager.evaluate((nav) => {
+			const above = nav.previousElementSibling?.getBoundingClientRect().bottom;
+			const text = nav.querySelector('p')?.getBoundingClientRect();
+			const button = nav.querySelector('button')?.getBoundingClientRect();
+
+			return Math.min(text?.top ?? 0, button?.top ?? 0) - (above ?? 0);
+		});
+		expect(Math.round(gap)).toBe(24);
+	} finally {
+		const removed = await page.request.delete(`/objects/${slug}`, { headers });
+		expect([200, 204, 404]).toContain(removed.status());
 	}
 });
