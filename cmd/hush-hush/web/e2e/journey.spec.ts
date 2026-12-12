@@ -7,6 +7,7 @@ import {
 	expectNavParity,
 	expectTouchTargets,
 } from './layout-parity';
+import { fromRowMenu, moreButton } from './row-menu.js';
 import { SESSION_FILE } from './session';
 
 // A timestamp as formatTimestamp writes it, for the parity checks.
@@ -423,25 +424,10 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	});
 	await expectTouchTargets([
 		copySlug,
-		secretCard.getByRole('link', { name: 'Inspect' }),
+		secretCard.getByRole('link', { name: 'mattermost_deploy_webhook' }),
 		secretCard.getByRole('button', { name: 'Edit' }),
-		secretCard.getByRole('button', { name: 'Delete' }),
+		moreButton(secretCard),
 	]);
-
-	// Inspect is a link (to the detail page) styled as a button: it must not
-	// pick up the global anchor underline, or it reads differently from Edit
-	// and Delete beside it (#519).
-	await expect(secretCard.getByRole('link', { name: 'Inspect' })).toHaveCSS(
-		'text-decoration-line',
-		'none',
-	);
-	// ...nor the link colour: an outline button's text colour has to match
-	// whether it's an <a> or a <button>.
-	const textColor = (locator: import('@playwright/test').Locator) =>
-		locator.evaluate((el) => getComputedStyle(el).color);
-	expect(
-		await textColor(secretCard.getByRole('link', { name: 'Inspect' })),
-	).toBe(await textColor(secretCard.getByRole('button', { name: 'Edit' })));
 
 	await copySlug.click();
 	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
@@ -458,9 +444,11 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		.analyze();
 	expect(cardResults.violations).toEqual([]);
 
-	// alrayyes/hush-hush#480: Inspect opens a detail page for the secret,
-	// not the dialog the desktop table's View button still uses.
-	await secretCard.getByRole('link', { name: 'Inspect' }).click();
+	// alrayyes/hush-hush#480: the name opens a detail page for the secret,
+	// not the dialog "View sealed value" uses.
+	await secretCard
+		.getByRole('link', { name: 'mattermost_deploy_webhook' })
+		.click();
 	await page.waitForURL(
 		/\/secrets\/mattermost_deploy_webhook\?id=[0-9a-f-]{36}$/,
 	);
@@ -502,7 +490,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	// #299: viewing a secret shows its recorded consumers, and editing one
 	// can change that list - both used to be create-only. View first,
 	// against the "homelab" used_by set at creation above.
-	await page.getByRole('button', { name: 'View' }).click();
+	await fromRowMenu(page, page.locator('main'), 'View sealed value');
 	const viewDialog = page.getByRole('dialog', {
 		name: 'mattermost_deploy_webhook',
 	});
@@ -610,7 +598,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		'prod',
 	]);
 
-	await page.getByRole('button', { name: 'View' }).click();
+	await fromRowMenu(page, page.locator('main'), 'View sealed value');
 	await expect(
 		viewDialog.getByRole('listitem').getByText('homelab'),
 	).toBeVisible();
@@ -943,7 +931,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	await page.getByRole('button', { name: 'New secret' }).waitFor();
 
 	const grafanaRow = page.getByRole('row', { name: /grafana_admin_password/ });
-	await grafanaRow.getByRole('button', { name: 'View' }).click();
+	await fromRowMenu(page, grafanaRow, 'View sealed value');
 	const grafanaViewDialog = page.getByRole('dialog', {
 		name: 'grafana_admin_password',
 	});
@@ -995,7 +983,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	await grafanaEditDialog.getByRole('button', { name: 'Save' }).click();
 	await grafanaEditDialog.waitFor({ state: 'hidden' });
 
-	await grafanaRow.getByRole('button', { name: 'View' }).click();
+	await fromRowMenu(page, grafanaRow, 'View sealed value');
 	await expect(grafanaCiphertextField).not.toHaveValue('');
 	const resealedBytes = Uint8Array.from(
 		atob(await grafanaCiphertextField.inputValue()),
@@ -1017,7 +1005,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	await grafanaEditDialog.getByLabel('Remove reseal-target').click();
 	await grafanaEditDialog.getByRole('button', { name: 'Save' }).click();
 	await grafanaEditDialog.waitFor({ state: 'hidden' });
-	await grafanaRow.getByRole('button', { name: 'View' }).click();
+	await fromRowMenu(page, grafanaRow, 'View sealed value');
 	await expect(grafanaCiphertextField).not.toHaveValue('');
 	const droppedBytes = Uint8Array.from(
 		atob(await grafanaCiphertextField.inputValue()),
@@ -1077,7 +1065,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	const mattermostRow = page.getByRole('row', {
 		name: /mattermost_deploy_webhook/,
 	});
-	await mattermostRow.getByRole('button', { name: 'View' }).click();
+	await fromRowMenu(page, mattermostRow, 'View sealed value');
 	await expect(ciphertextField).not.toHaveValue('');
 	const currentMattermostCiphertext = await ciphertextField.inputValue();
 	const currentMattermostBytes = Uint8Array.from(

@@ -108,7 +108,7 @@ test('only the search row stays stuck on a phone, and focus never hides under it
 		// Shift+Tab from the bottom of the list to the top of it.
 		await page
 			.getByRole('list', { name: 'Secrets' })
-			.getByRole('button', { name: 'Delete' })
+			.getByRole('button', { name: /^More actions for / })
 			.last()
 			.focus();
 		for (let step = 0; step < 30; step++) {
