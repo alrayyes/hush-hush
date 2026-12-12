@@ -391,8 +391,8 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		ids: ['mattermost_deploy_webhook'],
 		facts: {
 			description: { pattern: /prod deploy webhook for homelab\/vps-docker/ },
-			'created by and updated by': { pattern: /admin/, times: 2 },
-			'created and updated': { pattern: TIMESTAMP, times: 2 },
+			'updated by': { pattern: /admin/ },
+			updated: { pattern: TIMESTAMP },
 			tags: { pattern: /homelab/ },
 		},
 	});

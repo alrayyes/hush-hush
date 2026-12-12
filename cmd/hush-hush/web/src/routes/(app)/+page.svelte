@@ -731,9 +731,9 @@ async function confirmDelete() {
 			</p>
 		{/if}
 
-		<ul aria-label="Secrets" class="m-0 list-none space-y-3 p-0 md:hidden">
+		<ul aria-label="Secrets" class="m-0 grid list-none gap-3 p-0 md:grid-cols-2 lg:hidden">
 			{#each pagedObjects as object (object.id)}
-				<li class="space-y-2 rounded-lg border border-border bg-background p-4">
+				<li class="min-w-0 space-y-2 rounded-lg border border-border bg-background p-4">
 					<div class="flex items-start justify-between gap-2">
 						<span class="min-w-0 break-all font-mono text-sm font-semibold">{object.slug}</span>
 						<Button
@@ -753,7 +753,7 @@ async function confirmDelete() {
 						</Button>
 					</div>
 					{#if object.description}
-						<p class="m-0 text-sm">{object.description}</p>
+						<p class="m-0 break-words text-sm">{object.description}</p>
 					{/if}
 					<p class="m-0">
 						<ConsumerSummary
@@ -768,7 +768,7 @@ async function confirmDelete() {
 							{#each object.tags as tag (tag)}
 								<span
 									data-testid="tag"
-									class="rounded-full border border-border px-2 py-0.5 text-xs text-text-muted"
+									class="max-w-full break-all rounded-full border border-border px-2 py-0.5 text-xs text-text-muted"
 									>{tag}</span
 								>
 							{/each}
@@ -777,17 +777,6 @@ async function confirmDelete() {
 					<p class="m-0">
 						<span class="rounded-2xl bg-border-subtle px-2 py-1 text-xs">age-encrypted (X25519)</span>
 					</p>
-					{#if object.created_at}
-						<p class="m-0 text-sm text-text-muted">
-							Created
-							<time datetime={object.created_at} title={object.created_at}>
-								{formatTimestamp(object.created_at)}
-							</time>
-							{#if object.created_by}
-								by {actorName(object.created_by)}
-							{/if}
-						</p>
-					{/if}
 					{#if object.updated_at}
 						<p class="m-0 text-sm text-text-muted">
 							Updated
@@ -825,13 +814,12 @@ async function confirmDelete() {
 			{/each}
 		</ul>
 
-		<table class="responsive-table hidden md:table">
+		<table class="responsive-table hidden text-sm lg:table">
 			<thead>
 				<tr>
 					<SortHeader label="Id" order={orderOf('id')} onsort={() => sortBy('id')} />
 					<SortHeader label="Description" order={orderOf('description')} onsort={() => sortBy('description')} />
 					<SortHeader label="Tags" order={orderOf('tags')} onsort={() => sortBy('tags')} />
-					<SortHeader label="Created" order={orderOf('created')} onsort={() => sortBy('created')} />
 					<SortHeader label="Updated" order={orderOf('updated')} onsort={() => sortBy('updated')} />
 					<th scope="col" class="px-3 py-3 xl:px-4">Actions</th>
 				</tr>
@@ -840,23 +828,26 @@ async function confirmDelete() {
 				{#each pagedObjects as object (object.id)}
 					<tr>
 						<td data-label="Id">
-							<span class="block max-w-28 xl:max-w-56 truncate" title={object.slug}>
-								{object.slug}
-							</span>
-							<ConsumerSummary
-								consumers={object.used_by}
-								name={object.slug}
-								onmore={() => openConsumers(object)}
-							/>
+							<!-- A fixed width, so a long consumer name is cut off here
+								rather than widening the column. -->
+							<span class="block w-44 break-all xl:w-52" title={object.slug}>{object.slug}</span>
+							<div class="w-44 xl:w-52">
+								<ConsumerSummary
+									consumers={object.used_by}
+									name={object.slug}
+									onmore={() => openConsumers(object)}
+								/>
+							</div>
 						</td>
-						<td data-label="Description">
-							<span class="block max-w-16 xl:max-w-32 truncate" title={object.description ?? ''}>
+						<!-- w-full gives this column whatever the others leave. -->
+						<td data-label="Description" class="w-full">
+							<span class="line-clamp-2 wrap-anywhere" title={object.description ?? ''}>
 								{object.description ?? ''}
 							</span>
 						</td>
 						<td data-label="Tags">
 							{#if object.tags.length > 0}
-								<div class="flex max-w-20 flex-wrap xl:max-w-28 gap-1">
+								<div class="flex w-max max-w-20 flex-wrap gap-1 xl:max-w-24">
 									{#each object.tags as tag (tag)}
 										<span
 											data-testid="tag"
@@ -868,30 +859,23 @@ async function confirmDelete() {
 								</div>
 							{/if}
 						</td>
-						<td data-label="Created">
-							{#if object.created_at}
-								<time datetime={object.created_at} title={object.created_at}>
-									{formatTimestamp(object.created_at)}
-								</time>
-							{/if}
-							{#if object.created_by}
-								<span class="block text-xs text-text-muted">by {actorName(object.created_by)}</span>
-							{/if}
-						</td>
 						<td data-label="Updated">
 							{#if object.updated_at}
-								<time datetime={object.updated_at} title={object.updated_at}>
+								<time class="whitespace-nowrap" datetime={object.updated_at} title={object.updated_at}>
 									{formatTimestamp(object.updated_at)}
 								</time>
 							{/if}
 							{#if object.updated_by}
-								<span class="block text-xs text-text-muted">by {actorName(object.updated_by)}</span>
+								<span
+									class="block max-w-36 truncate text-xs text-text-muted"
+									title={actorName(object.updated_by)}>by {actorName(object.updated_by)}</span
+								>
 							{/if}
 						</td>
 						<!-- The card list above offers the same actions; e2e/layout-parity.ts
 							fails if the two drift (alrayyes/hush-hush#577). -->
-						<td data-label="Actions" class="row-actions min-w-36 xl:min-w-44">
-							<div class="flex flex-wrap items-center justify-end gap-3 xl:flex-nowrap">
+						<td data-label="Actions" class="row-actions min-w-36">
+							<div class="flex flex-wrap items-center justify-end gap-1.5 xl:flex-nowrap">
 								<Button
 									variant="outline"
 									size="sm"
