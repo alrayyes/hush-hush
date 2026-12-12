@@ -51,7 +51,14 @@
 					}
 				} catch (_e) {}
 				// One consumer's secrets live at / but belong to Consumers.
-				const viewing = new URLSearchParams(location.search).get('used_by');
+				// The same rule as parseObjectFilters: one consumer, opened from there.
+				const params = new URLSearchParams(location.search);
+				const usedBy = params.getAll('used_by').filter(Boolean);
+				const viewing =
+					usedBy.length === 1 &&
+					/^\/consumers($|\?)/.test(params.get('from') ?? '')
+						? usedBy[0]
+						: '';
 				const consumer = location.pathname === '/' && viewing;
 				let section = location.pathname;
 				if (section.startsWith('/secrets/')) section = '/';

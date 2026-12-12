@@ -62,11 +62,28 @@ test("a consumer's secrets load under Consumers and their own title", async ({
 	await expect(page.locator('#boot')).toHaveCount(0);
 
 	const release = await holdApi(page, /\/objects(\?|$)/);
-	await page.goto('/?used_by=acme%2Fweb', { waitUntil: 'commit' });
+	await page.goto('/?used_by=acme%2Fweb&from=%2Fconsumers', {
+		waitUntil: 'commit',
+	});
 
 	const boot = page.locator('#boot');
 	await expect(boot.locator('.boot-title')).toHaveText('Secrets for acme/web');
 	await expect(boot.locator('[aria-current="page"]')).toHaveText('Consumers');
+
+	release();
+	await expect(boot).toHaveCount(0);
+});
+
+test('a filtered Secrets list still loads as Secrets', async ({ page }) => {
+	await page.goto('/');
+	await expect(page.locator('#boot')).toHaveCount(0);
+
+	const release = await holdApi(page, /\/objects(\?|$)/);
+	await page.goto('/?used_by=acme%2Fweb', { waitUntil: 'commit' });
+
+	const boot = page.locator('#boot');
+	await expect(boot.locator('.boot-title')).toHaveText('Secrets');
+	await expect(boot.locator('[aria-current="page"]')).toHaveText('Secrets');
 
 	release();
 	await expect(boot).toHaveCount(0);
