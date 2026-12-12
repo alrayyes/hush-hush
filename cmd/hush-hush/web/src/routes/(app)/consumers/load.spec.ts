@@ -133,13 +133,18 @@ test('a sort reads every consumer, orders them and shows the asked page', async 
 		secret_count: i,
 	}));
 	api.listConsumerDirectory.mockResolvedValue(all);
+	api.listConsumersPage.mockResolvedValue({ consumers: [], total: 30 });
 	api.listConsumerTokens.mockResolvedValue([]);
 
 	const data = await run('/consumers?q=consumer&sort=secrets&order=desc&page=2')
 		.result;
 
 	expect(api.listConsumerDirectory).toHaveBeenCalledWith('consumer');
-	expect(api.listConsumersPage).not.toHaveBeenCalled();
+	// Only for how many there are in all.
+	expect(api.listConsumersPage).toHaveBeenCalledExactlyOnceWith({
+		page: 1,
+		page_size: 1,
+	});
 	expect(data.total).toBe(22);
 	expect(data.consumers).toEqual([all[1], all[0]]);
 });
@@ -169,4 +174,25 @@ test('a sorted page past the end keeps the sort in its redirect', async () => {
 		status: 307,
 		location: '/consumers?sort=consumer',
 	});
+});
+
+test('a filtered page also asks how many consumers there are in all', async () => {
+	api.listConsumerTokens.mockResolvedValue([]);
+	api.listConsumersPage.mockImplementation(async ({ q }) => ({
+		consumers: [],
+		total: q ? 12 : 71,
+	}));
+
+	const data = await run('/consumers?q=homelab').result;
+
+	expect(data).toMatchObject({ total: 12, allTotal: 71 });
+});
+
+test('an unfiltered page asks once', async () => {
+	answer(5);
+
+	const data = await run('/consumers').result;
+
+	expect(data).toMatchObject({ total: 5, allTotal: 5 });
+	expect(api.listConsumersPage).toHaveBeenCalledTimes(1);
 });

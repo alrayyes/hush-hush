@@ -18,13 +18,23 @@ export const load: PageLoad = async ({ depends, url }) => {
 			? [listObjects()]
 			: filters.usedBy.map((consumer) => listObjects(consumer));
 
-	const [objects, ownerPublicKey] = await Promise.all([
-		Promise.all(lists).then(unionObjects),
+	const matching = Promise.all(lists).then(unionObjects);
+	// How many secrets there are in all, for "4 of 77". Only a consumer filter
+	// narrows what was just read, so only it needs a second read.
+	const total =
+		filters.usedBy.length === 0
+			? matching.then((objects) => objects.length)
+			: listObjects().then((objects) => objects.length);
+
+	const [objects, ownerPublicKey, allCount] = await Promise.all([
+		matching,
 		getOwnerIdentity(),
+		total,
 	]);
 
 	return {
 		objects,
+		total: allCount,
 		filters,
 		// Undefined until the account has completed a first registration -
 		// the create/edit dialog's owner-recipient checkbox only renders

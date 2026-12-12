@@ -10,6 +10,7 @@ const stub = vi.hoisted(() => ({
 	queryAuditLog: vi.fn(),
 	afterNavigate: vi.fn(),
 	replaceState: vi.fn(),
+	total: undefined as number | undefined,
 	url: new URL('http://localhost/audit-log'),
 }));
 
@@ -28,6 +29,12 @@ vi.mock('$app/state', () => ({
 vi.mock('#lib/api.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/api.js')>()),
 	queryAuditLog: stub.queryAuditLog,
+	// The page reads a page with its total; a test answers with the rows and,
+	// when it cares, sets the total.
+	queryAuditLogPage: async (query: unknown) => {
+		const entries = await stub.queryAuditLog(query);
+		return { entries, total: stub.total ?? entries.length };
+	},
 }));
 
 const entry = (id: number, objectId: string): AuditLogEntry => ({
@@ -52,6 +59,7 @@ const data = {
 	order: 'desc' as const,
 	sort: undefined,
 	filterOptions: { object_ids: [], actors: [], callers: [] },
+	total: 2,
 };
 
 // A fetch the test settles by hand.
@@ -68,6 +76,7 @@ function held<T>() {
 
 beforeEach(() => {
 	stub.queryAuditLog.mockReset();
+	stub.total = undefined;
 	stub.afterNavigate.mockReset();
 	stub.replaceState.mockReset();
 	stub.url = new URL('http://localhost/audit-log');
@@ -760,4 +769,36 @@ test('following a link to the other time order reads in that order', async () =>
 	await expect
 		.element(screen.getByRole('columnheader', { name: 'Timestamp' }))
 		.toHaveAttribute('aria-sort', 'ascending');
+});
+
+// #1246: the count shows above the log, also when there is one page of it.
+test('the count of matching entries shows above the log, with no filter to clear', async () => {
+	const screen = await render(AuditLog, { data: { ...data, total: 140 } });
+
+	await expect
+		.element(screen.getByRole('status'))
+		.toHaveTextContent('140 entries');
+	expect(screen.getByRole('button', { name: 'Clear all' }).query()).toBeNull();
+});
+
+test('Clear all drops every filter and fetches the whole log again', async () => {
+	stub.queryAuditLog.mockResolvedValue([entry(3, 'newest_a')]);
+	const screen = await render(AuditLog, { data });
+	await screen.getByLabelText('From').fill('2026-01-01T00:00');
+	await screen.getByLabelText('To').fill('2026-02-01T00:00');
+	await expect
+		.element(screen.getByRole('status'))
+		.toHaveTextContent('1 matching entry');
+
+	stub.total = 2;
+	await screen.getByRole('button', { name: 'Clear all' }).click();
+
+	await expect
+		.element(screen.getByRole('status'))
+		.toHaveTextContent('2 entries');
+	await expect.element(screen.getByLabelText('From')).toHaveValue('');
+	await expect.element(screen.getByLabelText('To')).toHaveValue('');
+	const last = stub.queryAuditLog.mock.lastCall?.[0];
+	expect(last.from).toBeUndefined();
+	expect(last.to).toBeUndefined();
 });

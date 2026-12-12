@@ -1,10 +1,11 @@
 <script lang="ts">
-import { Input } from '#lib/components/ui/input/index.js';
+import ClearableInput from '#lib/ClearableInput.svelte';
 import {
 	CONSUMER_LIST_FILTER_MIN,
 	consumersHref,
 	filterConsumers,
 } from '#lib/consumers.js';
+import ResultCount from '#lib/ResultCount.svelte';
 
 // Every consumer of one variant, as links to the consumers directory. A
 // list past CONSUMER_LIST_FILTER_MIN gets a filter box and a count, and the
@@ -19,17 +20,16 @@ const visible = $derived(filterConsumers(consumers, query));
 
 <div class="space-y-2">
 	{#if filterable}
-		<Input
+		<ClearableInput
 			id="{id}-filter"
-			type="search"
-			class="w-full"
 			placeholder="Filter consumers"
 			aria-label="Filter consumers"
 			bind:value={query}
 		/>
-		<p class="m-0 text-sm text-text-muted" role="status">
-			{visible.length} of {consumers.length} shown
-		</p>
+		<ResultCount
+			summary="{visible.length} of {consumers.length} shown"
+			onclearall={query ? () => (query = '') : undefined}
+		/>
 	{/if}
 	{#if visible.length === 0}
 		<p class="m-0">No consumers match &ldquo;{query}&rdquo;.</p>

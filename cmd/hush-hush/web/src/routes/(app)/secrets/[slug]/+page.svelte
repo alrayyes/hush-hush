@@ -1,9 +1,9 @@
 <script lang="ts">
 import { onDestroy } from 'svelte';
 import { actorLabel } from '#lib/attribution.js';
+import ClearableInput from '#lib/ClearableInput.svelte';
 import { createCopier } from '#lib/clipboard.js';
 import { Button } from '#lib/components/ui/button/index.js';
-import { Input } from '#lib/components/ui/input/index.js';
 import { Textarea } from '#lib/components/ui/textarea/index.js';
 import {
 	CONSUMER_LIST_FILTER_MIN,
@@ -12,6 +12,7 @@ import {
 	truncateKey,
 } from '#lib/consumers.js';
 import { formatTimestamp } from '#lib/datetime.js';
+import ResultCount from '#lib/ResultCount.svelte';
 import { page } from '$app/state';
 import type { PageData } from './$types';
 
@@ -120,16 +121,15 @@ const command = $derived(
 				<p>No recorded consumers.</p>
 			{:else}
 				{#if data.consumers.length > CONSUMER_LIST_FILTER_MIN}
-					<Input
-						type="search"
-						class="w-full"
+					<ClearableInput
 						placeholder="Filter consumers"
 						aria-label="Filter consumers"
 						bind:value={consumerQuery}
 					/>
-					<p class="m-0 text-sm text-text-muted" role="status">
-						{visibleConsumers.length} of {data.consumers.length} shown
-					</p>
+					<ResultCount
+						summary="{visibleConsumers.length} of {data.consumers.length} shown"
+						onclearall={consumerQuery ? () => (consumerQuery = '') : undefined}
+					/>
 				{/if}
 				<ul class="flex max-h-96 flex-col gap-2 overflow-y-auto">
 					{#each visibleConsumers as consumer (consumer.name)}

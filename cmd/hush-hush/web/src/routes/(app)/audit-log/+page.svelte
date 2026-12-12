@@ -4,7 +4,7 @@ import {
 	ApiError,
 	type AuditLogEntry,
 	type AuditLogQuery,
-	queryAuditLog,
+	queryAuditLogPage,
 } from '#lib/api.js';
 import { auditActorLabel, toCSV, toJSON } from '#lib/audit-export.js';
 import {
@@ -27,8 +27,10 @@ import { Button } from '#lib/components/ui/button/index.js';
 import { Input } from '#lib/components/ui/input/index.js';
 import { Label } from '#lib/components/ui/label/index.js';
 import * as Select from '#lib/components/ui/select/index.js';
+import { countLabel } from '#lib/count.js';
 import { formatTimestamp } from '#lib/datetime.js';
 import { AUDIT_SIZES, parsePageSize } from '#lib/pageSize.js';
+import ResultCount from '#lib/ResultCount.svelte';
 import SortHeader from '#lib/SortHeader.svelte';
 import { nextSort, type Sort } from '#lib/table-sort.js';
 import { afterNavigate, replaceState } from '$app/navigation';
@@ -43,6 +45,8 @@ let { data }: { data: PageData } = $props();
 // with; every filter/pagination change refetches directly instead.
 let entries: AuditLogEntry[] = $state(untrack(() => data.entries));
 let hasMore = $state(untrack(() => data.hasMore));
+// How many entries match the filters in all, not just on this page.
+let total = $state(untrack(() => data.total));
 // Rows per page, seeded from ?size= (the loader read it). Picking a size
 // rewrites the address in place; a real navigation that lands on another size,
 // the nav link or going back, is caught in afterNavigate below.
@@ -140,20 +144,26 @@ async function go(move: PageMove) {
 	loading = true;
 	loadError = '';
 
+	let matching = total;
+
 	try {
 		const next = await turnPage(
 			{ entries, hasMore, after: currentAfter, stack: cursorStack },
 			move,
 			// One row more than a page, to learn whether another page follows.
-			(after) =>
-				queryAuditLog({
+			async (after) => {
+				const answer = await queryAuditLogPage({
 					...currentQuery(after),
 					limit: size + 1,
-				}),
+				});
+				matching = answer.total;
+				return answer.entries;
+			},
 			size,
 		);
 		if (!isCurrent()) return;
 		entries = next.entries;
+		total = matching;
 		hasMore = next.hasMore;
 		currentAfter = next.after;
 		cursorStack = next.stack;
@@ -237,14 +247,50 @@ function orderOf(column: AuditColumn) {
 	return columnSort?.column === column ? columnSort.order : undefined;
 }
 
-function clearFilter(name: 'object' | 'actor' | 'caller' | 'from' | 'to') {
+type FilterName = 'object' | 'actor' | 'caller' | 'from' | 'to';
+
+function unsetFilter(name: FilterName) {
 	if (name === 'object') objectFilter = '';
 	if (name === 'actor') actorFilter = '';
 	if (name === 'caller') callerFilter = '';
 	if (name === 'from') fromFilter = '';
 	if (name === 'to') toFilter = '';
+}
+
+function clearFilter(name: FilterName) {
+	unsetFilter(name);
 	resetToFirstPage();
 }
+
+function clearAllFilters() {
+	for (const name of ['object', 'actor', 'caller', 'from', 'to'] as const) {
+		unsetFilter(name);
+	}
+	resetToFirstPage();
+}
+
+const chips = $derived(
+	(
+		[
+			['object', objectFilter],
+			['actor', actorFilter && actorLabel(actorFilter)],
+			['caller', callerFilter],
+			['from', fromFilter],
+			['to', toFilter],
+		] as const
+	)
+		.filter(([, value]) => value)
+		.map(([name, value]) => ({
+			label: `${name}: ${value}`,
+			remove: `Remove ${name} filter`,
+			onremove: () => clearFilter(name),
+		})),
+);
+const summary = $derived(
+	chips.length > 0
+		? countLabel(total, 'matching entry', undefined, 'matching entries')
+		: countLabel(total, 'entry', undefined, 'entries'),
+);
 
 // actorLabel resolves a filter-options value back to its label, for the
 // select's own closed-state display and for the applied-filter chip -
@@ -381,81 +427,6 @@ function exportCSV() {
 		</div>
 	</form>
 
-	{#if objectFilter || actorFilter || callerFilter || fromFilter || toFilter}
-		<ul class="mb-4 flex list-none flex-wrap gap-2 p-0">
-			{#if objectFilter}
-				<li class="rounded-2xl bg-border-subtle px-2 py-1 text-sm">
-					object: {objectFilter}
-					<Button
-						variant="ghost"
-						size="icon-xs"
-						class="ml-1 p-0"
-						onclick={() => clearFilter('object')}
-						aria-label="Remove object filter"
-					>
-						&times;
-					</Button>
-				</li>
-			{/if}
-			{#if actorFilter}
-				<li class="rounded-2xl bg-border-subtle px-2 py-1 text-sm">
-					actor: {actorLabel(actorFilter)}
-					<Button
-						variant="ghost"
-						size="icon-xs"
-						class="ml-1 p-0"
-						onclick={() => clearFilter('actor')}
-						aria-label="Remove actor filter"
-					>
-						&times;
-					</Button>
-				</li>
-			{/if}
-			{#if callerFilter}
-				<li class="rounded-2xl bg-border-subtle px-2 py-1 text-sm">
-					caller: {callerFilter}
-					<Button
-						variant="ghost"
-						size="icon-xs"
-						class="ml-1 p-0"
-						onclick={() => clearFilter('caller')}
-						aria-label="Remove caller filter"
-					>
-						&times;
-					</Button>
-				</li>
-			{/if}
-			{#if fromFilter}
-				<li class="rounded-2xl bg-border-subtle px-2 py-1 text-sm">
-					from: {fromFilter}
-					<Button
-						variant="ghost"
-						size="icon-xs"
-						class="ml-1 p-0"
-						onclick={() => clearFilter('from')}
-						aria-label="Remove from filter"
-					>
-						&times;
-					</Button>
-				</li>
-			{/if}
-			{#if toFilter}
-				<li class="rounded-2xl bg-border-subtle px-2 py-1 text-sm">
-					to: {toFilter}
-					<Button
-						variant="ghost"
-						size="icon-xs"
-						class="ml-1 p-0"
-						onclick={() => clearFilter('to')}
-						aria-label="Remove to filter"
-					>
-						&times;
-					</Button>
-				</li>
-			{/if}
-		</ul>
-	{/if}
-
 	<div class="mb-4 flex gap-2">
 		<Button variant="outline" class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9" onclick={exportCSV}>
 			Export CSV
@@ -468,6 +439,12 @@ function exportCSV() {
 	{#if loadError}
 		<p role="alert" class="text-error">{loadError}</p>
 	{/if}
+
+	<ResultCount
+		{summary}
+		{chips}
+		onclearall={chips.length > 0 ? clearAllFilters : undefined}
+	/>
 
 	<ul aria-label="Audit events" class="m-0 list-none space-y-3 p-0 md:hidden">
 		{#each entries as entry (entry.id)}
