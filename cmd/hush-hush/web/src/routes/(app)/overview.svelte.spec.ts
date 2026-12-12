@@ -1164,3 +1164,23 @@ test('two used-by chips removed before the reload lands both stay gone', async (
 
 	expect(router.goto.mock.calls.at(-1)?.[0]).toBe('/');
 });
+
+// The consumer filter leaves one variant in the list, which still isn't the
+// whole secret (alrayyes/hush-hush#1250).
+test('Delete on a filtered list still says it removes one variant', async () => {
+	const screen = await render(Overview, {
+		data: {
+			...data,
+			objects: [variantD],
+			everything: [variantA, variantD],
+		},
+	});
+
+	await variantCard(screen, 'consumer_d')
+		.getByRole('button', { name: 'Delete' })
+		.click();
+
+	await expect
+		.element(screen.getByRole('button', { name: 'Delete variant' }))
+		.toBeVisible();
+});
