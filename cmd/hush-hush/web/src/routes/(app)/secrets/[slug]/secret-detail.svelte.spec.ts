@@ -155,7 +155,10 @@ test('Delete asks first, then goes back to the list', async () => {
 	expect(deleteObject).not.toHaveBeenCalled();
 	await dialog.getByRole('button', { name: 'Delete' }).click();
 
-	await vi.waitFor(() => expect(goto).toHaveBeenCalledWith('/'));
+	// Replaced, so Back doesn't return to the deleted secret.
+	await vi.waitFor(() =>
+		expect(goto).toHaveBeenCalledWith('/', { replaceState: true }),
+	);
 	expect(deleteObject).toHaveBeenCalledWith(object.slug, object.id);
 });
 

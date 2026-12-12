@@ -107,6 +107,26 @@ describe('the list_objects tool', () => {
 });
 
 describe('the get_object_metadata tool', () => {
+	// The server ignores an empty slug filter, so asking with one would answer
+	// with whichever secret comes first.
+	it('treats an empty slug as unknown without asking', async () => {
+		const registerTool = vi.fn().mockResolvedValue(undefined);
+		document.modelContext = { registerTool };
+		listVariants.mockReset();
+		listVariants.mockResolvedValue([
+			{ id: uuid(3), slug: 'someone_else', tags: [] },
+		]);
+
+		const { registerWebMCPTools } = await import('./webmcp');
+		await registerWebMCPTools();
+		const tool = registerTool.mock.calls.find(
+			([t]) => t.name === 'get_object_metadata',
+		)?.[0];
+
+		await expect(tool.execute({ slug: '' })).rejects.toThrow('unknown object');
+		expect(listVariants).not.toHaveBeenCalled();
+	});
+
 	it('resolves one object by slug asking for that name only', async () => {
 		const registerTool = vi.fn().mockResolvedValue(undefined);
 		document.modelContext = { registerTool };

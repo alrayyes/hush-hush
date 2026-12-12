@@ -65,7 +65,8 @@ export async function registerWebMCPTools(): Promise<void> {
 		},
 		execute: (input) =>
 			withToolErrors('get_object_metadata', async () => {
-				const [found] = await listVariants(input.slug);
+				// The server ignores an empty slug filter and would list everything.
+				const [found] = input.slug ? await listVariants(input.slug) : [];
 				if (!found) {
 					throw new Error(`unknown object: ${input.slug}`);
 				}

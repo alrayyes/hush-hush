@@ -51,6 +51,8 @@ export const load: PageLoad = async ({ depends, params, url }) => {
 		? entries.filter((e) => e.variant_id === variant.id).slice(0, 3)
 		: entries;
 
+	// Fetched up front although the page doesn't show it: "Copy sealed value"
+	// has to write to the clipboard inside the click, with no request first.
 	let value: string;
 	try {
 		value = await getObjectValue(slug, variant.id);

@@ -71,7 +71,7 @@ async function saved(slug: string, id: string) {
 }
 
 async function deleted() {
-	await goto('/');
+	await goto('/', { replaceState: true });
 }
 
 const menuItem =
