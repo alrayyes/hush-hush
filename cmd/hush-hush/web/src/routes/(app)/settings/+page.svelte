@@ -23,9 +23,11 @@ import * as Dialog from '#lib/components/ui/dialog/index.js';
 import { Input } from '#lib/components/ui/input/index.js';
 import { Label } from '#lib/components/ui/label/index.js';
 import * as Tabs from '#lib/components/ui/tabs/index.js';
+import { countLabel } from '#lib/count.js';
 import { formatDate, formatTimestamp } from '#lib/datetime.js';
 import Pager from '#lib/Pager.svelte';
 import { slicePage } from '#lib/pageMath.js';
+import ResultCount from '#lib/ResultCount.svelte';
 import SortHeader from '#lib/SortHeader.svelte';
 import {
 	listPageHref,
@@ -557,6 +559,8 @@ $effect(() => {
 				</Dialog.Root>
 			</header>
 
+			<ResultCount summary={countLabel(data.credentials.length, 'passkey')} />
+
 			<aside
 				aria-label="Recovery phrase"
 				class="my-4 space-y-2 rounded-lg border border-border p-4 text-sm"
@@ -774,6 +778,8 @@ $effect(() => {
 				</Dialog.Root>
 			</header>
 
+			<ResultCount summary={countLabel(data.tokens.length, 'bearer token')} />
+
 			<ul aria-label="Bearer token list" class="m-0 list-none space-y-3 p-0 md:hidden">
 				{#each pagedTokens as token (token.id)}
 					<TokenCard
@@ -986,22 +992,15 @@ $effect(() => {
 				</Dialog.Root>
 			</header>
 
-			{#if consumerFilter}
-				<ul class="mb-4 flex list-none flex-wrap gap-2 p-0">
-					<li class="rounded-2xl bg-border-subtle px-2 py-1 text-sm">
-						consumer: {consumerFilter}
-						<Button
-							variant="ghost"
-							size="icon-xs"
-							class="ml-1 p-0"
-							onclick={clearConsumerFilter}
-							aria-label="Remove consumer filter"
-						>
-							&times;
-						</Button>
-					</li>
-				</ul>
-			{/if}
+			<ResultCount
+				summary={consumerFilter
+					? countLabel(filteredConsumerTokens.length, 'consumer token', data.consumerTokens.length)
+					: countLabel(data.consumerTokens.length, 'consumer token')}
+				chips={consumerFilter
+					? [{ label: `consumer: ${consumerFilter}`, remove: 'Remove consumer filter', onremove: clearConsumerFilter }]
+					: []}
+				onclearall={consumerFilter ? clearConsumerFilter : undefined}
+			/>
 
 			<ul aria-label="Consumer token list" class="m-0 list-none space-y-3 p-0 md:hidden">
 				{#each pagedConsumerTokens as token (token.id)}

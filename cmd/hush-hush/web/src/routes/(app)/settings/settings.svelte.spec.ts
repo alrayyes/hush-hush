@@ -1037,3 +1037,35 @@ test('opening the page on the third tab scrolls that tab into view', async () =>
 	await expect.poll(() => scroll.mock.contexts).toContain(third);
 	scroll.mockRestore();
 });
+
+// #1246: each list says how many it holds, on one page or not.
+test('a filtered token list says how many of all matched, and Clear all drops it', async () => {
+	stub.url = new URL('http://localhost/settings?consumer=deploy-bot');
+	const screen = await render(Settings, { data });
+	const all = data.consumerTokens.length;
+	const matched = data.consumerTokens.filter(
+		(t) => t.consumer === 'deploy-bot',
+	).length;
+
+	await expect
+		.element(screen.getByRole('status').filter({ hasText: 'consumer token' }))
+		.toHaveTextContent(`${matched} of ${all} consumer tokens`);
+	await screen.getByRole('button', { name: 'Clear all' }).click();
+
+	await vi.waitFor(() => expect(stub.goto).toHaveBeenCalled());
+	expect(
+		(stub.goto.mock.lastCall?.[0] as URL | undefined)?.searchParams.has(
+			'consumer',
+		),
+	).toBe(false);
+});
+
+test('the passkey list shows its count', async () => {
+	stub.url = new URL('http://localhost/settings');
+	const screen = await render(Settings, { data });
+	const n = data.credentials.length;
+
+	await expect
+		.element(screen.getByRole('status').filter({ hasText: 'passkey' }))
+		.toHaveTextContent(`${n} passkeys`);
+});

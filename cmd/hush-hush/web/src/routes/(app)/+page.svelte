@@ -10,6 +10,7 @@ import {
 } from '#lib/api.js';
 import { TAGS_MAX_ITEMS } from '#lib/api-limits.js';
 import { actorName } from '#lib/attribution.js';
+import ClearableInput from '#lib/ClearableInput.svelte';
 import ConsumerCombobox from '#lib/ConsumerCombobox.svelte';
 import ConsumerList from '#lib/ConsumerList.svelte';
 import ConsumerSummary from '#lib/ConsumerSummary.svelte';
@@ -21,6 +22,7 @@ import { Input } from '#lib/components/ui/input/index.js';
 import { Label } from '#lib/components/ui/label/index.js';
 import { Textarea } from '#lib/components/ui/textarea/index.js';
 import { variantLabel } from '#lib/consumers.js';
+import { countLabel } from '#lib/count.js';
 import DeleteSecretDialog from '#lib/DeleteSecretDialog.svelte';
 import { formatTimestamp } from '#lib/datetime.js';
 import EditSecretDialog from '#lib/EditSecretDialog.svelte';
@@ -38,6 +40,7 @@ import {
 import Pager from '#lib/Pager.svelte';
 import { slicePage } from '#lib/pageMath.js';
 import { parsePageSize, SECRETS_SIZES } from '#lib/pageSize.js';
+import ResultCount from '#lib/ResultCount.svelte';
 import SortHeader from '#lib/SortHeader.svelte';
 import { resolveRecipients, sealValue } from '#lib/sealing.js';
 import { nextSort, parseSort, type Sort, sortRows } from '#lib/table-sort.js';
@@ -221,8 +224,75 @@ function clearFilters() {
 	filterUpdatedSince = '';
 	query = '';
 	selectedTag = null;
+	// Already handled: this goes to page 1 itself, and the narrowing effect
+	// would send it back to the filters being cleared.
+	narrowed = { query: '', tag: null };
 	void goto(searchFor({ usedBy: [] }, 1, pageSize), { reset: false });
 }
+
+// The filters as chips beside the count, each removable on its own.
+function removeFilter(change: (from: ObjectFilters) => Partial<ObjectFilters>) {
+	// A removal still loading is where the next one starts from.
+	const to = navigating.to?.url;
+	const current =
+		to?.pathname === page.url.pathname
+			? parseObjectFilters(to.searchParams)
+			: data.filters;
+	const next: ObjectFilters = { ...current, ...change(current) };
+	filterUsedBy = [...next.usedBy];
+	filterCreatedBy = next.createdBy ?? '';
+	filterCreatedSince = next.createdSince ?? '';
+	filterUpdatedSince = next.updatedSince ?? '';
+	void goto(searchFor(next, 1, pageSize), { reset: false });
+}
+
+const chips = $derived.by(() => {
+	const { usedBy, createdBy, createdSince, updatedSince } = data.filters;
+	const list = usedBy.map((consumer) => ({
+		label: `used by: ${consumer}`,
+		remove: `Remove used by filter ${consumer}`,
+		onremove: () =>
+			removeFilter((from) => ({
+				usedBy: from.usedBy.filter((c) => c !== consumer),
+			})),
+	}));
+	const add = (name: string, value: string, onremove: () => void) =>
+		list.push({
+			label: `${name}: ${value}`,
+			remove: `Remove ${name} filter`,
+			onremove,
+		});
+	if (createdBy) {
+		add('created by', createdBy, () =>
+			removeFilter(() => ({ createdBy: undefined })),
+		);
+	}
+	if (createdSince) {
+		add('created since', createdSince, () =>
+			removeFilter(() => ({ createdSince: undefined })),
+		);
+	}
+	if (updatedSince) {
+		add('updated since', updatedSince, () =>
+			removeFilter(() => ({ updatedSince: undefined })),
+		);
+	}
+	if (activeTag) add('tag', activeTag, () => (selectedTag = null));
+	if (query) {
+		list.push({
+			label: `\u201c${query}\u201d`,
+			remove: 'Remove text filter',
+			onremove: () => (query = ''),
+		});
+	}
+
+	return list;
+});
+const summary = $derived(
+	chips.length > 0
+		? countLabel(filteredObjects.length, 'secret', data.total)
+		: countLabel(filteredObjects.length, 'secret'),
+);
 
 // Which card's copy button is showing its "Copied" state, and the timer
 // that reverts it. One slot, so a newer copy replaces an older one.
@@ -470,9 +540,8 @@ function openConsumers(object: ObjectMetadata) {
 	<!-- Only this row stays stuck (#1245). app.css pads the scroll by its height,
 		so nothing focused hides under it. -->
 	<div data-sticky-search class="sticky top-0 z-10 flex gap-2 bg-background py-2">
-		<Input
-			type="search"
-			class="h-11 min-w-0 flex-1 compact:h-9"
+		<ClearableInput
+			wrapperClass="min-w-0 flex-1"
 			aria-label="Filter secrets"
 			placeholder="Filter by id or description"
 			bind:value={query}
@@ -561,6 +630,14 @@ function openConsumers(object: ObjectMetadata) {
 			</form>
 		{/if}
 	</div>
+
+	{#if data.objects.length > 0 || chips.length > 0}
+		<ResultCount
+			{summary}
+			{chips}
+			onclearall={chips.length > 0 ? clearFilters : undefined}
+		/>
+	{/if}
 
 	{#if data.objects.length === 0}
 		<p>No secrets stored yet.</p>

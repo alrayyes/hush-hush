@@ -70,6 +70,14 @@ func handleQueryAuditLog(s objectStore) http.HandlerFunc {
 			return
 		}
 
+		total, err := s.CountAuditLog(r.Context(), filter)
+		if err != nil {
+			writeInternalError(w, r, err)
+
+			return
+		}
+
+		w.Header().Set("X-Total-Count", strconv.Itoa(total))
 		writeJSON(w, http.StatusOK, auditLogEntriesFrom(rows))
 	}
 }

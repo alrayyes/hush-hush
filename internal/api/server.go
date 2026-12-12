@@ -55,6 +55,7 @@ type objectStore interface {
 	Ready(ctx context.Context) error
 	RecordAuditLog(ctx context.Context, objectID string, action store.AuditAction, caller, ip, actorType, actorID string, opts ...store.AuditOption) error
 	QueryAuditLog(ctx context.Context, filter store.AuditLogFilter) ([]store.AuditLogEntry, error)
+	CountAuditLog(ctx context.Context, filter store.AuditLogFilter) (int, error)
 	QueryAuditLogFilterOptions(ctx context.Context) (store.AuditLogFilterOptions, error)
 	AuthenticateWriteToken(ctx context.Context, token string) (id string, valid bool, err error)
 	CreateWriteToken(ctx context.Context, description string, ttl time.Duration, owner string) (store.WriteToken, string, error)
