@@ -676,3 +676,19 @@ func TestRenameConsumerMergeKeepsTheTargetsOwnPublicKey(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, store.ConsumerEntry{Name: "new", SecretCount: 2, PublicKey: "age1new"}, entry)
 }
+
+func TestListObjectsFiltersBySlugKeepingEveryVariant(t *testing.T) {
+	t.Parallel()
+
+	s := openTestStore(t)
+	ctx := context.Background()
+	require.NoError(t, s.CreateObject(ctx, "release_token", []byte("v"), []string{"homelab"}, "", ""))
+	require.NoError(t, s.CreateObject(ctx, "release_token", []byte("v"), []string{"ci"}, "", ""))
+	require.NoError(t, s.CreateObject(ctx, "release_token_old", []byte("v"), []string{"ci"}, "", ""))
+
+	objs, err := s.ListObjects(ctx, store.ObjectFilter{Slug: "release_token"})
+	require.NoError(t, err)
+	require.Len(t, objs, 2)
+	require.Equal(t, "release_token", objs[0].Slug)
+	require.Equal(t, "release_token", objs[1].Slug)
+}

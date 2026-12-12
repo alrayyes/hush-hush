@@ -159,8 +159,9 @@ asks for.
 
 #### Secret detail
 
-The sealed ciphertext, the CLI command to fetch it, its authorised
-consumers and recent activity.
+One secret's description, tags, consumers and dates, the CLI command to fetch
+it and its recent activity. Copy its name or edit it from the header. The menu
+beside them views or copies the sealed value and deletes the secret.
 
 #### Consumers
 

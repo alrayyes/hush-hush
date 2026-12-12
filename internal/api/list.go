@@ -9,13 +9,14 @@ import (
 
 // handleListObjects returns every stored object's metadata (slug, used_by,
 // description - never the sealed value, and never the internal id), optionally
-// narrowed to objects whose used_by lineage includes a given consumer.
+// narrowed to one slug, or to objects whose used_by lineage includes a given
+// consumer.
 // Gated by a write token, unlike every other read path: listing needs no
 // slug the caller already holds, so it's a new capability rather than
 // something a slug-scoped read already implicitly grants.
 func handleListObjects(s objectStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		filter := store.ObjectFilter{UsedBy: r.URL.Query().Get("used_by")}
+		filter := store.ObjectFilter{Slug: r.URL.Query().Get("slug"), UsedBy: r.URL.Query().Get("used_by")}
 
 		tags := r.URL.Query()["tag"]
 		if len(tags) > maxTagsPerObject {

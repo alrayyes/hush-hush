@@ -1,8 +1,8 @@
 import {
 	ApiError,
 	getObjectValue,
-	listConsumerDirectory,
-	listObjects,
+	getOwnerIdentity,
+	listVariants,
 	queryAuditLog,
 } from '#lib/api.js';
 import type { PageLoad } from './$types';
@@ -13,11 +13,11 @@ export const load: PageLoad = async ({ depends, params, url }) => {
 	depends('app:objects');
 
 	const slug = params.slug;
-	const [objects, directory] = await Promise.all([
-		listObjects(),
-		listConsumerDirectory(),
+	const [variants, ownerPublicKey] = await Promise.all([
+		listVariants(slug),
+		// What the edit dialog can seal a readable copy to.
+		getOwnerIdentity(),
 	]);
-	const variants = objects.filter((o) => o.slug === slug);
 
 	// A name can hold several variants (ADR 33), and the API won't pick one
 	// for a session. Without ?id= there is nothing to show but the choice.
@@ -37,8 +37,6 @@ export const load: PageLoad = async ({ depends, params, url }) => {
 	if (!variant) {
 		return { slug, notFound: true as const };
 	}
-	const usedBy = variant.used_by ?? [];
-
 	// Awaited before the value is fetched so this page's own read isn't
 	// one of the entries it shows. A name's entries are about the name, so
 	// with several variants a wider window is read and narrowed to this
@@ -53,6 +51,8 @@ export const load: PageLoad = async ({ depends, params, url }) => {
 		? entries.filter((e) => e.variant_id === variant.id).slice(0, 3)
 		: entries;
 
+	// Fetched up front although the page doesn't show it: "Copy sealed value"
+	// has to write to the clipboard inside the click, with no request first.
 	let value: string;
 	try {
 		value = await getObjectValue(slug, variant.id);
@@ -67,12 +67,10 @@ export const load: PageLoad = async ({ depends, params, url }) => {
 		slug,
 		notFound: false as const,
 		chooseVariant: false as const,
-		id: variant.id,
+		object: variant,
+		variantCount: variants.length,
+		ownerPublicKey,
 		value,
 		events,
-		consumers: usedBy.map((name) => ({
-			name,
-			publicKey: directory.find((c) => c.name === name)?.public_key,
-		})),
 	};
 };

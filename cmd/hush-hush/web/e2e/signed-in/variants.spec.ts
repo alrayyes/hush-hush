@@ -110,13 +110,21 @@ test('one name holds a value per consumer, and each is edited, created and delet
 		await expect(variantRows).toHaveCount(3);
 
 		// Inspect opens one variant's own page, with its own consumers.
+		// Its page asks for this name only (#1260).
+		const listed: Promise<{ slug: string }[]>[] = [];
+		page.on('response', (res) => {
+			if (new URL(res.url()).pathname === '/objects') {
+				listed.push(res.json());
+			}
+		});
 		await variantD.getByRole('link', { name: 'Inspect' }).click();
 		await page.waitForURL(/\/secrets\/release_token\?id=[0-9a-f-]{36}$/);
-		const variantConsumers = page.getByRole('region', {
-			name: 'Authorized consumers',
-		});
-		await expect(variantConsumers.getByRole('listitem')).toHaveCount(1);
-		await expect(variantConsumers).toContainText('consumer_d');
+		const variantConsumers = page
+			.getByRole('group', { name: 'Details' })
+			.getByRole('link', { name: /^consumer_/ });
+		await expect(variantConsumers).toHaveText(['consumer_d']);
+		const names = (await Promise.all(listed)).flat().map((o) => o.slug);
+		expect(new Set(names)).toEqual(new Set(['release_token']));
 		const variantDetailResults = await new AxeBuilder({ page })
 			.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
 			.analyze();

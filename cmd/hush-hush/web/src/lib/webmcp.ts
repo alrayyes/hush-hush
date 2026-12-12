@@ -8,9 +8,10 @@
 // already uses - no new backend endpoint, no path to a secret's sealed
 // value (getObjectValue is never called from here).
 
-import { listObjects, type ObjectMetadata } from './api';
+import { listObjects, listVariants, type ObjectMetadata } from './api';
 
 interface ListObjectsInput {
+	slug?: string;
 	used_by?: string;
 }
 
@@ -31,6 +32,11 @@ export async function registerWebMCPTools(): Promise<void> {
 		inputSchema: {
 			type: 'object',
 			properties: {
+				slug: {
+					type: 'string',
+					description:
+						'Restrict to the objects with exactly this slug, every variant of it.',
+				},
 				used_by: {
 					type: 'string',
 					description:
@@ -39,7 +45,11 @@ export async function registerWebMCPTools(): Promise<void> {
 			},
 		},
 		execute: (input) =>
-			withToolErrors('list_objects', () => listObjects(input?.used_by)),
+			withToolErrors('list_objects', () =>
+				input?.slug
+					? listVariants(input.slug, input.used_by)
+					: listObjects(input?.used_by),
+			),
 	});
 
 	await modelContext.registerTool<GetObjectMetadataInput, ObjectMetadata>({
@@ -55,8 +65,8 @@ export async function registerWebMCPTools(): Promise<void> {
 		},
 		execute: (input) =>
 			withToolErrors('get_object_metadata', async () => {
-				const objects = await listObjects();
-				const found = objects.find((object) => object.slug === input.slug);
+				// The server ignores an empty slug filter and would list everything.
+				const [found] = input.slug ? await listVariants(input.slug) : [];
 				if (!found) {
 					throw new Error(`unknown object: ${input.slug}`);
 				}
