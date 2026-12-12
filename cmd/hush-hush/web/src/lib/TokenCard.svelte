@@ -1,8 +1,9 @@
 <script lang="ts">
+import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 import type { TokenAction, TokenStatus } from '#lib/api.js';
 import { Button } from '#lib/components/ui/button/index.js';
 import { formatDate, formatTimestamp } from '#lib/datetime.js';
-import { tokenIsDead, tokenRemaining } from '#lib/tokens.js';
+import { expiryWarning, tokenIsDead, tokenRemaining } from '#lib/tokens.js';
 
 // One token as a card, for the below-md list on the Settings page
 // (alrayyes/hush-hush#484). Bearer and consumer tokens share the shape
@@ -35,11 +36,12 @@ let {
 	onpurge: () => void;
 } = $props();
 
-const remaining = $derived(tokenRemaining(token));
+const warning = $derived(expiryWarning(token));
+const remaining = $derived(warning ?? tokenRemaining(token));
 const badgeClass = $derived(
 	tokenIsDead(token)
 		? 'border-error text-error'
-		: remaining.endsWith('m left') || remaining.endsWith('h left')
+		: warning
 			? 'border-warning text-warning'
 			: 'border-border text-text-muted',
 );
@@ -51,8 +53,11 @@ const badgeClass = $derived(
 		{#if remaining}
 			<span
 				data-testid="ttl-badge"
-				class="shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold {badgeClass}"
+				class="inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold {badgeClass}"
 			>
+				{#if warning}
+					<TriangleAlertIcon aria-hidden="true" class="size-3.5" />
+				{/if}
 				{remaining}
 			</span>
 		{/if}

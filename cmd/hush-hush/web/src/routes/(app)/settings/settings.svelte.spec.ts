@@ -1037,3 +1037,74 @@ test('opening the page on the third tab scrolls that tab into view', async () =>
 	await expect.poll(() => scroll.mock.contexts).toContain(third);
 	scroll.mockRestore();
 });
+
+// alrayyes/hush-hush#1251: warn from 30 days out, and count on the tab.
+const inDays = (days: number) =>
+	new Date(Date.now() + days * 86_400_000 + 3_600_000).toISOString();
+const active = {
+	status: 'active',
+	allowed_actions: ['rotate', 'revoke'],
+} satisfies Partial<TokenMetadata>;
+const expiryData = {
+	...data,
+	tokens: [
+		token({ ...active, id: 's', description: 'soon', expires_at: inDays(25) }),
+		token({ ...active, id: 'f', description: 'far', expires_at: inDays(60) }),
+		expired,
+	],
+	consumerTokens: [
+		consumerToken({
+			...active,
+			id: '1111111111111111',
+			description: 'soon read',
+			expires_at: inDays(3),
+		}),
+		consumerToken({
+			...active,
+			id: '2222222222222222',
+			description: 'sooner read',
+			expires_at: inDays(2),
+		}),
+	],
+};
+
+test.each([
+	['tokens', /soon/, 'Expires in 25 days'],
+	['consumer-tokens', /soon read/, 'Expires in 3 days'],
+])('the %s table warns with an icon and words', async (name, text, words) => {
+	showTab(name);
+	const screen = await render(Settings, { data: expiryData });
+	const warning = row(screen, text).getByText(words);
+
+	await expect.element(warning).toBeVisible();
+	expect(warning.element().querySelector('svg')).not.toBeNull();
+});
+
+const textOf = (locator: { element: () => Element }) => () =>
+	locator.element().textContent;
+
+test('a token with more than 30 days has no warning', async () => {
+	showTab('tokens');
+	const screen = await render(Settings, { data: expiryData });
+	const far = row(screen, /far/);
+
+	await expect.poll(textOf(far)).toContain('60d left');
+	expect(far.element().textContent).not.toContain('Expires in');
+});
+
+test('each token tab says how many of its tokens are expiring', async () => {
+	const screen = await render(Settings, { data: expiryData });
+	const tab = (name: RegExp) => textOf(screen.getByRole('tab', { name }));
+
+	await expect.poll(tab(/^Bearer tokens/)).toContain('1 expiring');
+	await expect.poll(tab(/^Consumer tokens/)).toContain('2 expiring');
+	expect(tab(/^Passkeys/)()).not.toContain('expiring');
+});
+
+test('a tab with nothing expiring has no count', async () => {
+	const screen = await render(Settings, { data });
+	const tab = screen.getByRole('tab', { name: /^Bearer tokens/ });
+
+	await expect.poll(textOf(tab)).toContain('Bearer tokens');
+	expect(tab.element().textContent).not.toContain('expiring');
+});

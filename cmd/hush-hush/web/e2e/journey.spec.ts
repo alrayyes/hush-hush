@@ -1305,7 +1305,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 			description: { pattern: /deploy read token for ci-runner/ },
 			'created and expires': { pattern: TIMESTAMP, times: 2 },
 			'last used': { pattern: /never/ },
-			'time left': { pattern: /\d+d left/ },
+			'time left': { pattern: /Expires in \d+ days/ },
 			'token id': { pattern: /ID [0-9a-f]{16}/ },
 		},
 	});
@@ -1324,7 +1324,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	await expect(consumerTokenCard).toBeVisible();
 	await expect(consumerTokenCard).not.toContainText('Active');
 	await expect(consumerTokenCard.getByTestId('ttl-badge')).toHaveText(
-		/^(29|30)d left$/,
+		/Expires in (29|30) days$/,
 	);
 	const rotateBox = await consumerTokenCard
 		.getByRole('button', { name: 'Rotate' })
