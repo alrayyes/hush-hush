@@ -241,14 +241,14 @@ function clearFilters() {
 }
 
 // The filters as chips beside the count, each removable on its own.
-function removeFilter(change: Partial<ObjectFilters>) {
+function removeFilter(change: (from: ObjectFilters) => Partial<ObjectFilters>) {
 	// A removal still loading is where the next one starts from.
 	const to = navigating.to?.url;
 	const current =
 		to?.pathname === page.url.pathname
 			? parseObjectFilters(to.searchParams)
 			: data.filters;
-	const next: ObjectFilters = { ...current, ...change };
+	const next: ObjectFilters = { ...current, ...change(current) };
 	filterUsedBy = [...next.usedBy];
 	filterCreatedBy = next.createdBy ?? '';
 	filterCreatedSince = next.createdSince ?? '';
@@ -262,7 +262,9 @@ const chips = $derived.by(() => {
 		label: `used by: ${consumer}`,
 		remove: `Remove used by filter ${consumer}`,
 		onremove: () =>
-			removeFilter({ usedBy: usedBy.filter((c) => c !== consumer) }),
+			removeFilter((from) => ({
+				usedBy: from.usedBy.filter((c) => c !== consumer),
+			})),
 	}));
 	const add = (name: string, value: string, onremove: () => void) =>
 		list.push({
@@ -271,16 +273,18 @@ const chips = $derived.by(() => {
 			onremove,
 		});
 	if (createdBy) {
-		add('created by', createdBy, () => removeFilter({ createdBy: undefined }));
+		add('created by', createdBy, () =>
+			removeFilter(() => ({ createdBy: undefined })),
+		);
 	}
 	if (createdSince) {
 		add('created since', createdSince, () =>
-			removeFilter({ createdSince: undefined }),
+			removeFilter(() => ({ createdSince: undefined })),
 		);
 	}
 	if (updatedSince) {
 		add('updated since', updatedSince, () =>
-			removeFilter({ updatedSince: undefined }),
+			removeFilter(() => ({ updatedSince: undefined })),
 		);
 	}
 	if (activeTag) add('tag', activeTag, () => (selectedTag = null));

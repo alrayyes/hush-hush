@@ -1148,3 +1148,19 @@ test('removing a chip builds on a navigation still under way', async () => {
 
 	expect(router.goto.mock.calls.at(-1)?.[0]).toBe('/');
 });
+
+test('two used-by chips removed before the reload lands both stay gone', async () => {
+	router.url = new URL('http://localhost/?used_by=a%2Fone&used_by=b%2Ftwo');
+	router.navigating.to = {
+		url: new URL('http://localhost/?used_by=b%2Ftwo'),
+	};
+	const screen = await render(Overview, {
+		data: { ...data, filters: { usedBy: ['a/one', 'b/two'] } },
+	});
+
+	await screen
+		.getByRole('button', { name: 'Remove used by filter b/two' })
+		.click();
+
+	expect(router.goto.mock.calls.at(-1)?.[0]).toBe('/');
+});
