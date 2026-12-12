@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.4.0](https://github.com/alrayyes/hush-hush/compare/v4.3.0...v4.4.0) (2026-12-12)
+
+
+### Features
+
+* **web:** put the details first in the edit dialog ([#1311](https://github.com/alrayyes/hush-hush/issues/1311)) ([ef070b0](https://github.com/alrayyes/hush-hush/commit/ef070b07a8c7d94bad46d386ed876a4406ab0209))
+
 ## [4.3.0](https://github.com/alrayyes/hush-hush/compare/v4.2.2...v4.3.0) (2026-12-12)
 
 
