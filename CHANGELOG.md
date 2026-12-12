@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.2.2](https://github.com/alrayyes/hush-hush/compare/v4.2.1...v4.2.2) (2026-12-12)
+
+
+### Bug Fixes
+
+* **web:** size the Secrets and Consumers table buttons for touch ([#1306](https://github.com/alrayyes/hush-hush/issues/1306)) ([b5dad71](https://github.com/alrayyes/hush-hush/commit/b5dad719ad06a524459cce2be54e52624112aa2e))
+
 ## [4.2.1](https://github.com/alrayyes/hush-hush/compare/v4.2.0...v4.2.1) (2026-12-12)
 
 
