@@ -46,8 +46,8 @@ const (
 )
 
 // handleQueryAuditLog returns one page of audit log entries matching the
-// given filters, oldest first unless sort or order say otherwise. It names who fetched what, so it takes a
-// session or a write token (ADR 40).
+// given filters, oldest first unless sort or order say otherwise. It names who
+// fetched what, so it takes a session or a write token (ADR 40).
 func handleQueryAuditLog(s objectStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		filter, err := auditLogFilterFrom(r.URL.Query())

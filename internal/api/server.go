@@ -91,8 +91,8 @@ type objectStore interface {
 
 // NewMux wires the handlers registered against api/openapi.yaml. Every
 // create, update, and delete call is checked against s's issued write
-// tokens (alrayyes/hush-hush#72) - reads need no authorization, per the
-// settled v1 design (openspec/changes/secrets-object-store/design.md).
+// tokens (alrayyes/hush-hush#72). Reading an object, listing and the audit
+// log take a credential too (ADR 24, ADR 40).
 //
 // publicURL is the server's own PUBLIC_URL config, used only to derive
 // the WebAuthn relying party's RPID/RPOrigins (design.md's "Relying party
