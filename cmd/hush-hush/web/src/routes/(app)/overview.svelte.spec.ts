@@ -1253,3 +1253,56 @@ test('Delete on a filtered list still says it removes one variant', async () => 
 		.element(screen.getByRole('button', { name: 'Delete variant' }))
 		.toBeVisible();
 });
+
+// alrayyes/hush-hush#1256
+const consumerView = {
+	...data,
+	filters: { usedBy: ['acme/web'], from: '/consumers?q=acme&sort=tokens' },
+};
+
+test('the consumer view names the consumer, links back and closes Filters', async () => {
+	const screen = await render(Overview, { data: consumerView });
+
+	await expect
+		.element(screen.getByRole('heading', { level: 1 }))
+		.toHaveTextContent('Secrets for acme/web');
+	await expect
+		.element(screen.getByRole('link', { name: '← Consumers' }))
+		.toHaveAttribute('href', '/consumers?q=acme&sort=tokens');
+	await expect
+		.element(screen.getByRole('button', { name: /^Filters/ }))
+		.toHaveAttribute('aria-expanded', 'false');
+});
+
+test('a plain used_by address is still the Secrets page', async () => {
+	const screen = await render(Overview, {
+		data: { ...data, filters: { usedBy: ['acme/web'] } },
+	});
+
+	await expect
+		.element(screen.getByRole('heading', { level: 1 }))
+		.toHaveTextContent('Secrets');
+	expect(screen.container.textContent).not.toContain('Secrets for');
+	await expect
+		.element(screen.getByRole('button', { name: /^Filters/ }))
+		.toHaveAttribute('aria-expanded', 'true');
+});
+
+test('Apply keeps the consumer view while its consumer is the one filtered', async () => {
+	const screen = await render(Overview, { data: consumerView });
+
+	await screen.getByRole('button', { name: /^Filters/ }).click();
+	await screen.getByRole('button', { name: 'Apply filters' }).click();
+
+	expect(router.goto.mock.calls.at(-1)?.[0]).toBe(
+		'/?used_by=acme%2Fweb&from=%2Fconsumers%3Fq%3Dacme%26sort%3Dtokens',
+	);
+});
+
+test('the consumer view titles the tab after the consumer', async () => {
+	await render(Overview, { data: consumerView });
+
+	await expect
+		.poll(() => document.title)
+		.toBe('Secrets for acme/web - hush-hush');
+});

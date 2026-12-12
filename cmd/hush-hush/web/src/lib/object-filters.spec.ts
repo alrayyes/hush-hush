@@ -190,3 +190,36 @@ describe('objectFiltersToSearch with a sort', () => {
 		).toBe('?used_by=a&page=2&sort=updated&order=desc');
 	});
 });
+
+// alrayyes/hush-hush#1256: the consumer view is one consumer's filter plus the
+// directory address to go back to.
+describe('the consumer view', () => {
+	const view = 'used_by=ci&from=%2Fconsumers%3Fq%3Dc';
+
+	it('is read from the address and written back', () => {
+		const filters = parseObjectFilters(new URLSearchParams(view));
+
+		expect(filters.from).toBe('/consumers?q=c');
+		expect(objectFiltersToSearch(filters)).toBe(`?${view}`);
+	});
+
+	it.each([
+		'https://evil.example/consumers',
+		'//evil.example',
+		'/consumers-elsewhere',
+		'/settings',
+	])('ignores a from of %s', (from) => {
+		const params = new URLSearchParams({ used_by: 'ci', from });
+
+		expect(parseObjectFilters(params).from).toBeUndefined();
+	});
+
+	it.each(['', 'used_by=a&used_by=b&'])(
+		'needs exactly one consumer (%s)',
+		(used) => {
+			const params = new URLSearchParams(`${used}from=%2Fconsumers`);
+
+			expect(parseObjectFilters(params).from).toBeUndefined();
+		},
+	);
+});
