@@ -7,8 +7,8 @@ and `openspec/changes/web-ui/` for the full design.
 
 ## Requirements
 
-- [bun](https://bun.sh) 1.3.x (pinned via `packageManager` in
-  `package.json` - see `rules/javascript.md`'s note on why not 1.4 yet)
+- [bun](https://bun.sh) 1.4.x (pinned via `packageManager` in
+  `package.json`)
 - A running `hush-hush` server to develop against - `go run ./cmd/hush-hush`
   from the repo root, with `PUBLIC_URL` set
 

@@ -1,18 +1,18 @@
 # Hush Hush
 
-> A standalone secrets object store: a writer only ever needs the service's
-> public key to add or rotate a value, and a consumer only ever needs an
-> object id to fetch it. Public-key encryption (age) end to end - the
-> server stores and serves sealed ciphertext and never computes or returns
-> plaintext.
+> A standalone secrets object store: a writer needs a write token and the
+> consumers' public keys to seal a value, and a consumer decrypts with its own
+> private key. Public-key encryption (age) end to end - the server stores and
+> serves sealed ciphertext and never computes or returns plaintext.
 
-v1's read path is deliberately flat: fetching an object's ciphertext needs
-no authorization, only its id. The confidentiality boundary is entirely
-"who holds a matching private key" - every fetch is recorded to the audit
-log instead. Writes (create, update, delete) are gated by a bearer token.
-`POST /mcp` serves the same five operations over the Model Context
-Protocol's Streamable HTTP transport, for an agent that needs to read or
-write a secret as one step in a larger task.
+Fetching an object's ciphertext needs a credential: a write bearer token, a
+web-UI session, or a consumer read token scoped to that object's recorded
+consumers. Confidentiality still comes from who holds a matching age private
+key, and every fetch is recorded in the audit log. Writes (create, update,
+delete) need a bearer token or a web-UI session. `POST /mcp` serves the object,
+consumer, consumer-token and audit operations as tools over the Model Context Protocol's Streamable HTTP
+transport, for an agent that reads or writes a secret as one step in a larger
+task.
 
 This file covers `/docs/api/` - the rendered API reference - not the rest
 of the `alrayyes/hush-hush` repo or its web UI.
@@ -20,7 +20,7 @@ of the `alrayyes/hush-hush` repo or its web UI.
 ## Docs
 
 - [API reference](https://alrayyes.github.io/hush-hush/docs/api/): the
-  Stoplight Elements rendering of the OpenAPI contract below - browsable
+  Scalar rendering of the OpenAPI contract below - browsable
   endpoint list, request/response schemas, and examples.
 - [OpenAPI spec](https://alrayyes.github.io/hush-hush/api/openapi.yaml): the
   machine-readable contract itself - endpoints, schemas, and auth
@@ -44,5 +44,4 @@ of the `alrayyes/hush-hush` repo or its web UI.
 - [hush-hush-php](https://github.com/alrayyes/hush-hush-php): the same,
   generated for PHP.
 - [hush-hush-cli](https://github.com/alrayyes/hush-hush-cli): the
-  command-line client (`inject`, `get`, `update`, `delete`) built on this
-  API.
+  command-line client built on this API.

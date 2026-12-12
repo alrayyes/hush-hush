@@ -6,9 +6,9 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/alrayyes/hush-hush.svg)](https://pkg.go.dev/github.com/alrayyes/hush-hush)
 [![licence](https://img.shields.io/badge/licence-GPL--3.0-blue)](LICENSE)
 
-A lightweight, standalone secrets object store: a writer only ever needs the
-service's public key to add or rotate a value, and a consumer only ever
-needs an object's slug to fetch it. Public-key encryption
+A lightweight, standalone secrets object store: a writer needs a write token
+and the consumers' public keys to seal a value, and a consumer needs a read
+token and its own private key. Public-key encryption
 ([age](https://github.com/FiloSottile/age)) end to end - the server stores
 and serves sealed ciphertext and never computes or returns plaintext.
 
@@ -21,7 +21,7 @@ storage backend, and more), is in [`ARCHITECTURE.md`](ARCHITECTURE.md) and
 
 - **Go 1.27 or newer** to build from source, or **Docker** to run the
   published image instead - see [Docker](#docker) below.
-- **bun 1.3.x**, only to build from source - the embedded web UI's own
+- **bun 1.4.x**, only to build from source - the embedded web UI's own
   frontend toolchain, documented in
   [`cmd/hush-hush/web`'s own README](cmd/hush-hush/web/README.md).
   Docker builds it for you; a published image needs nothing extra.

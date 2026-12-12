@@ -30,6 +30,20 @@ bun run format:check               # bun run lint:md, lint:api, lint:prose, lint
 
 Full list and what each one does: [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Test tiers
+
+- **Go unit and handler tests**: `go test ./...`, which also replays the fuzz
+  seeds.
+- **Container integration**: `go test -tags=integration ./integration/... -v`.
+- **Pact provider verification**:
+  `go test -tags=pact ./internal/api/... -run TestPactProviderVerification -v`.
+- **Web unit and component tests** (`vitest`), in `cmd/hush-hush/web`:
+  `bun run test`.
+- **Web journeys** (Playwright with axe-core), in `cmd/hush-hush/web`:
+  `bun run test:e2e`.
+
+[CONTRIBUTING.md](CONTRIBUTING.md) says what each needs.
+
 ## Gotchas
 
 - **Branch protection on `main`** requires a pull request before merging

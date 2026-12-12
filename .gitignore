@@ -6,6 +6,11 @@
 coverage.out
 
 node_modules/
+# The Vale styles the pinned image supplies, and vale sync's marker. The
+# project's own vocabulary under styles/config stays tracked.
+styles/Google/
+styles/proselint/
+styles/.synced-packages
 .bun-cache/
 
 # Written by the release job, not by hand.
