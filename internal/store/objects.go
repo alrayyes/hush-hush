@@ -404,6 +404,9 @@ func (s *Store) usedByFor(ctx context.Context, id string) ([]string, error) {
 // ObjectFilter narrows a ListObjects call. The zero value matches every
 // stored object.
 type ObjectFilter struct {
+	// Slug restricts the result to the objects with exactly this slug, every
+	// variant of it. Empty means no restriction.
+	Slug string
 	// UsedBy restricts the result to objects whose recorded used_by
 	// lineage includes this consumer. Empty means no restriction.
 	UsedBy string
@@ -429,6 +432,11 @@ func (s *Store) ListObjects(ctx context.Context, filter ObjectFilter) ([]Object,
 
 		conds = append(conds, `u.consumer = ?`)
 		args = append(args, filter.UsedBy)
+	}
+
+	if filter.Slug != "" {
+		conds = append(conds, `o.slug = ?`)
+		args = append(args, filter.Slug)
 	}
 
 	// One fixed-text EXISTS per tag - values only ever travel through args.

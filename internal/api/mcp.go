@@ -155,8 +155,9 @@ type mcpDeleteOutput struct {
 }
 
 // mcpListInput is the "list" tool's input, mirroring GET /objects's
-// used_by query parameter.
+// slug, used_by and tag query parameters.
 type mcpListInput struct {
+	Slug   string `json:"slug,omitempty" jsonschema:"restrict to the objects with exactly this slug, every variant of it"`
 	UsedBy string `json:"used_by,omitempty" jsonschema:"restrict to objects whose recorded used_by lineage includes this consumer"`
 	Tag    string `json:"tag,omitempty" jsonschema:"restrict to objects carrying this tag"`
 	// Limit and Offset page the result like GET /objects does. They're pointers
@@ -496,7 +497,7 @@ func mcpDelete(s objectStore, caller, sourceIP, actorType, actorID string) mcp.T
 // specific object are.
 func mcpList(s objectStore) mcp.ToolHandlerFor[mcpListInput, []ObjectMetadata] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in mcpListInput) (*mcp.CallToolResult, []ObjectMetadata, error) {
-		filter := store.ObjectFilter{UsedBy: in.UsedBy}
+		filter := store.ObjectFilter{Slug: in.Slug, UsedBy: in.UsedBy}
 
 		if in.Tag != "" {
 			tag, err := normaliseTag(in.Tag)

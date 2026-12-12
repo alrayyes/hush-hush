@@ -7,14 +7,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, type ObjectMetadata } from './api';
 
-const { listObjects } = vi.hoisted(() => ({
+const { listObjects, listVariants } = vi.hoisted(() => ({
 	listObjects: vi.fn(),
+	listVariants: vi.fn(),
 }));
 
 vi.mock('./api', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('./api')>();
 
-	return { ...actual, listObjects };
+	return { ...actual, listObjects, listVariants };
 });
 
 afterEach(() => {
@@ -68,6 +69,23 @@ describe('the list_objects tool', () => {
 		expect(result).toEqual(objects);
 	});
 
+	it('asks for one name when the caller gives a slug', async () => {
+		const registerTool = vi.fn().mockResolvedValue(undefined);
+		document.modelContext = { registerTool };
+		listVariants.mockResolvedValue([]);
+
+		const { registerWebMCPTools } = await import('./webmcp');
+		await registerWebMCPTools();
+
+		const listTool = registerTool.mock.calls.find(
+			([tool]) => tool.name === 'list_objects',
+		)?.[0];
+		await listTool.execute({ slug: 'a' });
+
+		expect(listVariants).toHaveBeenCalledWith('a', undefined);
+		expect(listObjects).not.toHaveBeenCalled();
+	});
+
 	it('surfaces an ApiError as a clear Error', async () => {
 		const registerTool = vi.fn().mockResolvedValue(undefined);
 		document.modelContext = { registerTool };
@@ -89,7 +107,27 @@ describe('the list_objects tool', () => {
 });
 
 describe('the get_object_metadata tool', () => {
-	it('resolves one object by slug from the full list', async () => {
+	// The server ignores an empty slug filter, so asking with one would answer
+	// with whichever secret comes first.
+	it('treats an empty slug as unknown without asking', async () => {
+		const registerTool = vi.fn().mockResolvedValue(undefined);
+		document.modelContext = { registerTool };
+		listVariants.mockReset();
+		listVariants.mockResolvedValue([
+			{ id: uuid(3), slug: 'someone_else', tags: [] },
+		]);
+
+		const { registerWebMCPTools } = await import('./webmcp');
+		await registerWebMCPTools();
+		const tool = registerTool.mock.calls.find(
+			([t]) => t.name === 'get_object_metadata',
+		)?.[0];
+
+		await expect(tool.execute({ slug: '' })).rejects.toThrow('unknown object');
+		expect(listVariants).not.toHaveBeenCalled();
+	});
+
+	it('resolves one object by slug asking for that name only', async () => {
 		const registerTool = vi.fn().mockResolvedValue(undefined);
 		document.modelContext = { registerTool };
 		const objects: ObjectMetadata[] = [
@@ -99,9 +137,8 @@ describe('the get_object_metadata tool', () => {
 				description: 'prod deploy webhook',
 				tags: [],
 			},
-			{ id: uuid(3), slug: 'other', tags: [] },
 		];
-		listObjects.mockResolvedValue(objects);
+		listVariants.mockResolvedValue(objects);
 
 		const { registerWebMCPTools } = await import('./webmcp');
 		await registerWebMCPTools();
@@ -113,14 +150,15 @@ describe('the get_object_metadata tool', () => {
 			slug: 'mattermost_deploy_webhook',
 		});
 
-		expect(listObjects).toHaveBeenCalledWith();
+		expect(listVariants).toHaveBeenCalledWith('mattermost_deploy_webhook');
+		expect(listObjects).not.toHaveBeenCalled();
 		expect(result).toEqual(objects[0]);
 	});
 
 	it('throws a clear error for an unknown slug', async () => {
 		const registerTool = vi.fn().mockResolvedValue(undefined);
 		document.modelContext = { registerTool };
-		listObjects.mockResolvedValue([]);
+		listVariants.mockResolvedValue([]);
 
 		const { registerWebMCPTools } = await import('./webmcp');
 		await registerWebMCPTools();

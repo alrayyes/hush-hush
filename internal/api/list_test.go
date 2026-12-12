@@ -122,3 +122,26 @@ func TestListObjectsOmitsActorsForAnObjectWithNoAuditEntries(t *testing.T) {
 	require.NotContains(t, rec.Body.String(), "created_by")
 	require.Contains(t, rec.Body.String(), "created_at")
 }
+
+func TestListObjectsFiltersBySlugReturningNoOtherName(t *testing.T) {
+	t.Parallel()
+
+	mux, s := newTestMux(t)
+	require.NoError(t, s.CreateObject(context.Background(), "release_token", []byte("v"), []string{"homelab"}, "", ""))
+	require.NoError(t, s.CreateObject(context.Background(), "release_token", []byte("v"), []string{"ci"}, "", ""))
+	require.NoError(t, s.CreateObject(context.Background(), "release_token_old", []byte("v"), []string{"ci"}, "", ""))
+
+	req := httptest.NewRequest(http.MethodGet, "/objects?slug=release_token", nil)
+	req.Header.Set("Authorization", "Bearer "+issueToken(t, s))
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, "2", rec.Header().Get("X-Total-Count"))
+
+	var body []hushhush.ObjectMetadata
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	require.Len(t, body, 2)
+	require.Equal(t, "release_token", body[0].Slug)
+	require.Equal(t, "release_token", body[1].Slug)
+}

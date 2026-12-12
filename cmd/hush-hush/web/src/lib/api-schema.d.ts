@@ -1688,6 +1688,11 @@ export interface operations {
     listObjects: {
         parameters: {
             query?: {
+                /**
+                 * @description Restrict to the objects with exactly this slug. A name can hold
+                 *     several variants, and every one of them is returned.
+                 */
+                slug?: components["schemas"]["ObjectSlug"];
                 /** @description Restrict to objects whose recorded used_by lineage includes this consumer. */
                 used_by?: string;
                 /**

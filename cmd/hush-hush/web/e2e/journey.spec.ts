@@ -468,28 +468,20 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		page.getByRole('heading', { name: 'mattermost_deploy_webhook' }),
 	).toBeVisible();
 
-	// The sealed ciphertext, base64, fetched for real.
-	const sealed = page.getByLabel('Sealed ciphertext (base64)');
-	await expect(sealed).not.toHaveValue('');
-	// The copy button, the CLI snippet and that a key is never shown whole
-	// are secret-detail.svelte.spec.ts's.
-	// The consumer recorded at creation, joined with its registered public
-	// key from the directory, truncated.
-	const consumersSection = page.getByRole('region', {
-		name: 'Authorized consumers',
-	});
-	await expect(consumersSection.getByRole('listitem')).toHaveCount(1);
-	await expect(consumersSection).toContainText('homelab');
-	await expect(consumersSection).toContainText(
-		`${homelabRecipient.slice(0, 10)}…${homelabRecipient.slice(-6)}`,
-	);
+	// What it is sealed for. The rest of the page's details, menu and delete
+	// are secret-page.spec.ts's and secret-detail.svelte.spec.ts's.
+	await expect(
+		page
+			.getByRole('group', { name: 'Details' })
+			.getByRole('link', { name: 'homelab' }),
+	).toBeVisible();
 
 	// At most three recent audit events, newest first. The secret has been
 	// created and nothing else yet, bar this page's own read.
-	const activity = page.getByRole('region', { name: 'Recent activity' });
-	const activityRows = activity.getByRole('listitem');
-	expect(await activityRows.count()).toBeGreaterThanOrEqual(1);
-	expect(await activityRows.count()).toBeLessThanOrEqual(3);
+	const activity = page.getByRole('table', { name: 'Recent activity' });
+	const activityRows = activity.getByRole('row');
+	expect(await activityRows.count()).toBeGreaterThanOrEqual(2);
+	expect(await activityRows.count()).toBeLessThanOrEqual(4);
 	await expect(activityRows.last()).toContainText('create');
 
 	const detailResults = await new AxeBuilder({ page })

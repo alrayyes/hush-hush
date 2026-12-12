@@ -1,49 +1,45 @@
 <script lang="ts">
+import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
+import { DropdownMenu } from 'bits-ui';
 import { onDestroy } from 'svelte';
-import { actorLabel } from '#lib/attribution.js';
-import ClearableInput from '#lib/ClearableInput.svelte';
+import { actorLabel, actorName } from '#lib/attribution.js';
+import ConsumerList from '#lib/ConsumerList.svelte';
 import { createCopier } from '#lib/clipboard.js';
-import { Button } from '#lib/components/ui/button/index.js';
-import { Textarea } from '#lib/components/ui/textarea/index.js';
+import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
+import * as Dialog from '#lib/components/ui/dialog/index.js';
+import * as Table from '#lib/components/ui/table/index.js';
 import {
-	CONSUMER_LIST_FILTER_MIN,
 	consumersHref,
-	filterConsumers,
-	truncateKey,
+	summariseConsumers,
+	variantLabel,
 } from '#lib/consumers.js';
+import DeleteSecretDialog from '#lib/DeleteSecretDialog.svelte';
 import { formatTimestamp } from '#lib/datetime.js';
-import ResultCount from '#lib/ResultCount.svelte';
+import EditSecretDialog from '#lib/EditSecretDialog.svelte';
+import ViewSealedDialog from '#lib/ViewSealedDialog.svelte';
+import { goto, invalidate } from '$app/navigation';
 import { page } from '$app/state';
 import type { PageData } from './$types';
 
 let { data }: { data: PageData } = $props();
 
-// Which copy button last succeeded; reset after COPIED_MS. A rejected
-// write leaves it unset so there's never a false "Copied".
-let copied = $state<'sealed' | 'command' | ''>('');
-const copier = createCopier<'sealed' | 'command'>(
-	(kind) => (copied = kind ?? ''),
+// The one variant on show, unless the page is a choice or a "not found".
+const secret = $derived(data.notFound || data.chooseVariant ? null : data);
+
+type Copied = 'name' | 'sealed' | 'command';
+// What was last copied, or failed to; both reset after COPIED_MS. A rejected
+// write never leaves a false "Copied".
+let copied = $state<Copied | null>(null);
+let copyFailed = $state<Copied | null>(null);
+const copier = createCopier<Copied>(
+	(kind) => (copied = kind),
+	(kind) => (copyFailed = kind),
 );
 onDestroy(copier.dispose);
 
-// A variant can have a hundred consumers: past a handful the section gets
-// a filter box and scrolls in its own box instead of lengthening the page.
-let consumerQuery = $state('');
-const visibleConsumers = $derived.by(() => {
-	if (data.notFound || data.chooseVariant) return [];
-	const names = new Set(
-		filterConsumers(
-			data.consumers.map((c) => c.name),
-			consumerQuery,
-		),
-	);
-
-	return data.consumers.filter((c) => names.has(c.name));
-});
-
-const byteSize = $derived(
-	data.notFound || data.chooseVariant ? 0 : atob(data.value).length,
-);
+const usedBy = $derived(secret?.object.used_by ?? []);
+const consumerSummary = $derived(summariseConsumers(usedBy));
+let consumersOpen = $state(false);
 
 const command = $derived(
 	[
@@ -52,11 +48,101 @@ const command = $derived(
 		`hush-hush-cli get ${data.slug} --identity-command "pass show hush-hush/identity"`,
 	].join('\n'),
 );
+
+let editDialog: EditSecretDialog | undefined = $state();
+let viewDialog: ViewSealedDialog | undefined = $state();
+let deleteDialog: DeleteSecretDialog | undefined = $state();
+
+const label = $derived(
+	secret ? variantLabel(secret.object.used_by, secret.variantCount) : '',
+);
+
+// A rename leaves this address pointing at nothing, so the page follows.
+async function saved(slug: string, id: string) {
+	if (slug !== data.slug) {
+		await goto(
+			`/secrets/${encodeURIComponent(slug)}?id=${encodeURIComponent(id)}`,
+			{ replace: true },
+		);
+		return;
+	}
+	await invalidate('app:objects');
+	await invalidate('app:consumers');
+}
+
+async function deleted() {
+	await goto('/', { replaceState: true });
+}
+
+const menuItem =
+	'flex min-h-11 cursor-pointer items-center rounded-md px-3 text-sm outline-none data-highlighted:bg-border-subtle';
 </script>
+
+<svelte:head>
+	<title>{data.slug} - hush-hush</title>
+</svelte:head>
 
 <main class="mx-auto my-8 max-w-280 px-4">
 	<a href="/" class="text-sm underline">← Secrets</a>
-	<h1 class="font-mono text-lg break-words">{data.slug}</h1>
+	<header class="mt-2 flex flex-wrap items-center justify-between gap-3">
+		<h1 class="min-w-0 font-mono break-all">{data.slug}</h1>
+		{#if secret}
+			<div class="flex flex-wrap gap-2">
+				<Button variant="outline" class="min-h-11 compact:min-h-9" onclick={() => copier.copy('name', data.slug)}>
+					{copied === 'name' ? 'Copied' : 'Copy name'}
+				</Button>
+				<Button
+					variant="outline"
+					class="min-h-11 compact:min-h-9"
+					onclick={() => editDialog?.open(secret.object, label)}
+				>
+					Edit
+				</Button>
+				<DropdownMenu.Root>
+					<DropdownMenu.Trigger
+						aria-label="More actions"
+						class={buttonVariants({ variant: 'outline', class: 'min-h-11 compact:min-h-9 min-w-11 compact:min-w-9' })}
+					>
+						<EllipsisIcon aria-hidden="true" />
+					</DropdownMenu.Trigger>
+					<DropdownMenu.Portal>
+						<DropdownMenu.Content
+							align="end"
+							sideOffset={4}
+							class="z-50 min-w-48 rounded-lg border border-border bg-bg p-1 shadow-md"
+						>
+							<DropdownMenu.Item
+								class={menuItem}
+								onSelect={() => viewDialog?.open(secret.object, label)}
+							>
+								View sealed value
+							</DropdownMenu.Item>
+							<DropdownMenu.Item
+								class={menuItem}
+								onSelect={() => copier.copy('sealed', secret.value)}
+							>
+								Copy sealed value
+							</DropdownMenu.Item>
+							<DropdownMenu.Separator class="my-1 h-px bg-border" />
+							<DropdownMenu.Item
+								class="{menuItem} text-error"
+								onSelect={() => deleteDialog?.open(secret.object, label)}
+							>
+								Delete…
+							</DropdownMenu.Item>
+						</DropdownMenu.Content>
+					</DropdownMenu.Portal>
+				</DropdownMenu.Root>
+			</div>
+		{/if}
+	</header>
+	<p role="status" class="m-0 text-sm text-text-muted">
+		{#if copied === 'sealed'}
+			Copied the sealed value.
+		{:else if copyFailed}
+			Couldn’t copy.
+		{/if}
+	</p>
 
 	{#if data.notFound}
 		<p role="alert">Secret not found.</p>
@@ -78,35 +164,73 @@ const command = $derived(
 			</ul>
 		</section>
 	{:else}
-		<section class="my-6 flex flex-col gap-2" aria-labelledby="sealed-heading">
-			<h2 id="sealed-heading">Sealed ciphertext</h2>
-			<Textarea
-				readonly
-				rows={6}
-				value={data.value}
-				aria-label="Sealed ciphertext (base64)"
-				class="font-mono text-xs"
-			/>
-			<div class="flex flex-wrap items-center gap-3">
-				<Button
-					variant="outline"
-					class="min-h-11 compact:min-h-9"
-					aria-label="Copy sealed ciphertext"
-					onclick={() => copier.copy('sealed', data.value)}
-				>
-					{copied === 'sealed' ? 'Copied' : 'Copy'}
-				</Button>
-				<span>{byteSize} bytes</span>
-			</div>
-			<p>
-				The server only holds this ciphertext. It's decrypted locally, with your private key.
-			</p>
-		</section>
+		{@const object = data.object}
+		{#if object.description}
+			<p class="my-3 break-words text-text-muted">{object.description}</p>
+		{/if}
+
+		<div role="group" aria-label="Details" class="mt-3 border-y border-border py-3">
+			<dl class="m-0 flex flex-wrap gap-x-6 gap-y-3 text-sm">
+				<div class="min-w-0">
+					<dt class="text-xs text-text-muted">Tags</dt>
+					<dd class="m-0 flex flex-wrap gap-1">
+						{#each object.tags as tag (tag)}
+							<span class="max-w-full break-all rounded-full border border-border px-2 py-0.5 text-xs">{tag}</span>
+						{:else}
+							None
+						{/each}
+					</dd>
+				</div>
+				<div class="min-w-0">
+					<dt class="text-xs text-text-muted">Sealed for</dt>
+					<dd class="m-0 flex flex-wrap items-center gap-x-2">
+						{#each consumerSummary.shown as consumer (consumer)}
+							<a href={consumersHref(1, consumer)} class="break-all underline">{consumer}</a>
+						{:else}
+							No consumers
+						{/each}
+						{#if consumerSummary.more > 0}
+							<Button
+								variant="outline"
+								size="sm"
+								class="min-h-11 compact:min-h-9"
+								aria-label="+{consumerSummary.more} more: show all {usedBy.length} consumers"
+								onclick={() => (consumersOpen = true)}
+							>
+								+{consumerSummary.more} more
+							</Button>
+						{/if}
+					</dd>
+				</div>
+				{#if object.created_at}
+					<div>
+						<dt class="text-xs text-text-muted">Created</dt>
+						<dd class="m-0">
+							<time datetime={object.created_at} title={object.created_at}>{formatTimestamp(object.created_at)}</time>
+							{#if object.created_by}
+								by <span class="break-all">{actorName(object.created_by)}</span>
+							{/if}
+						</dd>
+					</div>
+				{/if}
+				{#if object.updated_at}
+					<div>
+						<dt class="text-xs text-text-muted">Updated</dt>
+						<dd class="m-0">
+							<time datetime={object.updated_at} title={object.updated_at}>{formatTimestamp(object.updated_at)}</time>
+							{#if object.updated_by}
+								by <span class="break-all">{actorName(object.updated_by)}</span>
+							{/if}
+						</dd>
+					</div>
+				{/if}
+			</dl>
+		</div>
 
 		<section class="my-6 flex flex-col gap-2" aria-labelledby="cli-heading">
-			<h2 id="cli-heading">Fetch with the CLI</h2>
-			<div role="group" aria-label="Fetch with the CLI" class="flex flex-col gap-2">
-				<pre class="font-mono text-xs break-words whitespace-pre-wrap">{command}</pre>
+			<h2 id="cli-heading">Fetch it with the CLI</h2>
+			<div role="group" aria-label="Fetch it with the CLI" class="flex flex-col gap-2">
+				<pre class="rounded-md border border-border p-3 font-mono text-xs break-words whitespace-pre-wrap">{command}</pre>
 				<div>
 					<Button variant="outline" class="min-h-11 compact:min-h-9" onclick={() => copier.copy('command', command)}>
 						{copied === 'command' ? 'Copied' : 'Copy command'}
@@ -115,54 +239,57 @@ const command = $derived(
 			</div>
 		</section>
 
-		<section class="my-6 flex flex-col gap-2" aria-labelledby="consumers-heading">
-			<h2 id="consumers-heading">Authorized consumers</h2>
-			{#if data.consumers.length === 0}
-				<p>No recorded consumers.</p>
-			{:else}
-				{#if data.consumers.length > CONSUMER_LIST_FILTER_MIN}
-					<ClearableInput
-						placeholder="Filter consumers"
-						aria-label="Filter consumers"
-						bind:value={consumerQuery}
-					/>
-					<ResultCount
-						summary="{visibleConsumers.length} of {data.consumers.length} shown"
-						onclearall={consumerQuery ? () => (consumerQuery = '') : undefined}
-					/>
-				{/if}
-				<ul class="flex max-h-96 flex-col gap-2 overflow-y-auto">
-					{#each visibleConsumers as consumer (consumer.name)}
-						<li class="flex flex-wrap items-center gap-2">
-							<a href={consumersHref(1, consumer.name)} class="underline">{consumer.name}</a>
-							{#if consumer.publicKey}
-								<code class="font-mono text-xs">{truncateKey(consumer.publicKey)}</code>
-							{:else}
-								<span>not registered</span>
-							{/if}
-						</li>
-					{/each}
-				</ul>
-			{/if}
-		</section>
-
 		<section class="my-6 flex flex-col gap-2" aria-labelledby="activity-heading">
 			<h2 id="activity-heading">Recent activity</h2>
 			{#if data.events.length === 0}
 				<p>No activity recorded.</p>
 			{:else}
-				<ul class="flex flex-col gap-2">
-					{#each data.events as entry (entry.id)}
-						<li class="flex flex-wrap items-center gap-2">
-							<span>{entry.action}</span>
-							<time datetime={entry.timestamp} title={entry.timestamp}>
-								{formatTimestamp(entry.timestamp)}
-							</time>
-							<span>by {actorLabel(entry)}</span>
-						</li>
-					{/each}
-				</ul>
+				<Table.Root aria-labelledby="activity-heading">
+					<Table.Header>
+						<Table.Row>
+							<Table.Head scope="col">When</Table.Head>
+							<Table.Head scope="col">Action</Table.Head>
+							<Table.Head scope="col">Actor</Table.Head>
+						</Table.Row>
+					</Table.Header>
+					<Table.Body>
+						{#each data.events as entry (entry.id)}
+							<Table.Row>
+								<Table.Cell class="whitespace-normal">
+									<time datetime={entry.timestamp} title={entry.timestamp}>{formatTimestamp(entry.timestamp)}</time>
+								</Table.Cell>
+								<Table.Cell>{entry.action}</Table.Cell>
+								<Table.Cell class="break-all whitespace-normal">{actorLabel(entry)}</Table.Cell>
+							</Table.Row>
+						{/each}
+					</Table.Body>
+				</Table.Root>
 			{/if}
 		</section>
 	{/if}
 </main>
+
+{#if secret}
+	<Dialog.Root bind:open={consumersOpen}>
+		<Dialog.Content>
+			<Dialog.Header>
+				<Dialog.Title>Consumers of {data.slug}</Dialog.Title>
+				<Dialog.Description>
+					{usedBy.length} consumers{label ? `. ${label}` : ''}
+				</Dialog.Description>
+			</Dialog.Header>
+			<ConsumerList consumers={usedBy} id="all-consumers" />
+			<Dialog.Footer>
+				<Dialog.Close class={buttonVariants({ variant: 'outline' })}>Close</Dialog.Close>
+			</Dialog.Footer>
+		</Dialog.Content>
+	</Dialog.Root>
+
+	<EditSecretDialog
+		bind:this={editDialog}
+		ownerPublicKey={secret.ownerPublicKey}
+		onsaved={saved}
+	/>
+	<ViewSealedDialog bind:this={viewDialog} />
+	<DeleteSecretDialog bind:this={deleteDialog} ondeleted={deleted} />
+{/if}

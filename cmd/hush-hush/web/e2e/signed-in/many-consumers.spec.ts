@@ -233,12 +233,12 @@ test('a hundred consumers and the longest values fit the Secrets and Consumers p
 			.click();
 		await expect(consumersDialog).toBeHidden();
 
-		// The detail page filters and scrolls too.
+		// The detail page names two and offers the same dialog.
 		await page.goto('/secrets/many_consumers');
-		const detailConsumers = page.getByRole('region', {
-			name: 'Authorized consumers',
-		});
-		await expect(detailConsumers.getByRole('status')).toHaveText(
+		await page
+			.getByRole('button', { name: '+98 more: show all 100 consumers' })
+			.click();
+		await expect(consumersDialog.getByRole('status')).toHaveText(
 			'100 of 100 shown',
 		);
 		// Its filter is secret-detail.svelte.spec.ts's.
