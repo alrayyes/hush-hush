@@ -227,6 +227,18 @@
 }
 
 @layer components {
+	/* A stuck search row and the phone's fixed tab bar must not hide what has
+	   focus (WCAG 2.4.11, technique C43; alrayyes/hush-hush#1245). */
+	:root:has([data-sticky-search]) {
+		scroll-padding-top: 4.5rem;
+	}
+
+	@media (max-width: 47.999rem) {
+		:root:has([data-sticky-search]) {
+			scroll-padding-bottom: 4.5rem;
+		}
+	}
+
 	/* Spacing here is calc(var(--spacing) * N), Tailwind v4's one step. There
 	   is no --spacing-N token: a var() on a name that doesn't exist makes the
 	   whole declaration compute to nothing, which is how the desktop cells

@@ -391,8 +391,8 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		ids: ['mattermost_deploy_webhook'],
 		facts: {
 			description: { pattern: /prod deploy webhook for homelab\/vps-docker/ },
-			'created by and updated by': { pattern: /admin/, times: 2 },
-			'created and updated': { pattern: TIMESTAMP, times: 2 },
+			'updated by': { pattern: /admin/ },
+			updated: { pattern: TIMESTAMP },
 			tags: { pattern: /homelab/ },
 		},
 	});
@@ -772,7 +772,9 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	await page.getByLabel('Filter by name').blur();
 	await page.getByRole('link', { name: 'homelab' }).click();
 	await page.waitForURL('/?used_by=homelab');
-	await expect(page.getByText('Filters (active)')).toBeVisible();
+	await expect(
+		page.getByRole('button', { name: 'Filters 1 active' }),
+	).toBeVisible();
 	await expect(
 		page.getByRole('cell', { name: /^mattermost_deploy_webhook/ }),
 	).toBeVisible();

@@ -134,15 +134,18 @@ test('a hundred consumers and the longest values fit the Secrets and Consumers p
 			},
 		});
 		expect(widest.ok()).toBe(true);
-		// The tightest width of each regime. The table shows from 768px (md:), the
-		// truncation widths grow at 1280px (xl:), and within a regime a wider
-		// viewport only adds room, so a fit at 768 and at 1280 is a fit at 900,
-		// 1024 and 1440. No width in between has a breakpoint of its own; a new
-		// one (an md-to-xl utility, a media query) needs its width added back here.
-		for (const width of [768, 1280]) {
+		// The tightest width of each regime. Cards show below 1024px (lg:), in two
+		// columns from 768px (md:), and the table from 1024px; the truncation
+		// widths grow at 1280px (xl:). Within a regime a wider viewport only adds
+		// room. A new breakpoint needs its width added back here.
+		for (const width of [768, 1024, 1280]) {
 			await page.setViewportSize({ width, height: 900 });
 			await page.goto('/');
-			await expect(rowFor(widestSlug)).toHaveCount(1);
+			const widestSecret =
+				width < 1024
+					? page.getByRole('listitem').filter({ hasText: widestSlug })
+					: rowFor(widestSlug);
+			await expect(widestSecret).toHaveCount(1);
 			expect(
 				await page.evaluate(
 					() =>
@@ -151,7 +154,7 @@ test('a hundred consumers and the longest values fit the Secrets and Consumers p
 				),
 				`no horizontal scroll at ${String(width)}px`,
 			).toBe(true);
-			const widestDelete = rowFor(widestSlug).getByRole('button', {
+			const widestDelete = widestSecret.getByRole('button', {
 				name: 'Delete',
 			});
 			await widestDelete.scrollIntoViewIfNeeded();

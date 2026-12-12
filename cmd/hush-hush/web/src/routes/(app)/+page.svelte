@@ -1,7 +1,7 @@
 <script lang="ts">
 import CheckIcon from '@lucide/svelte/icons/check';
 import CopyIcon from '@lucide/svelte/icons/copy';
-import { onDestroy, untrack } from 'svelte';
+import { onDestroy, tick, untrack } from 'svelte';
 import {
 	ApiError,
 	type ConsumerEntry,
@@ -173,6 +173,39 @@ const creators = $derived(
 	].sort(),
 );
 const filtersActive = $derived(hasActiveFilters(data.filters));
+
+// The Filters panel starts open on an address that filters, and after that
+// opens and closes with its button.
+let filtersOpen = $derived(filtersActive);
+let filterPanel: HTMLElement | undefined = $state();
+// What the button counts: each filter from the address, and the picked tag.
+const filterCount = $derived(
+	[
+		data.filters.usedBy.length > 0,
+		data.filters.createdBy,
+		data.filters.createdSince,
+		data.filters.updatedSince,
+		activeTag,
+	].filter(Boolean).length,
+);
+
+// The button stays stuck while the list scrolls, but the panel sits above the
+// list, so opening it from further down brings it into view.
+async function toggleFilters() {
+	filtersOpen = !filtersOpen;
+	if (!filtersOpen) return;
+	await tick();
+	// The row above the panel is stuck over the top of the screen; scrolling to
+	// the panel's start stops short of it, by app.css's scroll-padding.
+	const covered = filterPanel?.previousElementSibling?.getBoundingClientRect();
+	if (
+		filterPanel &&
+		covered &&
+		filterPanel.getBoundingClientRect().top < covered.bottom
+	) {
+		filterPanel.scrollIntoView({ block: 'start' });
+	}
+}
 
 function applyFilters(event: SubmitEvent) {
 	event.preventDefault();
@@ -646,87 +679,105 @@ async function confirmDelete() {
 		</Dialog.Root>
 	</header>
 
-	<details class="mb-4 rounded-lg border border-border p-3" open={filtersActive}>
-		<summary class="cursor-pointer font-semibold">
-			Filters{filtersActive ? ' (active)' : ''}
-		</summary>
-		<form class="mt-3 space-y-4" onsubmit={applyFilters}>
-			<div class="space-y-1">
-				<Label for="filter-used-by">Used by any of</Label>
-				<ConsumerCombobox id="filter-used-by" bind:value={filterUsedBy} />
-			</div>
-			<div class="grid gap-4 md:grid-cols-3">
-				<div class="space-y-1">
-					<Label for="filter-created-by">Created by</Label>
-					<select
-						id="filter-created-by"
-						class="h-9 w-full cursor-pointer rounded-md border border-input bg-background px-3 text-sm"
-						bind:value={filterCreatedBy}
-					>
-						<option value="">Anyone</option>
-						{#each creators as creator (creator)}
-							<option value={creator}>{creator}</option>
-						{/each}
-					</select>
-				</div>
-				<div class="space-y-1">
-					<Label for="filter-created-since">Created since</Label>
-					<Input id="filter-created-since" type="date" class="w-full" bind:value={filterCreatedSince} />
-				</div>
-				<div class="space-y-1">
-					<Label for="filter-updated-since">Updated since</Label>
-					<Input id="filter-updated-since" type="date" class="w-full" bind:value={filterUpdatedSince} />
-				</div>
-			</div>
-			<div class="flex flex-wrap gap-2">
-				<Button type="submit" class="min-h-11">Apply filters</Button>
-				<Button type="button" variant="outline" class="min-h-11" onclick={clearFilters}>
-					Clear filters
-				</Button>
-			</div>
-		</form>
-	</details>
 
-	{#if data.objects.length === 0}
-		<p>No secrets stored yet.</p>
-	{:else}
-		<div class="sticky top-0 z-10 bg-background py-2">
-			<Input
-				type="search"
-				class="w-full"
-				aria-label="Filter secrets"
-				placeholder="Filter by id or description"
-				bind:value={query}
-			/>
-			{#if tagPills.length > 0}
-				<div role="group" aria-label="Filter by tag" class="mt-2 flex flex-wrap gap-2">
+	<!-- Only this row stays stuck (#1245). app.css pads the scroll by its height,
+		so nothing focused hides under it. -->
+	<div data-sticky-search class="sticky top-0 z-10 flex gap-2 bg-background py-2">
+		<Input
+			type="search"
+			class="h-11 min-w-0 flex-1"
+			aria-label="Filter secrets"
+			placeholder="Filter by id or description"
+			bind:value={query}
+		/>
+		<Button
+			type="button"
+			variant="outline"
+			class="min-h-11"
+			aria-expanded={filtersOpen}
+			aria-controls="secret-filters"
+			onclick={toggleFilters}
+		>
+			Filters
+			{#if filterCount > 0}
+				<span class="rounded-full bg-primary px-2 text-xs text-primary-foreground">
+					{filterCount}<span class="sr-only">{' active'}</span>
+				</span>
+			{/if}
+		</Button>
+	</div>
+
+	<div id="secret-filters" class="mb-3" bind:this={filterPanel}>
+		{#if tagPills.length > 0}
+			<div role="group" aria-label="Filter by tag" class={['mt-2 flex-wrap gap-2 md:flex', filtersOpen ? 'flex' : 'hidden']}>
+				<Button
+					type="button"
+					size="sm"
+					class="min-h-11 rounded-full"
+					variant={activeTag === null ? 'default' : 'outline'}
+					aria-pressed={activeTag === null}
+					onclick={() => (selectedTag = null)}
+				>
+					All ({data.objects.length})
+				</Button>
+				{#each tagPills as pill (pill.tag)}
+					{@const pressed = activeTag === pill.tag}
 					<Button
 						type="button"
 						size="sm"
 						class="min-h-11 rounded-full"
-						variant={activeTag === null ? 'default' : 'outline'}
-						aria-pressed={activeTag === null}
-						onclick={() => (selectedTag = null)}
+						variant={pressed ? 'default' : 'outline'}
+						aria-pressed={pressed}
+						onclick={() => (selectedTag = pill.tag)}
 					>
-						All ({data.objects.length})
+						{pill.tag} ({pill.count})
 					</Button>
-					{#each tagPills as pill (pill.tag)}
-						{@const pressed = activeTag === pill.tag}
-						<Button
-							type="button"
-							size="sm"
-							class="min-h-11 rounded-full"
-							variant={pressed ? 'default' : 'outline'}
-							aria-pressed={pressed}
-							onclick={() => (selectedTag = pill.tag)}
-						>
-							{pill.tag} ({pill.count})
-						</Button>
-					{/each}
-				</div>
-			{/if}
-		</div>
+				{/each}
+			</div>
+		{/if}
 
+		{#if filtersOpen}
+			<form class="mt-3 space-y-4 rounded-lg border border-border p-3" onsubmit={applyFilters}>
+				<div class="space-y-1">
+					<Label for="filter-used-by">Used by any of</Label>
+					<ConsumerCombobox id="filter-used-by" bind:value={filterUsedBy} />
+				</div>
+				<div class="grid gap-4 md:grid-cols-3">
+					<div class="space-y-1">
+						<Label for="filter-created-by">Created by</Label>
+						<select
+							id="filter-created-by"
+							class="h-9 w-full cursor-pointer rounded-md border border-input bg-background px-3 text-sm"
+							bind:value={filterCreatedBy}
+						>
+							<option value="">Anyone</option>
+							{#each creators as creator (creator)}
+								<option value={creator}>{creator}</option>
+							{/each}
+						</select>
+					</div>
+					<div class="space-y-1">
+						<Label for="filter-created-since">Created since</Label>
+						<Input id="filter-created-since" type="date" class="w-full" bind:value={filterCreatedSince} />
+					</div>
+					<div class="space-y-1">
+						<Label for="filter-updated-since">Updated since</Label>
+						<Input id="filter-updated-since" type="date" class="w-full" bind:value={filterUpdatedSince} />
+					</div>
+				</div>
+				<div class="flex flex-wrap gap-2">
+					<Button type="submit" class="min-h-11">Apply filters</Button>
+					<Button type="button" variant="outline" class="min-h-11" onclick={clearFilters}>
+						Clear filters
+					</Button>
+				</div>
+			</form>
+		{/if}
+	</div>
+
+	{#if data.objects.length === 0}
+		<p>No secrets stored yet.</p>
+	{:else}
 		{#if filteredObjects.length === 0}
 			<p>
 				No secrets match{query ? ` “${query}”` : ' these filters'}.
@@ -738,9 +789,9 @@ async function confirmDelete() {
 			</p>
 		{/if}
 
-		<ul aria-label="Secrets" class="m-0 list-none space-y-3 p-0 md:hidden">
+		<ul aria-label="Secrets" class="m-0 grid list-none gap-3 p-0 md:grid-cols-2 lg:hidden">
 			{#each pagedObjects as object (object.id)}
-				<li class="space-y-2 rounded-lg border border-border bg-background p-4">
+				<li class="min-w-0 space-y-2 rounded-lg border border-border bg-background p-4">
 					<div class="flex items-start justify-between gap-2">
 						<span class="min-w-0 break-all font-mono text-sm font-semibold">{object.slug}</span>
 						<Button
@@ -760,7 +811,7 @@ async function confirmDelete() {
 						</Button>
 					</div>
 					{#if object.description}
-						<p class="m-0 text-sm">{object.description}</p>
+						<p class="m-0 break-words text-sm">{object.description}</p>
 					{/if}
 					<p class="m-0">
 						<ConsumerSummary
@@ -775,7 +826,7 @@ async function confirmDelete() {
 							{#each object.tags as tag (tag)}
 								<span
 									data-testid="tag"
-									class="rounded-full border border-border px-2 py-0.5 text-xs text-text-muted"
+									class="max-w-full break-all rounded-full border border-border px-2 py-0.5 text-xs text-text-muted"
 									>{tag}</span
 								>
 							{/each}
@@ -784,17 +835,6 @@ async function confirmDelete() {
 					<p class="m-0">
 						<span class="rounded-2xl bg-border-subtle px-2 py-1 text-xs">age-encrypted (X25519)</span>
 					</p>
-					{#if object.created_at}
-						<p class="m-0 text-sm text-text-muted">
-							Created
-							<time datetime={object.created_at} title={object.created_at}>
-								{formatTimestamp(object.created_at)}
-							</time>
-							{#if object.created_by}
-								by {actorName(object.created_by)}
-							{/if}
-						</p>
-					{/if}
 					{#if object.updated_at}
 						<p class="m-0 text-sm text-text-muted">
 							Updated
@@ -832,13 +872,12 @@ async function confirmDelete() {
 			{/each}
 		</ul>
 
-		<table class="responsive-table hidden md:table">
+		<table class="responsive-table hidden text-sm lg:table">
 			<thead>
 				<tr>
 					<SortHeader label="Id" order={orderOf('id')} onsort={() => sortBy('id')} />
 					<SortHeader label="Description" order={orderOf('description')} onsort={() => sortBy('description')} />
 					<SortHeader label="Tags" order={orderOf('tags')} onsort={() => sortBy('tags')} />
-					<SortHeader label="Created" order={orderOf('created')} onsort={() => sortBy('created')} />
 					<SortHeader label="Updated" order={orderOf('updated')} onsort={() => sortBy('updated')} />
 					<th scope="col" class="px-3 py-3 xl:px-4">Actions</th>
 				</tr>
@@ -847,23 +886,26 @@ async function confirmDelete() {
 				{#each pagedObjects as object (object.id)}
 					<tr>
 						<td data-label="Id">
-							<span class="block max-w-28 xl:max-w-56 truncate" title={object.slug}>
-								{object.slug}
-							</span>
-							<ConsumerSummary
-								consumers={object.used_by}
-								name={object.slug}
-								onmore={() => openConsumers(object)}
-							/>
+							<!-- A fixed width, so a long consumer name is cut off here
+								rather than widening the column. -->
+							<span class="block w-44 break-all xl:w-52" title={object.slug}>{object.slug}</span>
+							<div class="w-44 xl:w-52">
+								<ConsumerSummary
+									consumers={object.used_by}
+									name={object.slug}
+									onmore={() => openConsumers(object)}
+								/>
+							</div>
 						</td>
-						<td data-label="Description">
-							<span class="block max-w-16 xl:max-w-32 truncate" title={object.description ?? ''}>
+						<!-- w-full gives this column whatever the others leave. -->
+						<td data-label="Description" class="w-full">
+							<span class="line-clamp-2 wrap-anywhere" title={object.description ?? ''}>
 								{object.description ?? ''}
 							</span>
 						</td>
 						<td data-label="Tags">
 							{#if object.tags.length > 0}
-								<div class="flex max-w-20 flex-wrap xl:max-w-28 gap-1">
+								<div class="flex w-max max-w-20 flex-wrap gap-1 xl:max-w-24">
 									{#each object.tags as tag (tag)}
 										<span
 											data-testid="tag"
@@ -875,30 +917,23 @@ async function confirmDelete() {
 								</div>
 							{/if}
 						</td>
-						<td data-label="Created">
-							{#if object.created_at}
-								<time datetime={object.created_at} title={object.created_at}>
-									{formatTimestamp(object.created_at)}
-								</time>
-							{/if}
-							{#if object.created_by}
-								<span class="block text-xs text-text-muted">by {actorName(object.created_by)}</span>
-							{/if}
-						</td>
 						<td data-label="Updated">
 							{#if object.updated_at}
-								<time datetime={object.updated_at} title={object.updated_at}>
+								<time class="whitespace-nowrap" datetime={object.updated_at} title={object.updated_at}>
 									{formatTimestamp(object.updated_at)}
 								</time>
 							{/if}
 							{#if object.updated_by}
-								<span class="block text-xs text-text-muted">by {actorName(object.updated_by)}</span>
+								<span
+									class="block max-w-36 truncate text-xs text-text-muted"
+									title={actorName(object.updated_by)}>by {actorName(object.updated_by)}</span
+								>
 							{/if}
 						</td>
 						<!-- The card list above offers the same actions; e2e/layout-parity.ts
 							fails if the two drift (alrayyes/hush-hush#577). -->
-						<td data-label="Actions" class="row-actions min-w-36 xl:min-w-44">
-							<div class="flex flex-wrap items-center justify-end gap-3 xl:flex-nowrap">
+						<td data-label="Actions" class="row-actions min-w-36">
+							<div class="flex flex-wrap items-center justify-end gap-1.5 xl:flex-nowrap">
 								<Button
 									variant="outline"
 									size="sm"
