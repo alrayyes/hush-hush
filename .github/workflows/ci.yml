@@ -152,6 +152,7 @@ jobs:
               - 'scripts/test-lint-commits.sh'
               - 'scripts/check-release-type.sh'
               - 'scripts/test-check-release-type.sh'
+              - 'scripts/release-type-hook.sh'
               - '.commitlintrc*.json'
               - 'scripts/check-image-pins.sh'
               - 'scripts/test-check-image-pins.sh'

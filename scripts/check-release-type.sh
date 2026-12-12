@@ -17,6 +17,8 @@ esac
 for path in "$@"; do
 	case $path in
 	# Tests and their setup: not in the binary, the web UI or the image.
+	# Docs beside the code. CHANGELOG.md sits at the root, so it still ships.
+	cmd/*.md | internal/*.md) continue ;;
 	*_test.go | */testdata/* | *.test.ts | *.spec.ts | cmd/hush-hush/web/e2e/* | cmd/hush-hush/web/playwright.config.ts) continue ;;
 	# The web build copies CHANGELOG.md and LICENSE into the app.
 	api/* | cmd/* | internal/* | go.mod | go.sum | Dockerfile | Dockerfile.release | .goreleaser.yml | LICENSE | CHANGELOG.md) exit 0 ;;

@@ -52,4 +52,35 @@ check pass "test: cover" internal/api/session_test.go
 check pass "Merge branch 'main' into x" README.md
 check pass "fix: empty"
 
+check fail "fix: web readme" cmd/hush-hush/web/README.md
+check fail "fix: agent notes" cmd/hush-hush/web/AGENTS.md
+
+# The hook: an amend keeps the subject, so it's judged with HEAD's files too.
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+(
+	unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE
+	cd "$tmp"
+	git init -q -b main .
+	git config user.name test
+	git config user.email test@example.com
+	git config core.hooksPath /dev/null
+	mkdir internal
+	echo a >internal/a.go
+	git add -A
+	git commit -qm "feat: a"
+	echo b >README.md
+	git add README.md
+	echo "feat: a" >msg
+	sh "$here/release-type-hook.sh" msg >/dev/null 2>&1 || {
+		echo "FAIL: an amend adding docs to a shipping commit was refused" >&2
+		exit 1
+	}
+	echo "fix: b" >msg
+	if sh "$here/release-type-hook.sh" msg >/dev/null 2>&1; then
+		echo "FAIL: a new docs-only fix: was let through" >&2
+		exit 1
+	fi
+) || fail=1
+
 exit "$fail"

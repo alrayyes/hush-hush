@@ -104,7 +104,7 @@ commit-msg:
 
     # feat:, fix: and perf: cut a release, so they have to change what ships.
     - name: release type
-      run: head -n 1 {1} | ./scripts/check-release-type.sh $(git diff --cached --name-only)
+      run: ./scripts/release-type-hook.sh {1}
 
 # The pre-push globs below mirror the filters under `changes` in
 # .github/workflows/ci.yml, one list per filter, so a push runs the checks CI
@@ -347,6 +347,7 @@ pre-push:
         - "scripts/test-lint-commits.sh"
         - "scripts/check-release-type.sh"
         - "scripts/test-check-release-type.sh"
+        - "scripts/release-type-hook.sh"
         - ".commitlintrc*.json"
         - "scripts/check-image-pins.sh"
         - "scripts/test-check-image-pins.sh"
