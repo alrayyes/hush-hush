@@ -48,7 +48,7 @@ const command = $derived(
 	[
 		`HUSH_HUSH_SERVER=${page.url.origin} \\`,
 		'HUSH_HUSH_CONSUMER_TOKEN=<token> \\',
-		`hush-hush-cli get ${data.slug} --identity "AGE-SECRET-KEY-1..."`,
+		`hush-hush-cli get ${data.slug} --identity-command "pass show hush-hush/identity"`,
 	].join('\n'),
 );
 </script>

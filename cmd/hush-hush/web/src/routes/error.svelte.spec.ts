@@ -80,7 +80,7 @@ test('Copy CLI command writes the whole command, with a placeholder key', async 
 
 	await vi.waitFor(() =>
 		expect(writeText).toHaveBeenCalledWith(
-			'hush-hush-cli get <slug> --identity "AGE-SECRET-KEY-1..."',
+			'hush-hush-cli get <slug> --identity-command "pass show hush-hush/identity"',
 		),
 	);
 	await expect
