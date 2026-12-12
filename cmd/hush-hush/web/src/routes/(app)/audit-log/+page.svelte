@@ -1,7 +1,7 @@
 <script lang="ts">
 import CheckIcon from '@lucide/svelte/icons/check';
 import CopyIcon from '@lucide/svelte/icons/copy';
-import { onDestroy } from 'svelte';
+import { onDestroy, untrack } from 'svelte';
 import {
 	ApiError,
 	type AuditLogEntry,
@@ -44,14 +44,12 @@ let { data }: { data: PageData } = $props();
 // owned entirely by fetchPage below - this page never calls
 // invalidate(), so there's nothing for `data` itself to update again
 // with; every filter/pagination change refetches directly instead.
-// svelte-check's state_referenced_locally warning is exactly this
-// intentional one-time seed, not a sync bug.
-let entries: AuditLogEntry[] = $state(data.entries);
-let hasMore = $state(data.hasMore);
+let entries: AuditLogEntry[] = $state(untrack(() => data.entries));
+let hasMore = $state(untrack(() => data.hasMore));
 // Rows per page, seeded from ?size= (the loader read it). Picking a size
 // rewrites the address in place; a real navigation that lands on another size,
 // the nav link or going back, is caught in afterNavigate below.
-let size = $state(data.size);
+let size = $state(untrack(() => data.size));
 let loading = $state(false);
 let loadError = $state('');
 
@@ -77,8 +75,7 @@ let applied = {
 	caller: '',
 	from: '',
 	to: '',
-	order: data.order,
-	columnSort: data.sort,
+	...untrack(() => ({ order: data.order, columnSort: data.sort })),
 };
 
 // Read when a request starts, not when it ends: a From or To still being typed
@@ -115,10 +112,12 @@ let currentAfter: number | undefined = $state(undefined);
 
 // Newest first unless the address says otherwise: an operator reads an audit
 // log for what just happened (alrayyes/hush-hush#753).
-let order: AuditOrder = $state(data.order);
+let order: AuditOrder = $state(untrack(() => data.order));
 
 // The column the server sorts the log by instead of time, if any.
-let columnSort: Sort<AuditColumn> | undefined = $state(data.sort);
+let columnSort: Sort<AuditColumn> | undefined = $state(
+	untrack(() => data.sort),
+);
 
 function currentQuery(after: number | undefined): AuditLogQuery {
 	return {

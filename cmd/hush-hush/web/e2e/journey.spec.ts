@@ -104,7 +104,6 @@ test('the theme toggle flips data-theme and persists across a reload for an anon
 test('an authenticated visitor keeps the nav across pages, an anonymous one never sees it, and the app has no a11y violations', async ({
 	page,
 	context,
-	browserName,
 }) => {
 	// One journey registers a passkey and walks every page, and each web-ui
 	// change adds to it, so it has outgrown Playwright's 30s default (#524).
@@ -112,11 +111,6 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	// looks like a click that can't land, not like a timeout. Set here, not
 	// suite-wide, so a hung short test still fails fast.
 	test.setTimeout(120_000);
-
-	test.skip(
-		browserName !== 'chromium',
-		'CDP virtual authenticator is Chromium-only',
-	);
 
 	const client = await context.newCDPSession(page);
 	await client.send('WebAuthn.enable');

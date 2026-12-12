@@ -1,5 +1,5 @@
 {
-	"$schema": "https://biomejs.dev/schemas/2.6.3/schema.json",
+	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
 	"vcs": {
 		"enabled": true,
 		"clientKind": "git",
@@ -16,8 +16,16 @@
 		"enabled": true,
 		"rules": {
 			"preset": "recommended",
+			"complexity": {
+				"noExcessiveCognitiveComplexity": {
+					"level": "error",
+					"options": { "maxAllowedComplexity": 15 }
+				}
+			},
 			"suspicious": {
-				"useBaseline": "warn"
+				"useBaseline": "warn",
+				"noSkippedTests": "error",
+				"noExportsInTest": "error"
 			}
 		}
 	},
@@ -32,6 +40,17 @@
 		}
 	},
 	"overrides": [
+		{
+			"includes": [
+				"e2e/journey.spec.ts",
+				"e2e/signed-in/settings-paging.spec.ts"
+			],
+			"linter": {
+				"rules": {
+					"complexity": { "noExcessiveCognitiveComplexity": "off" }
+				}
+			}
+		},
 		{
 			"includes": ["**/*.svelte"],
 			"linter": {

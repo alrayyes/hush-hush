@@ -15,6 +15,8 @@ export default defineConfig({
 	fullyParallel: true,
 	forbidOnly: !!process.env.CI,
 	retries: process.env.CI ? 2 : 0,
+	// A test that only passes on a retry has failed (rules/testing.md).
+	failOnFlakyTests: !!process.env.CI,
 	// CI also writes JUnit, which the pages job publishes next to the other
 	// test results (rules/published-reports.md).
 	reporter: process.env.CI
@@ -22,6 +24,9 @@ export default defineConfig({
 		: 'list',
 	use: {
 		baseURL,
+		// Dates and numbers render the same on every machine.
+		timezoneId: 'UTC',
+		locale: 'en-US',
 		// What a failure on main leaves behind, from the first attempt too. No DOM
 		// snapshots here: they hang the specs that wait for animations to end.
 		trace: { mode: 'retain-on-failure', snapshots: false },
