@@ -29,7 +29,7 @@ onDestroy(copier.dispose);
 	<title>Changelog - hush-hush</title>
 </svelte:head>
 
-<main class="mx-auto my-8 max-w-240 px-4">
+<main class="mx-auto my-8 max-w-280 px-4">
 	<h1>Changelog</h1>
 	{#if releases.length > 0}
 		<div class="space-y-4">

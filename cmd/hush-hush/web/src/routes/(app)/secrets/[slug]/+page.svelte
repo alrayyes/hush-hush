@@ -53,7 +53,7 @@ const command = $derived(
 );
 </script>
 
-<main class="mx-auto my-8 max-w-240 px-4">
+<main class="mx-auto my-8 max-w-280 px-4">
 	<a href="/" class="text-sm underline">← Secrets</a>
 	<h1 class="font-mono text-lg break-words">{data.slug}</h1>
 
