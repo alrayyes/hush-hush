@@ -94,6 +94,10 @@ pre-commit:
         - "Dockerfile.release"
       run: ./scripts/hook-tool.sh hadolint hadolint Dockerfile Dockerfile.release
 
+    # CI's `semgrep` job. It runs on every push, as that job does.
+    - name: semgrep
+      run: ./scripts/semgrep.sh
+
 commit-msg:
   jobs:
     # Resolved from node_modules rather than fetched by bunx: commitlint has to

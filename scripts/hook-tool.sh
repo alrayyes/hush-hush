@@ -16,6 +16,7 @@ shellcheck) repo='koalaman/shellcheck' ;;
 actionlint) repo='rhysd/actionlint' ;;
 hadolint) repo='hadolint/hadolint' ;;
 goreleaser) repo='goreleaser/goreleaser' ;;
+semgrep) repo='semgrep/semgrep' ;;
 go)
   repo='golang'
   go_cache=go
@@ -66,6 +67,9 @@ if [ -n "$go_cache" ]; then
     mkdir -p "$cache/golangci-lint-docker"
     set -- -e GOLANGCI_LINT_CACHE=/lintcache -v "$cache/golangci-lint-docker:/lintcache" "$@"
   fi
+fi
+if [ "$tool" = semgrep ]; then
+  set -- -e HOME=/tmp "$@"
 fi
 set -- docker run --rm -i --user "$(id -u):$(id -g)" \
   -v "$top:$top" -v "$common:$common" -w "$(pwd -P)" "$@"

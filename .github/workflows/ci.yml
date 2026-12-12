@@ -441,6 +441,7 @@ jobs:
         api,
         package-json,
         ci-config,
+        semgrep,
         web,
         e2e,
         lighthouse,
@@ -754,18 +755,14 @@ jobs:
       - name: commitlint
         run: ./scripts/lint-commits.sh "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
 
-  # The required check that covers this whole workflow (rules/ci.md, "A job that
-  # `needs` a skipped job is skipped too"): a failed `changes` job fails this one
-  # rather than turning everything it gates green by skipping it. Branch
-  # protection still lists most of the jobs above as well, so renaming one means
-  # updating that list too.
-  #
-  # `always()` so it reports even when a need failed. alls-green fails on a
-  # failed or cancelled need and on a skipped one that isn't allowed: every
-  # filtered job may skip, `changes` may not. `pages` is the deploy and
-  # needs the jobs above, so it can't be waited on here; `lighthouse` warns
-  # and is deliberately never required (see its own comment). Add a job to
-  # `needs` and `allowed-skips` when you add one above.
+  # A security pass over the Go and web code (rules/javascript.md).
+  semgrep:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: ./scripts/semgrep.sh
+
   all-green:
     if: always()
     needs:
@@ -783,6 +780,7 @@ jobs:
         api,
         package-json,
         ci-config,
+        semgrep,
         web,
         e2e,
         advisories,
@@ -794,4 +792,4 @@ jobs:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           jobs: ${{ toJSON(needs) }}
-          allowed-skips: lint, test, pact, build, advisories, gomod, goreleaser, dockerfile, container-integration, prose, api, package-json, ci-config, web, e2e, commits
+          allowed-skips: lint, test, pact, build, advisories, gomod, goreleaser, dockerfile, container-integration, prose, api, package-json, ci-config, semgrep, web, e2e, commits
