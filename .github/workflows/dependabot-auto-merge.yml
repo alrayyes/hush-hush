@@ -1,33 +1,42 @@
 # Dependabot has no built-in `automerge: true` the way Renovate does. This is
-# that mechanism for a GitHub-primary repo: arm auto-merge the same way a
-# human would from the UI, then let GitHub wait for the same checks every
-# other pull request waits for.
+# that mechanism: arm auto-merge the same way a human would from the UI, and
+# let GitHub hold the merge until the required checks pass.
 #
-# Every Dependabot PR gets this, not just patch/minor — GitHub's own
-# auto-merge only ever completes a merge once checks are green, so a major
-# bump that breaks CI just sits armed-but-blocked rather than merging
-# broken. Per the standing CLAUDE.md exception ("merge one yourself once
-# every check is green, no separate ask"), there's no separate gate on
-# update-type layered on top of the green-check gate.
+# pull_request_target, so the job reads RELEASE_TOKEN from the Actions secret
+# store. A pull_request run that Dependabot triggers reads a separate store,
+# and a second copy of the token there is one that rotation misses.
+#
+# That event hands the job secrets, so two rules hold: it never checks out or
+# runs the pull request's code, and it only acts on a pull request Dependabot
+# opened from a branch in this repository. The gate reads the pull request's
+# author, never github.actor: the actor is whoever caused the event, and
+# `@dependabot recreate` on a fork's pull request makes that Dependabot.
 name: dependabot-auto-merge
 
-on: pull_request
+on: pull_request_target
 
-permissions:
-  contents: write
-  pull-requests: write
+# The merge uses RELEASE_TOKEN, so GITHUB_TOKEN needs nothing.
+permissions: {}
 
+# Keyed on the number: github.ref is the base branch under this trigger.
 concurrency:
-  group: dependabot-auto-merge-${{ github.ref }}
+  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
   auto-merge:
-    if: github.actor == 'dependabot[bot]'
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - run: gh pr merge --auto --squash "$PR_URL"
+      # ci.yml is the gate; this only arms the merge and lets GitHub wait
+      # for that gate itself, rather than polling it from inside the job.
+      # Every update type, majors included: the required checks are the gate, and --auto holds the pull request until they pass.
+      #
+      # RELEASE_TOKEN, not GITHUB_TOKEN: a merge made with GITHUB_TOKEN starts
+      # no workflows, so release.yml would never run for the merged bump.
+      - name: Enable auto-merge
+        run: gh pr merge --auto --squash "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
