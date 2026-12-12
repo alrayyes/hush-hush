@@ -1,5 +1,5 @@
 <script lang="ts">
-import { page } from '$app/state';
+import { navigating, page } from '$app/state';
 import '../app.css';
 import LockIcon from '@lucide/svelte/icons/lock';
 import ScrollTextIcon from '@lucide/svelte/icons/scroll-text';
@@ -11,6 +11,7 @@ import favicon from '#lib/assets/favicon.svg';
 import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
 import * as Dialog from '#lib/components/ui/dialog/index.js';
 import Footer from '#lib/Footer.svelte';
+import NavProgress from '#lib/NavProgress.svelte';
 import { parseObjectFilters } from '#lib/object-filters.js';
 import ThemeToggle from '#lib/ThemeToggle.svelte';
 import { goto, invalidate } from '$app/navigation';
@@ -54,6 +55,8 @@ const section = $derived(
 <svelte:head>
 	<link rel="icon" href={favicon} />
 </svelte:head>
+
+<NavProgress active={!!navigating.to} />
 
 <!-- #481: one banner at every width. Brand, optional instance label and
      status pill sit on the left; below md the account actions (theme toggle,
