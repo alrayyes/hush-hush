@@ -349,6 +349,16 @@ could never actually reach. The image's `/data` already comes owned by
 its non-root user, so a freshly created named volume mounted there, the
 same way the preceding command does, needs no separate chown step.
 
+From the first release after 3.42.1, every tarball, `checksums.txt` and image
+carries a build provenance attestation, which ties it to this repository's
+release workflow. Check one with
+[`gh attestation verify`](https://cli.github.com/manual/gh_attestation_verify):
+
+```sh
+gh attestation verify oci://ghcr.io/alrayyes/hush-hush:latest -R alrayyes/hush-hush
+gh attestation verify hush-hush_<version>_linux_amd64.tar.gz -R alrayyes/hush-hush
+```
+
 The [Dockerfile](Dockerfile) builds a static binary into the same
 distroless, non-root image the published one runs - build it yourself:
 
