@@ -234,6 +234,18 @@ test('a tag has the same colour dot on its pill and on a card', async () => {
 	expect(dot(onCard.element())).toBe(dot(pill(screen, 'backup (1)').element()));
 });
 
+test('a tag has its colour dot in the table too', async () => {
+	const screen = await render(Overview, { data: tagData });
+
+	await expect
+		.poll(
+			() =>
+				screen.container.querySelectorAll('tbody [data-testid="tag-dot"]')
+					.length,
+		)
+		.toBe(4);
+});
+
 // The pressed pill is marked by a tick, not by the primary button's fill.
 test('the pressed pill is ticked and not filled like a primary button', async () => {
 	const screen = await render(Overview, { data: tagData });
