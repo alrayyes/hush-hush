@@ -1,7 +1,7 @@
 <script lang="ts">
 import CheckIcon from '@lucide/svelte/icons/check';
 import CopyIcon from '@lucide/svelte/icons/copy';
-import { onDestroy } from 'svelte';
+import { onDestroy, untrack } from 'svelte';
 import {
 	ApiError,
 	addConsumer,
@@ -38,9 +38,8 @@ let { data }: { data: PageData } = $props();
 // entirely by the input itself - a later navigation's fresh data.q is
 // reflected by the browser's own back/forward restoring the field, not
 // by re-syncing this state (same intentional one-time seed as
-// audit-log/+page.svelte's `entries`). svelte-check's
-// state_referenced_locally warning is exactly this, not a sync bug.
-let filterInput = $state(data.q);
+// audit-log/+page.svelte's `entries`).
+let filterInput = $state(untrack(() => data.q));
 
 function applyFilter() {
 	void goto(consumersHref(1, filterInput.trim(), data.sort), { reset: false });
