@@ -27,7 +27,7 @@ onDestroy(copier.dispose);
 		<Button
 			type="button"
 			variant="outline"
-			class="min-h-11 min-w-11"
+			class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9"
 			aria-label={state === 'copied'
 				? `Copied ${noun}`
 				: state === 'failed'

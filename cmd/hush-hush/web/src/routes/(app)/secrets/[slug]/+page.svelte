@@ -89,7 +89,7 @@ const command = $derived(
 			<div class="flex flex-wrap items-center gap-3">
 				<Button
 					variant="outline"
-					class="min-h-11"
+					class="min-h-11 compact:min-h-9"
 					aria-label="Copy sealed ciphertext"
 					onclick={() => copier.copy('sealed', data.value)}
 				>
@@ -107,7 +107,7 @@ const command = $derived(
 			<div role="group" aria-label="Fetch with the CLI" class="flex flex-col gap-2">
 				<pre class="font-mono text-xs break-words whitespace-pre-wrap">{command}</pre>
 				<div>
-					<Button variant="outline" class="min-h-11" onclick={() => copier.copy('command', command)}>
+					<Button variant="outline" class="min-h-11 compact:min-h-9" onclick={() => copier.copy('command', command)}>
 						{copied === 'command' ? 'Copied' : 'Copy command'}
 					</Button>
 				</div>

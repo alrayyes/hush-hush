@@ -31,7 +31,7 @@ const summary = $derived(summariseConsumers(consumers));
 			<Button
 				variant="outline"
 				size="sm"
-				class={touch ? 'min-h-11 min-w-11' : 'h-6 px-2 text-xs'}
+				class={touch ? 'min-h-11 compact:min-h-9 min-w-11 compact:min-w-9' : 'h-6 px-2 text-xs'}
 				aria-label="+{summary.more} more: show all {summary.shown.length + summary.more} consumers of {name}"
 				onclick={onmore}
 			>
