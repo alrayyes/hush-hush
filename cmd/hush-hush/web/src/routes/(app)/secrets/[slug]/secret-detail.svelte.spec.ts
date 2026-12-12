@@ -168,7 +168,7 @@ test('a rename moves the page to the new name', async () => {
 
 	await screen.getByRole('button', { name: 'Edit', exact: true }).click();
 	const dialog = screen.getByRole('dialog');
-	await dialog.getByLabelText('Id', { exact: true }).fill('renamed');
+	await dialog.getByLabelText('Name', { exact: true }).fill('renamed');
 	await dialog.getByRole('button', { name: /save/i }).click();
 
 	await vi.waitFor(() =>
@@ -315,4 +315,62 @@ test('each tag has its colour dot', async () => {
 			() => screen.container.querySelectorAll('[data-testid="tag-dot"]').length,
 		)
 		.toBe(2);
+});
+
+test('Edit starts at the name, with the value put away', async () => {
+	const screen = await render(SecretDetail, { data: found });
+	await screen.getByRole('button', { name: 'Edit', exact: true }).click();
+	const dialog = screen.getByRole('dialog');
+
+	await expect
+		.element(dialog.getByLabelText('Name', { exact: true }))
+		.toHaveFocus();
+	await expect
+		.element(dialog.getByLabelText('New value (optional)'))
+		.not.toBeVisible();
+	await expect
+		.element(dialog.getByLabelText('Description'))
+		.toBeInstanceOf(HTMLTextAreaElement);
+	const fields = [...dialog.element().querySelectorAll('[id^="edit-"]')]
+		.map((el) => el.id)
+		.filter((id) =>
+			[
+				'edit-slug',
+				'edit-description',
+				'edit-tags',
+				'edit-used-by',
+				'edit-value',
+			].includes(id),
+		);
+	expect(fields).toEqual([
+		'edit-slug',
+		'edit-description',
+		'edit-tags',
+		'edit-used-by',
+		'edit-value',
+	]);
+
+	await dialog.getByText('Replace the value', { exact: false }).click();
+	await expect
+		.element(dialog.getByLabelText('New value (optional)'))
+		.toBeVisible();
+});
+
+// alrayyes/hush-hush#1249: what the disclosure holds must not be able to hide.
+test('a typed value shows on the closed disclosure, and the readable copy sits outside it', async () => {
+	const screen = await render(SecretDetail, {
+		data: { ...found, ownerPublicKey: 'age1owner' },
+	});
+	await screen.getByRole('button', { name: 'Edit', exact: true }).click();
+	const dialog = screen.getByRole('dialog');
+	const summary = () => document.querySelector('summary')?.textContent ?? '';
+
+	expect(document.querySelector('details #edit-keep-readable-copy')).toBeNull();
+	expect(document.querySelector('#edit-keep-readable-copy')).not.toBeNull();
+	expect(summary()).not.toContain('will be saved');
+
+	await dialog.getByText('Replace the value', { exact: false }).click();
+	await dialog.getByLabelText('New value (optional)').fill('hunter3');
+
+	await expect.poll(summary).toContain('A new value will be saved');
 });

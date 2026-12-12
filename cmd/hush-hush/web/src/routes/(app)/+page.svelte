@@ -452,7 +452,7 @@ function openConsumers(object: ObjectMetadata) {
 				<form onsubmit={submitCreate}>
 					<div class="space-y-4">
 						<div class="space-y-1">
-							<Label for="create-id">Id</Label>
+							<Label for="create-id">Name</Label>
 							<Input id="create-id" class="w-full" bind:value={createSlug} required />
 						</div>
 

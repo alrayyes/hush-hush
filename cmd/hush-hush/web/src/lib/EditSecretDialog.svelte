@@ -60,6 +60,8 @@ let editError = $state('');
 // the server never persists this flag to read it back from
 // (api/openapi.yaml's KeepReadableCopy schema).
 let editKeepReadableCopy = $state(false);
+// Whether "Replace the value" is unfolded: closed every time the dialog opens.
+let editValueOpen = $state(false);
 
 const editRecipients = $derived(resolveRecipients(editUsedBy, editEntries));
 // No new value typed: the stored one is opened in the browser with the
@@ -85,6 +87,7 @@ export function open(object: ObjectMetadata, label: string) {
 	// server never actually received.
 	editUsedBy = [...(object.used_by ?? [])];
 	editKeepReadableCopy = false;
+	editValueOpen = false;
 	editError = '';
 	editNewSlug = object.slug;
 	editInitialDescription = object.description ?? '';
@@ -106,6 +109,7 @@ async function resealStoredValue(): Promise<string | undefined> {
 	if (!identity) {
 		editError =
 			"Your passkey couldn't unlock your key here. Type the value to re-seal this secret.";
+		editValueOpen = true;
 		return undefined;
 	}
 
@@ -115,6 +119,7 @@ async function resealStoredValue(): Promise<string | undefined> {
 	} catch {
 		editError =
 			"This secret has no readable copy, so it can't be re-sealed without its value. Type the value.";
+		editValueOpen = true;
 		return undefined;
 	}
 }
@@ -193,7 +198,7 @@ async function submitEdit(event: SubmitEvent) {
 </script>
 
 <Dialog.Root bind:open={editOpen}>
-	<Dialog.Content scroll={false}>
+	<Dialog.Content scroll={false} class="sm:max-w-140">
 		<Dialog.Header class="shrink-0 border-b border-border p-4">
 			<Dialog.Title>Edit {editSlug}</Dialog.Title>
 			{#if editVariant}
@@ -206,28 +211,7 @@ async function submitEdit(event: SubmitEvent) {
 				class="min-h-0 flex-1 space-y-4 overflow-y-auto p-4"
 			>
 				<div class="space-y-1">
-					<Label for="edit-value">New value (optional)</Label>
-					<Textarea
-						id="edit-value"
-						class="w-full"
-						bind:value={editValue}
-						rows={6}
-						{...valueFieldAttributes}
-					/>
-					<p class="text-sm text-text-muted">
-						Leave empty to keep the current value. Changing only the id,
-						description or tags needs nothing more. Changing consumers makes
-						your browser open the value with your own key (a passkey touch)
-						and seal it again, which only works for a secret saved with a
-						readable copy.
-					</p>
-					{#if editError}
-						<p role="alert" class="text-error">{editError}</p>
-					{/if}
-				</div>
-
-				<div class="space-y-1">
-					<Label for="edit-slug">Id</Label>
+					<Label for="edit-slug">Name</Label>
 					<Input id="edit-slug" class="w-full" bind:value={editNewSlug} required />
 					{#if editVariant}
 						<p class="text-sm text-text-muted">
@@ -238,7 +222,7 @@ async function submitEdit(event: SubmitEvent) {
 
 				<div class="space-y-1">
 					<Label for="edit-description">Description</Label>
-					<Input id="edit-description" class="w-full" bind:value={editDescription} />
+					<Textarea id="edit-description" class="w-full" rows={2} bind:value={editDescription} />
 				</div>
 
 				<div class="space-y-1">
@@ -270,10 +254,38 @@ async function submitEdit(event: SubmitEvent) {
 						bind:entries={editEntries}
 					/>
 					<p class="text-sm text-text-muted">
-						Sealed in your browser with age, to the registered public keys of
-						the consumers selected above - never sent in the clear.
+						Changing consumers re-seals the value and may ask for your passkey.
 					</p>
 				</div>
+
+				<details
+					bind:open={editValueOpen}
+					class="rounded-lg border border-border px-3"
+				>
+					<summary class="min-h-11 cursor-pointer py-3 compact:min-h-9 compact:py-2">
+						Replace the value
+						<span class="text-text-muted">
+							{#if normalizeValue(editValue) === ''}
+								(seals a new one in your browser; leave empty to keep the current
+								value)
+							{:else}
+								(A new value will be saved.)
+							{/if}
+						</span>
+					</summary>
+					<div class="space-y-3 pb-3">
+						<div class="space-y-1">
+							<Label for="edit-value">New value (optional)</Label>
+							<Textarea
+								id="edit-value"
+								class="w-full"
+								bind:value={editValue}
+								rows={4}
+								{...valueFieldAttributes}
+							/>
+						</div>
+					</div>
+				</details>
 
 				{#if ownerPublicKey}
 					<div class="flex items-center gap-2">
@@ -292,6 +304,11 @@ async function submitEdit(event: SubmitEvent) {
 					</p>
 				{/if}
 			</div>
+
+			<!-- Outside the scrolling body, so a failed save is always in sight. -->
+			{#if editError}
+				<p role="alert" class="shrink-0 px-4 py-2 text-error">{editError}</p>
+			{/if}
 
 			<Dialog.Footer class="mx-0 mb-0 shrink-0">
 				<Dialog.Close class={buttonVariants({ variant: 'outline' })}>
