@@ -168,7 +168,7 @@ test('a rename moves the page to the new name', async () => {
 
 	await screen.getByRole('button', { name: 'Edit', exact: true }).click();
 	const dialog = screen.getByRole('dialog');
-	await dialog.getByLabelText('Id', { exact: true }).fill('renamed');
+	await dialog.getByLabelText('Name', { exact: true }).fill('renamed');
 	await dialog.getByRole('button', { name: /save/i }).click();
 
 	await vi.waitFor(() =>
@@ -315,4 +315,43 @@ test('each tag has its colour dot', async () => {
 			() => screen.container.querySelectorAll('[data-testid="tag-dot"]').length,
 		)
 		.toBe(2);
+});
+
+test('Edit starts at the name, with the value put away', async () => {
+	const screen = await render(SecretDetail, { data: found });
+	await screen.getByRole('button', { name: 'Edit', exact: true }).click();
+	const dialog = screen.getByRole('dialog');
+
+	await expect
+		.element(dialog.getByLabelText('Name', { exact: true }))
+		.toHaveFocus();
+	await expect
+		.element(dialog.getByLabelText('New value (optional)'))
+		.not.toBeVisible();
+	await expect
+		.element(dialog.getByLabelText('Description'))
+		.toBeInstanceOf(HTMLTextAreaElement);
+	const fields = [...dialog.element().querySelectorAll('[id^="edit-"]')]
+		.map((el) => el.id)
+		.filter((id) =>
+			[
+				'edit-slug',
+				'edit-description',
+				'edit-tags',
+				'edit-used-by',
+				'edit-value',
+			].includes(id),
+		);
+	expect(fields).toEqual([
+		'edit-slug',
+		'edit-description',
+		'edit-tags',
+		'edit-used-by',
+		'edit-value',
+	]);
+
+	await dialog.getByText('Replace the value', { exact: false }).click();
+	await expect
+		.element(dialog.getByLabelText('New value (optional)'))
+		.toBeVisible();
 });

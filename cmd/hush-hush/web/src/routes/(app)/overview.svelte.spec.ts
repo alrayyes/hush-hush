@@ -679,7 +679,9 @@ const ownerPublicKey = await age.identityToRecipient(ownerIdentity);
 const openCreate = async (screen: Awaited<ReturnType<typeof render>>) => {
 	await screen.getByRole('button', { name: 'New secret' }).click();
 	const dialog = screen.getByRole('dialog', { name: 'Create a secret' });
-	await dialog.getByLabelText('Id').fill('mattermost_deploy_webhook');
+	await dialog
+		.getByLabelText('Name', { exact: true })
+		.fill('mattermost_deploy_webhook');
 	await dialog.getByLabelText('Keep a readable copy for yourself').click();
 
 	return dialog;
@@ -807,7 +809,7 @@ test('Edit opens with the secret’s id, description, tags and consumers', async
 	const dialog = await openEdit(screen);
 
 	await expect
-		.element(dialog.getByLabelText('Id', { exact: true }))
+		.element(dialog.getByLabelText('Name', { exact: true }))
 		.toHaveValue('mattermost_deploy_webhook');
 	await expect
 		.element(dialog.getByLabelText('Description'))
@@ -870,7 +872,7 @@ test('a rename the server refuses shows its message and keeps the dialog', async
 	api.patchObject.mockRejectedValue(new ApiError(400, 'slug is not valid'));
 	const screen = await render(Overview, { data: editData });
 	const dialog = await openEdit(screen);
-	await dialog.getByLabelText('Id', { exact: true }).fill('Not A Slug');
+	await dialog.getByLabelText('Name', { exact: true }).fill('Not A Slug');
 
 	await dialog.getByRole('button', { name: 'Save' }).click();
 
@@ -885,6 +887,7 @@ test('a typed value is sealed and PUT with the consumers, then the tags PATCH if
 	api.patchObject.mockResolvedValue(undefined);
 	const screen = await render(Overview, { data: editData });
 	const dialog = await openEdit(screen);
+	await dialog.getByText('Replace the value', { exact: false }).click();
 	await dialog.getByLabelText('New value (optional)').fill('rotated');
 	await dialog.getByLabelText('Tags').fill('prod');
 

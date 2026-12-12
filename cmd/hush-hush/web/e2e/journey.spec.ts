@@ -318,7 +318,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	// interaction with a later field started right away - wait for that
 	// autofocus to settle before touching a later field, or its own focus
 	// gets stolen back mid-fill.
-	await expect(page.getByLabel('Id')).toBeFocused();
+	await expect(page.getByLabel('Name', { exact: true })).toBeFocused();
 	// #386/#393: the dialog's old "plain text (base64)" and "paste
 	// ciphertext" create modes are gone - one plaintext value field, sealed
 	// client-side, is the only way in. Scoped to this dialog, not the whole
@@ -569,7 +569,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	).toBeInViewport({ ratio: 1 });
 	// The body is what scrolls: a field below the fold is off screen until the
 	// body is scrolled, then reachable.
-	const usedBy = editDialog.locator('#edit-used-by');
+	const usedBy = editDialog.getByText('Replace the value');
 	const editBody = editDialog.getByTestId('edit-dialog-body');
 	await expect(usedBy).not.toBeInViewport();
 	// A wheel over the body, as a user would, not a scripted scrollTop: that
@@ -585,6 +585,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		body.scrollTop = 0;
 	});
 	if (originalViewport) await page.setViewportSize(originalViewport);
+	await editDialog.getByText('Replace the value').click();
 	await expectValueFieldIsPrivate(editDialog.locator('#edit-value'));
 	await editDialog.locator('#edit-value').fill(btoa('rotated'));
 	await editDialog.locator('#edit-tags').fill('prod');
@@ -609,6 +610,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	// single "homelab" consumer its own assertions expect.
 	await page.getByRole('button', { name: 'Edit' }).click();
 	await editDialog.getByLabel('Remove ci').click();
+	await editDialog.getByText('Replace the value').click();
 	await editDialog.locator('#edit-value').fill(btoa('rotated-again'));
 	await editDialog.getByRole('button', { name: 'Save' }).click();
 	await editDialog.waitFor({ state: 'hidden' });
@@ -629,6 +631,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	);
 	await page.getByRole('button', { name: 'Edit' }).click();
 	await clearConsumersLoaded;
+	await editDialog.getByText('Replace the value').click();
 	await editDialog.locator('#edit-value').fill(btoa('rotated-final'));
 	await editDialog.locator('#edit-tags').fill('');
 	await editDialog.getByRole('button', { name: 'Save' }).click();
@@ -664,7 +667,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 
 	// A rename the server refuses shows its message and changes nothing.
 	await page.getByRole('button', { name: 'Edit' }).click();
-	await editDialog.getByLabel('Id', { exact: true }).fill('Not A Slug');
+	await editDialog.getByLabel('Name', { exact: true }).fill('Not A Slug');
 	await editDialog.getByRole('button', { name: 'Save' }).click();
 	await expect(editDialog.getByRole('alert')).toBeVisible();
 	const editRenameResults = await new AxeBuilder({ page })
@@ -674,7 +677,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 
 	// A valid rename moves the row; rename back so later steps find it.
 	await editDialog
-		.getByLabel('Id', { exact: true })
+		.getByLabel('Name', { exact: true })
 		.fill('mattermost_deploy_hook');
 	await editDialog.getByRole('button', { name: 'Save' }).click();
 	await editDialog.waitFor({ state: 'hidden' });
@@ -689,7 +692,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		name: 'Edit mattermost_deploy_hook',
 	});
 	await renamedDialog
-		.getByLabel('Id', { exact: true })
+		.getByLabel('Name', { exact: true })
 		.fill('mattermost_deploy_webhook');
 	await renamedDialog.locator('#edit-tags').fill('');
 	await renamedDialog.getByRole('button', { name: 'Save' }).click();
@@ -918,7 +921,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	await expect(page.getByRole('button', { name: 'New secret' })).toBeVisible();
 
 	await page.getByRole('button', { name: 'New secret' }).click();
-	await expect(page.getByLabel('Id')).toBeFocused();
+	await expect(page.getByLabel('Name', { exact: true })).toBeFocused();
 	const ownerOptInValue = 'grafana admin console password';
 	await page.locator('#create-id').fill('grafana_admin_password');
 	await page.locator('#create-value').fill(ownerOptInValue);
