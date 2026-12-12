@@ -1466,8 +1466,10 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 			),
 		);
 		expect(spill, `table past its column at ${width}px`).toBe(0);
-		const button = await consumerTokenRow
+		// Not by row: the narrow layout drops the table's row roles.
+		const button = await page
 			.getByRole('button', { name: 'Delete permanently' })
+			.first()
 			.boundingBox();
 		expect(
 			button?.height,
