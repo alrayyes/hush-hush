@@ -977,6 +977,45 @@ test('a sort press while another is still loading counts from that one', async (
 	);
 });
 
+// alrayyes/hush-hush#1245: one Filters button, beside the search, opens the
+// filters and says how many are on.
+const filtersButton = (screen: Awaited<ReturnType<typeof render>>) =>
+	screen.getByRole('button', { name: /^Filters/ });
+
+test('the Filters button opens the filters and counts a picked tag', async () => {
+	const screen = await render(Overview, { data: tagData });
+	const button = filtersButton(screen);
+
+	await expect.element(button).toHaveAttribute('aria-expanded', 'false');
+	await expect.element(button).toHaveAccessibleName('Filters');
+	await button.click();
+	await expect.element(button).toHaveAttribute('aria-expanded', 'true');
+	await expect.element(screen.getByLabelText('Updated since')).toBeVisible();
+
+	await pill(screen, 'prod (2)').click();
+	await expect.element(button).toHaveAccessibleName('Filters 1 active');
+});
+
+test('filters from the address count on the button and start open', async () => {
+	const screen = await render(Overview, {
+		data: {
+			...tagData,
+			filters: {
+				usedBy: [],
+				createdBy: 'admin',
+				updatedSince: '2026-01-01',
+			},
+		},
+	});
+
+	await expect
+		.element(filtersButton(screen))
+		.toHaveAccessibleName('Filters 2 active');
+	await expect
+		.element(filtersButton(screen))
+		.toHaveAttribute('aria-expanded', 'true');
+});
+
 // alrayyes/hush-hush#1236: a failed fetch in the View dialog can be run again.
 test('the View dialog offers Try again after a failed fetch', async () => {
 	api.getObjectValue
