@@ -1061,7 +1061,7 @@ $effect(() => {
 									ID <code data-testid="token-id" class="font-mono select-all">{token.id}</code>
 								</span>
 							</td>
-							<td data-label="Created" class="whitespace-nowrap">
+							<td data-label="Created" class="xl:whitespace-nowrap">
 								<time datetime={token.created_at} title={token.created_at}>
 									{formatDate(token.created_at)}
 								</time>
@@ -1069,7 +1069,7 @@ $effect(() => {
 							<!-- The cards show the same time left as a badge
 								(lib/TokenCard.svelte); e2e/layout-parity.ts fails if they drift
 								(alrayyes/hush-hush#577). -->
-							<td data-label="Expires" class="whitespace-nowrap">
+							<td data-label="Expires" class="xl:whitespace-nowrap">
 								<ExpiryCell {token} />
 							</td>
 							<td data-label="Last used" class="xl:whitespace-nowrap">
@@ -1105,6 +1105,7 @@ $effect(() => {
 										<Button
 											variant="destructive"
 											size="sm"
+											class="min-h-11 compact:min-h-9"
 											onclick={() => openPurgeConsumerToken(token.id)}
 										>
 											Delete permanently
