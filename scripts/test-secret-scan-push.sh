@@ -27,6 +27,14 @@ git commit -qm clean
   echo "FAIL: a clean outgoing commit was refused" >&2
   exit 1
 }
+# The same with an upstream, so a refusal below means a caught secret and not a
+# broken scan.
+git branch -q --set-upstream-to=origin/main
+./scripts/secret-scan-push.sh >/dev/null 2>&1 || {
+  echo "FAIL: a clean outgoing commit was refused with an upstream" >&2
+  exit 1
+}
+git branch -q --unset-upstream
 # Built from parts, so this file holds nothing a scanner would flag.
 printf 'token = "%s%s"\n' ghp_ 9fK2mQ7xLp4RtV8sWn3BcY6dHj1GzA5eUo0T >file
 git commit -qam leak

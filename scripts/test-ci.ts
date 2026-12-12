@@ -739,6 +739,34 @@ if (
 	);
 rmSync(scanRepo, { recursive: true, force: true });
 
+// ---- 9. A Dependabot merge starts the pipeline on main ----------------------
+
+// GitHub starts no workflow for a push made with GITHUB_TOKEN, so arming with it
+// merges bumps that are never tested on main or released (#1211).
+const autoMergePath = ".github/workflows/dependabot-auto-merge.yml";
+const autoMerge = (await read(autoMergePath)).replace(/^\s*#.*$/gm, "");
+if (!/^on: pull_request_target$/m.test(autoMerge))
+	fail(
+		`${autoMergePath}: should run on pull_request_target, so it reads the Actions secret`,
+	);
+if (!/GH_TOKEN: \$\{\{ secrets\.RELEASE_TOKEN \}\}/.test(autoMerge))
+	fail(
+		`${autoMergePath}: should merge with RELEASE_TOKEN, or no workflow runs on main`,
+	);
+if (
+	!autoMerge.includes(
+		"\n    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository\n",
+	) ||
+	autoMerge.includes("github.actor")
+)
+	fail(
+		`${autoMergePath}: should gate on the pull request's author and head repository, never github.actor`,
+	);
+if (
+	/actions\/checkout|gh pr checkout|git (fetch|clone|checkout)/.test(autoMerge)
+)
+	fail(`${autoMergePath}: must not check out code under pull_request_target`);
+
 // ---- 10. Secrets are scanned before they leave the machine -----------------
 
 const commitJobs = (
