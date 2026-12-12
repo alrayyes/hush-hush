@@ -307,8 +307,12 @@ export interface paths {
          * Query the audit log
          * @description Every create, read, update, and delete call is recorded here -
          *     this is what answers "did anyone fetch this ciphertext" during a
-         *     rotation or incident, since v1 has no pre-fetch access check.
-         *     Filters combine with AND when more than one is given.
+         *     rotation or incident. Filters combine with AND when more than one is
+         *     given.
+         *
+         *     It names who fetched what, so it takes a write token or a session
+         *     (docs/adr/0040-the-audit-log-takes-a-credential.md). A consumer read
+         *     token is refused.
          */
         get: operations["queryAuditLog"];
         put?: never;
@@ -334,7 +338,7 @@ export interface paths {
          *     audit entry outlives the object it's about by design. Backs the
          *     web UI's object-id and actor/caller filter select boxes with
          *     values that actually appear in the log, rather than a free-text
-         *     guess.
+         *     guess. Takes the same credential as `GET /audit-log`.
          */
         get: operations["queryAuditLogFilterOptions"];
         put?: never;
@@ -2318,6 +2322,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             422: components["responses"]["UnprocessableEntity"];
         };
     };
@@ -2363,6 +2368,7 @@ export interface operations {
                     "application/json": components["schemas"]["AuditLogFilterOptions"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
         };
     };
     mcp: {

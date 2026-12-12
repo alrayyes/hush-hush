@@ -542,6 +542,7 @@ test('the curl command names the log, and Copy command writes all of it', async 
 	await expect.poll(() => snippet.element().textContent).toContain('curl');
 	const shown = snippet.element().querySelector('pre')?.textContent ?? '';
 	expect(shown).toContain('/audit-log');
+	expect(shown).toContain('-H "Authorization: Bearer $HUSH_HUSH_TOKEN"');
 
 	await screen.getByRole('button', { name: 'Copy command' }).click();
 

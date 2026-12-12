@@ -37,13 +37,11 @@ overrides:
       # Probes. ADR 2 and the image's own health check are why they stay open.
       - "api/openapi.yaml#/paths/~1healthz/get"
       - "api/openapi.yaml#/paths/~1readyz/get"
-      # The read path is open by design, with the audit log as the control
-      # (ADR 2). Reading an object itself needs a credential (ADR 24).
+      # An object's consumer list is open (ADR 2). Reading the object itself
+      # needs a credential (ADR 24), and so does the audit log (ADR 40).
       # {slug} is %7Bslug%7D here: Spectral percent-encodes the braces in a path
       # pointer, and a glob or an escape doesn't match it.
       - "api/openapi.yaml#/paths/~1objects~1%7Bslug%7D~1used-by/get"
-      - "api/openapi.yaml#/paths/~1audit-log/get"
-      - "api/openapi.yaml#/paths/~1audit-log~1filter-options/get"
       # Says whether an account exists yet, so the UI can offer registration.
       - "api/openapi.yaml#/paths/~1auth~1status/get"
       # These make the session; nothing can authenticate them first.
