@@ -262,6 +262,8 @@ const tokenSort = $derived(parseListSort(page.url.searchParams, 'tokens'));
 const consumerTokenSort = $derived(
 	parseListSort(page.url.searchParams, 'consumerTokens'),
 );
+// The server refuses to delete the last one (409), so don't offer it.
+const lastPasskey = $derived(data.credentials.length === 1);
 const pagedCredentials = $derived(
 	slicePage(
 		sortRows(data.credentials, passkeySort, CREDENTIAL_SORT_VALUES),
@@ -583,11 +585,18 @@ async function confirmPurgeConsumerToken() {
 							<Button
 								variant="destructive"
 								class="min-h-11 min-w-11"
+								disabled={lastPasskey}
+								aria-describedby={lastPasskey ? 'last-passkey-card' : undefined}
 								onclick={() => openDeleteCredential(credential.id)}
 							>
 								Delete
 							</Button>
 						</div>
+						{#if lastPasskey}
+							<p id="last-passkey-card" class="m-0 text-sm text-text-muted">
+								Add another passkey first.
+							</p>
+						{/if}
 					</li>
 				{/each}
 			</ul>
@@ -643,11 +652,18 @@ async function confirmPurgeConsumerToken() {
 									<Button
 										variant="destructive"
 										size="sm"
+										disabled={lastPasskey}
+										aria-describedby={lastPasskey ? 'last-passkey-row' : undefined}
 										onclick={() => openDeleteCredential(credential.id)}
 									>
 										Delete
 									</Button>
 								</div>
+								{#if lastPasskey}
+									<p id="last-passkey-row" class="m-0 mt-1 text-right text-sm text-text-muted">
+										Add another passkey first.
+									</p>
+								{/if}
 							</td>
 						</tr>
 					{/each}

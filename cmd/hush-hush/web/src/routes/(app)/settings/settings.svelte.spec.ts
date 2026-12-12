@@ -979,3 +979,37 @@ test.each([
 		}
 	},
 );
+
+// alrayyes/hush-hush#1237: the server refuses to delete the last passkey, so
+// the page says so before anyone tries.
+const passkeys = (...names: string[]) => ({
+	...data,
+	credentials: names.map((name) => ({
+		id: name,
+		nickname: name,
+		created_at: '2026-01-01T00:00:00Z',
+	})),
+});
+
+test('the only passkey cannot be deleted, and the button says why', async () => {
+	const screen = await render(Settings, { data: passkeys('laptop') });
+
+	const card = screen.getByRole('list', { name: 'Passkey list' });
+	const remove = card.getByRole('button', { name: 'Delete' });
+	await expect.element(remove).toBeDisabled();
+	await expect
+		.element(remove)
+		.toHaveAccessibleDescription('Add another passkey first.');
+});
+
+test('with two passkeys, either can be deleted', async () => {
+	const screen = await render(Settings, { data: passkeys('laptop', 'phone') });
+
+	const card = screen.getByRole('list', { name: 'Passkey list' });
+	for (const button of card.getByRole('button', { name: 'Delete' }).all()) {
+		await expect.element(button).toBeEnabled();
+	}
+	expect(screen.container.textContent).not.toContain(
+		'Add another passkey first',
+	);
+});
