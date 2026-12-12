@@ -154,6 +154,8 @@ jobs:
               - '.commitlintrc*.json'
               - 'scripts/check-image-pins.sh'
               - 'scripts/test-check-image-pins.sh'
+              - 'scripts/secret-scan-push.sh'
+              - 'scripts/test-secret-scan-push.sh'
               - 'docker/*/Dockerfile'
               - 'Dockerfile*'
               - 'go.mod'

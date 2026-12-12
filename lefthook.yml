@@ -14,6 +14,10 @@ output:
 # commit should not fail over a quote style a tool can settle by itself.
 pre-commit:
   jobs:
+    # Every staged change: a secret can be in any file, so no glob.
+    - name: gitleaks
+      run: ./scripts/hook-tool.sh gitleaks git --staged --redact --no-banner .
+
     # gofumpt (a gofmt superset) is what .golangci.yml's formatters actually
     # run - calling plain gofmt here too would be two formatters arguing over
     # the same bytes, the exact thing rules/go-lint.md says not to do.
@@ -148,8 +152,6 @@ commit-msg:
 # - goreleaser check needs the goreleaser binary, which no other hook installs.
 #   It only reads .goreleaser.yml, and CI runs it before a release can be cut,
 #   so a typo costs a red job, not a bad release.
-# - gitleaks scans the whole git history. CI checks out all of it and runs the
-#   scan on every push and pull request; a local clone may not have it.
 # - e2e and lighthouse: see web-check below.
 #
 # The Go toolchain and golangci-lint come from docker/golang and
@@ -158,6 +160,10 @@ commit-msg:
 pre-push:
   parallel: true
   jobs:
+    # The commits about to leave. No glob, as gitleaks.yml is never filtered.
+    - name: gitleaks
+      run: ./scripts/secret-scan-push.sh
+
     # go-lint.md: "gofmt -w (or golangci-lint fmt) is pre-commit's fixer;
     # golangci-lint run ./... is pre-push's check - never the reverse, and
     # never both in the same hook." `golangci-lint run --fix` was
@@ -347,6 +353,8 @@ pre-push:
         - ".commitlintrc*.json"
         - "scripts/check-image-pins.sh"
         - "scripts/test-check-image-pins.sh"
+        - "scripts/secret-scan-push.sh"
+        - "scripts/test-secret-scan-push.sh"
         - "docker/*/Dockerfile"
         - "Dockerfile*"
         - "go.mod"
