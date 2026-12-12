@@ -161,6 +161,9 @@ commit-msg:
 pre-push:
   parallel: true
   jobs:
+    # CI's `semgrep` job. It runs on every push, as that job does.
+    - name: semgrep
+      run: ./scripts/semgrep.sh
     # The commits about to leave. No glob, as gitleaks.yml is never filtered.
     - name: gitleaks
       run: ./scripts/secret-scan-push.sh

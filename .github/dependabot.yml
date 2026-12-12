@@ -127,6 +127,7 @@ updates:
       - /docker/golangci-lint
       - /docker/hadolint
       - /docker/goreleaser
+      - /docker/semgrep
     schedule:
       interval: weekly
     commit-message:

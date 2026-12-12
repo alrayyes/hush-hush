@@ -263,6 +263,7 @@ const hookToCi: Record<string, string> = {
 	"sort-package-json": "package-json",
 	"container-integration": "container-integration",
 	"ci-config": "ci-config",
+	semgrep: "semgrep",
 	goreleaser: "goreleaser",
 };
 
@@ -323,9 +324,13 @@ for (const [path] of cases) {
 	const expected =
 		path === "lefthook.yml"
 			? [...hookJobs]
-			: hookJobs.filter(
-					(name) => ungated.has(name) || ciRuns.has(hookToCi[name] ?? name),
-				);
+			: hookJobs.filter((name) => {
+					if (ungated.has(name)) return true;
+					const job = hookToCi[name] ?? name;
+					// A CI job with no filter runs on every path, so its hook does.
+					const always = job in ci.jobs && !(job in filteredJobs);
+					return always || ciRuns.has(job);
+				});
 	const got = hookJobsThatRun(path);
 	const want = [...new Set(expected)].sort();
 	if (JSON.stringify(got) !== JSON.stringify(want)) {

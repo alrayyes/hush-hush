@@ -46,9 +46,8 @@ const (
 )
 
 // handleQueryAuditLog returns one page of audit log entries matching the
-// given filters, oldest first unless sort or order say otherwise. Unauthenticated, same as the other read
-// paths - this is itself part of the audit trail's own value, not
-// something it needs to protect.
+// given filters, oldest first unless sort or order say otherwise. It names who
+// fetched what, so it takes a session or a write token (ADR 40).
 func handleQueryAuditLog(s objectStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		filter, err := auditLogFilterFrom(r.URL.Query())
@@ -188,7 +187,7 @@ type AuditLogFilterOptions struct {
 // handleQueryAuditLogFilterOptions returns every distinct object id,
 // actor, and caller currently recorded in the audit log - what backs the
 // web UI's own filter select boxes with real values instead of a
-// free-text guess. Unauthenticated, same as GET /audit-log itself.
+// free-text guess. Takes the same credential as GET /audit-log itself.
 func handleQueryAuditLogFilterOptions(s objectStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		options, err := s.QueryAuditLogFilterOptions(r.Context())
