@@ -241,3 +241,85 @@ export async function expectTouchTargets(controls: Locator[]) {
 		expect(box?.height).toBeGreaterThanOrEqual(44);
 	}
 }
+
+// alrayyes/hush-hush#1235: with long names, descriptions and tags, the Secrets
+// list is two columns of cards below 1024px and a table that fits from there.
+export async function expectSecretsFit(page: Page, slugs: string[]) {
+	const list = page.getByRole('list', { name: 'Secrets' });
+	const table = page.locator('table.responsive-table');
+	const overflow = () =>
+		page.evaluate(
+			() =>
+				document.documentElement.scrollWidth -
+				document.documentElement.clientWidth,
+		);
+
+	await page.setViewportSize({ width: 768, height: 900 });
+	await page.goto('/');
+	await expect(list).toBeVisible();
+	await expect(table).toBeHidden();
+	expect(await overflow(), 'no sideways scroll at 768px').toBeLessThanOrEqual(
+		0,
+	);
+	const columns = await list.evaluate(
+		(ul) =>
+			new Set(
+				[...ul.children].map((li) =>
+					Math.round(li.getBoundingClientRect().left),
+				),
+			).size,
+	);
+	expect(columns, 'two card columns at 768px').toBe(2);
+	for (const slug of slugs) {
+		const name = list.getByText(slug, { exact: true });
+		expect(
+			await name.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+			`${slug} is not truncated at 768px`,
+		).toBe(true);
+	}
+
+	await page.setViewportSize({ width: 1023, height: 900 });
+	await expect(list).toBeVisible();
+	await expect(table).toBeHidden();
+	await page.setViewportSize({ width: 1024, height: 900 });
+	await expect(list).toBeHidden();
+	await expect(table).toBeVisible();
+	expect(await overflow(), 'no sideways scroll at 1024px').toBeLessThanOrEqual(
+		0,
+	);
+
+	await page.setViewportSize(DESKTOP);
+	await expect(table).toBeVisible();
+	await expect(
+		table.getByRole('columnheader', { name: 'Created', exact: true }),
+	).toHaveCount(0);
+	const measured = await table.evaluate((el) => {
+		const lines = (node: Element) =>
+			Math.round(
+				node.getBoundingClientRect().height /
+					Number.parseFloat(getComputedStyle(node).lineHeight),
+			);
+		const widths = [...el.querySelectorAll('thead th')].map(
+			(th) => th.getBoundingClientRect().width,
+		);
+
+		return {
+			spill: el.scrollWidth - (el.parentElement?.clientWidth ?? 0),
+			descriptionLines: Math.max(
+				...[...el.querySelectorAll('td[data-label="Description"] > span')].map(
+					lines,
+				),
+			),
+			dateLines: Math.max(...[...el.querySelectorAll('td time')].map(lines)),
+			description: widths[1],
+			widestOther: Math.max(widths[0], widths[2], widths[3]),
+		};
+	});
+	expect(measured.spill, 'the table fits its container').toBeLessThanOrEqual(0);
+	expect(measured.descriptionLines).toBeLessThanOrEqual(2);
+	expect(measured.dateLines, 'each date sits on one line').toBe(1);
+	expect(
+		measured.description,
+		'the description takes the free width',
+	).toBeGreaterThan(measured.widestOther);
+}

@@ -207,16 +207,15 @@ test("a card lists the secret's own tags", async () => {
 		.toEqual(['homelab', 'prod']);
 });
 
-test('a card says who created the secret and who last updated it', async () => {
+test('a card says who last updated the secret, and leaves creation out', async () => {
 	const screen = await render(Overview, { data: tagData });
 
 	const card = cards(screen).filter({ hasText: 'tagged_three' });
 	await expect
 		.poll(() => card.element().textContent?.replace(/\s+/g, ' '))
-		.toMatch(/Created .+ by admin/);
-	await expect
-		.poll(() => card.element().textContent?.replace(/\s+/g, ' '))
 		.toMatch(/Updated .+ by token:tok-9/);
+	// alrayyes/hush-hush#1235: the secret page is where that date belongs.
+	expect(card.element().textContent).not.toContain('Created');
 });
 
 test('the pills read All, then each tag by how many secrets carry it', async () => {
@@ -879,7 +878,6 @@ test.each([
 	['?sort=description', ['charlie', 'bravo', 'alpha']],
 	['?sort=tags', ['alpha', 'bravo', 'charlie']],
 	['?sort=tags&order=desc', ['bravo', 'alpha', 'charlie']],
-	['?sort=created', ['alpha', 'charlie', 'bravo']],
 	['?sort=updated&order=desc', ['alpha', 'charlie', 'bravo']],
 ])('at %j the rows read %j', async (search, expected) => {
 	router.url = new URL(`http://localhost/${search}`);
@@ -894,7 +892,8 @@ test('every Secrets column but Actions has a sort button', async () => {
 	const header = (name: string) =>
 		screen.getByRole('columnheader', { name, exact: true });
 
-	for (const name of ['Id', 'Description', 'Tags', 'Created', 'Updated']) {
+	expect(header('Created').query()).toBeNull();
+	for (const name of ['Id', 'Description', 'Tags', 'Updated']) {
 		await expect
 			.element(header(name).getByRole('button', { name }))
 			.toBeVisible();
@@ -903,20 +902,20 @@ test('every Secrets column but Actions has a sort button', async () => {
 });
 
 test('a Secrets header asks for its order from page 1, keeping the filters', async () => {
-	router.url = new URL('http://localhost/?page=2&size=50&sort=created');
+	router.url = new URL('http://localhost/?page=2&size=50&sort=updated');
 	const screen = await render(Overview, {
 		data: { ...data, filters: { usedBy: ['a'] } },
 	});
-	const created = screen.getByRole('columnheader', {
-		name: 'Created',
+	const updated = screen.getByRole('columnheader', {
+		name: 'Updated',
 		exact: true,
 	});
 
-	await expect.element(created).toHaveAttribute('aria-sort', 'ascending');
-	await created.getByRole('button').click();
+	await expect.element(updated).toHaveAttribute('aria-sort', 'ascending');
+	await updated.getByRole('button').click();
 
 	expect(router.goto).toHaveBeenCalledWith(
-		'/?used_by=a&size=50&sort=created&order=desc',
+		'/?used_by=a&size=50&sort=updated&order=desc',
 		{ replace: true, reset: false },
 	);
 });

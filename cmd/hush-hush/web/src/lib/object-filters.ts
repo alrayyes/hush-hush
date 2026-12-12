@@ -46,13 +46,7 @@ export function parsePage(params: Pick<URLSearchParams, 'get'>): number {
 
 // The columns of the Secrets table a reader can sort by, and what each one
 // compares.
-export const OBJECT_COLUMNS = [
-	'id',
-	'description',
-	'tags',
-	'created',
-	'updated',
-] as const;
+export const OBJECT_COLUMNS = ['id', 'description', 'tags', 'updated'] as const;
 
 export type ObjectColumn = (typeof OBJECT_COLUMNS)[number];
 
@@ -66,7 +60,6 @@ export const OBJECT_SORT_VALUES: Record<
 	id: (object) => object.slug,
 	description: (object) => object.description || undefined,
 	tags: (object) => object.tags.join(', ') || undefined,
-	created: (object) => time(object.created_at),
 	updated: (object) => time(object.updated_at),
 };
 
