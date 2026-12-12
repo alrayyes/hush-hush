@@ -43,7 +43,9 @@ for (const theme of ['light', 'dark'] as const) {
 			await expect(boot.getByText('HUSH-HUSH')).toBeVisible();
 			await expect(boot.locator('.boot-title')).toHaveText('Secrets');
 			await expect(boot.locator('.boot-nav')).toContainText('Consumers');
-			await expect(boot.getByRole('status').filter({ hasText: 'Loading' })).toBeVisible();
+			await expect(
+				boot.getByRole('status').filter({ hasText: 'Loading' }),
+			).toBeVisible();
 			expect(await violations(page)).toEqual([]);
 
 			release();

@@ -18,7 +18,9 @@ test('a signed-out visitor sees no nav or page title while the app loads', async
 	await page.goto('/settings', { waitUntil: 'commit' });
 
 	const boot = page.locator('#boot');
-	await expect(boot.getByRole('status').filter({ hasText: 'Loading' })).toBeVisible();
+	await expect(
+		boot.getByRole('status').filter({ hasText: 'Loading' }),
+	).toBeVisible();
 	await expect(boot.locator('.boot-nav')).toBeHidden();
 	await expect(boot.locator('.boot-title')).toBeHidden();
 
