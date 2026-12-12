@@ -27,6 +27,7 @@
 	--color-accent: #0057b3;
 	--color-error: #b00020;
 	--color-warning: #8a6100;
+	--color-success: #1a7f37;
 
 	--font-sans:
 		-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
@@ -125,6 +126,7 @@
 		--color-accent: #6ea8ff;
 		--color-error: #ff6b6b;
 		--color-warning: #e0b04d;
+		--color-success: #4ac26b;
 	}
 }
 
@@ -139,6 +141,7 @@
 	--color-accent: #6ea8ff;
 	--color-error: #ff6b6b;
 	--color-warning: #e0b04d;
+	--color-success: #4ac26b;
 }
 
 :root[data-theme="light"] {
@@ -152,6 +155,7 @@
 	--color-accent: #0057b3;
 	--color-error: #b00020;
 	--color-warning: #8a6100;
+	--color-success: #1a7f37;
 }
 
 @layer base {

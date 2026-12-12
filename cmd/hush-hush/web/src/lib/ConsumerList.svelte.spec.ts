@@ -63,3 +63,21 @@ test('a short list has no filter box and no count', async () => {
 	expect(screen.getByLabelText('Filter consumers').query()).toBeNull();
 	expect(screen.getByRole('status').query()).toBeNull();
 });
+
+// #1246: a filter with content can be cleared in one press, in every browser.
+test('the dialog filter has a clear button and Clear all', async () => {
+	const consumers = Array.from({ length: 30 }, (_, i) => `team/svc-${i}`);
+	const screen = await render(ConsumerList, { consumers, id: 'x' });
+	const field = screen.getByRole('searchbox', { name: 'Filter consumers' });
+	await field.fill('svc-1');
+	await expect
+		.element(screen.getByRole('button', { name: 'Clear all' }))
+		.toBeVisible();
+
+	await screen.getByRole('button', { name: 'Clear filter' }).click();
+
+	await expect.element(field).toHaveValue('');
+	await expect
+		.element(screen.getByRole('status'))
+		.toHaveTextContent('30 of 30 shown');
+});

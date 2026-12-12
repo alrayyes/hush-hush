@@ -211,6 +211,26 @@ func (s *Store) QueryAuditLog(ctx context.Context, filter AuditLogFilter) ([]Aud
 	return scanAuditLogRows(rows)
 }
 
+// CountAuditLog returns how many entries match filter's own fields. Where a
+// page starts and how long it is (Cursor, After, Before, Limit) don't count.
+func (s *Store) CountAuditLog(ctx context.Context, filter AuditLogFilter) (int, error) {
+	filter.After, filter.Before = 0, 0
+	clauses, args := auditLogClauses(filter)
+
+	query := `SELECT COUNT(*) FROM audit_log`
+	if len(clauses) > 0 {
+		// Fixed strings from this file alone, as in buildAuditLogQuery.
+		query += " WHERE " + strings.Join(clauses, " AND ")
+	}
+
+	var total int
+	if err := s.db.QueryRowContext(ctx, query, args...).Scan(&total); err != nil {
+		return 0, fmt.Errorf("count audit log: %w", err)
+	}
+
+	return total, nil
+}
+
 // auditSortValue reads what the entry with this id sorts as under expr.
 func (s *Store) auditSortValue(ctx context.Context, expr string, id int64) (string, error) {
 	var value string
