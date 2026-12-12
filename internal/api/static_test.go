@@ -87,9 +87,10 @@ func TestRealStaticAssetIsServedAsItself(t *testing.T) {
 func TestHardNavigationToAuditLogServesTheSPA(t *testing.T) {
 	t.Parallel()
 
-	mux, _ := newTestMux(t)
+	mux, s := newTestMux(t)
 
 	req := httptest.NewRequest(http.MethodGet, "/audit-log", nil)
+	req.Header.Set("Authorization", "Bearer "+issueToken(t, s))
 	req.Header.Set("Sec-Fetch-Dest", "document")
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)

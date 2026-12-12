@@ -150,8 +150,8 @@ func NewMux(s objectStore, publicURL string, webBuild fs.FS, version string, opt
 	mux.HandleFunc("PATCH /objects/{slug}", requireWriteAccess(s, true, handlePatchObject(s)))
 	mux.HandleFunc("DELETE /objects/{slug}", requireWriteAccess(s, true, handleDeleteObject(s)))
 
-	mux.HandleFunc("GET /audit-log", handleHardNavRoute(handleQueryAuditLog(s), staticHandler))
-	mux.HandleFunc("GET /audit-log/filter-options", handleQueryAuditLogFilterOptions(s))
+	mux.HandleFunc("GET /audit-log", handleHardNavRoute(requireWriteAccess(s, false, handleQueryAuditLog(s)), staticHandler))
+	mux.HandleFunc("GET /audit-log/filter-options", requireWriteAccess(s, false, handleQueryAuditLogFilterOptions(s)))
 
 	mux.HandleFunc("POST /mcp", requireWriteAccess(s, true, handleMCP(s, version)))
 

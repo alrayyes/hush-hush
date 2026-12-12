@@ -743,9 +743,16 @@ paths:
       description: |
         Every create, read, update, and delete call is recorded here -
         this is what answers "did anyone fetch this ciphertext" during a
-        rotation or incident, since v1 has no pre-fetch access check.
-        Filters combine with AND when more than one is given.
+        rotation or incident. Filters combine with AND when more than one is
+        given.
+
+        It names who fetched what, so it takes a write token or a session
+        (docs/adr/0040-the-audit-log-takes-a-credential.md). A consumer read
+        token is refused.
       tags: [audit-log]
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - name: object_id
           in: query
@@ -881,6 +888,9 @@ paths:
         "400":
           $ref: "#/components/responses/BadRequest"
 
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
   /audit-log/filter-options:
@@ -894,8 +904,11 @@ paths:
         audit entry outlives the object it's about by design. Backs the
         web UI's object-id and actor/caller filter select boxes with
         values that actually appear in the log, rather than a free-text
-        guess.
+        guess. Takes the same credential as `GET /audit-log`.
       tags: [audit-log]
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       responses:
         "200":
           description: The distinct object ids, actors, and callers recorded in the audit log.
@@ -913,6 +926,9 @@ paths:
                   - value: none
                     label: none
                 callers: [homelab/vps-docker]
+
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 
   /mcp:
     post:

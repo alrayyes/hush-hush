@@ -64,6 +64,7 @@ func TestQueryAuditLogFiltersByActorOverHTTP(t *testing.T) {
 	mux.ServeHTTP(httptest.NewRecorder(), otherReq)
 
 	getReq := httptest.NewRequest(http.MethodGet, "/audit-log?actor="+wt.ID, nil)
+	getReq.Header.Set("Authorization", "Bearer "+issueToken(t, s))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, getReq)
 	require.Equal(t, http.StatusOK, rec.Code)

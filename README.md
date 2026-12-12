@@ -95,7 +95,8 @@ and Lighthouse reports, for both the Go server and the web UI, are at
 <https://apis.ryankes.eu/hush-hush/reports/>. Query the audit log directly:
 
 ```sh
-curl "localhost:8080/audit-log?object_id=mattermost_deploy_webhook"
+curl -H "Authorization: Bearer $HUSH_HUSH_TOKEN" \
+  "localhost:8080/audit-log?object_id=mattermost_deploy_webhook"
 ```
 
 ### MCP
