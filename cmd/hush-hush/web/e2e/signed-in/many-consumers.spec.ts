@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import * as age from 'age-encryption';
+import { fromRowMenu, moreButton } from '../row-menu.js';
 
 // A variant can have a hundred consumers, and a secret can have the longest slug,
 // ten of the longest tags and a long description (alrayyes/hush-hush#752, #894,
@@ -79,9 +80,7 @@ test('a hundred consumers and the longest values fit the Secrets and Consumers p
 					document.documentElement.clientWidth,
 			),
 		).toBe(true);
-		await expect(
-			rowFor('many_consumers').getByRole('button', { name: 'Delete' }),
-		).toBeInViewport();
+		await expect(moreButton(rowFor('many_consumers'))).toBeInViewport();
 
 		// alrayyes/Hush-Hush#894: the consumers directory pages at 20 with the
 		// shared pager. The 100 consumers seeded above are five pages and more.
@@ -154,11 +153,9 @@ test('a hundred consumers and the longest values fit the Secrets and Consumers p
 				),
 				`no horizontal scroll at ${String(width)}px`,
 			).toBe(true);
-			const widestDelete = widestSecret.getByRole('button', {
-				name: 'Delete',
-			});
-			await widestDelete.scrollIntoViewIfNeeded();
-			await expect(widestDelete).toBeInViewport({ ratio: 1 });
+			const widestMore = moreButton(widestSecret);
+			await widestMore.scrollIntoViewIfNeeded();
+			await expect(widestMore).toBeInViewport({ ratio: 1 });
 		}
 
 		// alrayyes/Hush-Hush#905: a hovered Delete button stays readable in both
@@ -169,7 +166,8 @@ test('a hundred consumers and the longest values fit the Secrets and Consumers p
 				(t) => document.documentElement.setAttribute('data-theme', t),
 				theme,
 			);
-			await rowFor(widestSlug).getByRole('button', { name: 'Delete' }).hover();
+			await moreButton(rowFor(widestSlug)).click();
+			await page.getByRole('menuitem', { name: 'Delete…' }).hover();
 			// The button's colours transition (transition-all): axe would sample
 			// a mid-fade colour and report a contrast failure that isn't real.
 			await page.waitForFunction(() => document.getAnimations().length === 0);
@@ -177,15 +175,12 @@ test('a hundred consumers and the longest values fit the Secrets and Consumers p
 				.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
 				.analyze();
 			expect(hoverResults.violations, `hovered Delete in ${theme}`).toEqual([]);
+			await page.keyboard.press('Escape');
 		}
 
 		// The confirm dialog's Delete sits on the popover surface, a step lighter
 		// than the page, where the same tint has less contrast.
-		await page
-			.getByRole('row')
-			.nth(1)
-			.getByRole('button', { name: 'Delete' })
-			.click();
+		await fromRowMenu(page, page.getByRole('row').nth(1), 'Delete…');
 		const confirmDelete = page
 			.getByRole('alertdialog')
 			.getByRole('button', { name: 'Delete' });
@@ -260,10 +255,10 @@ test('a hundred consumers and the longest values fit the Secrets and Consumers p
 		expect(manyCardBox?.height).toBeLessThanOrEqual(
 			(someCardBox?.height ?? 0) + 8,
 		);
-		const moreButton = manyCard.getByRole('button', {
+		const moreChip = manyCard.getByRole('button', {
 			name: '+98 more: show all 100 consumers of many_consumers',
 		});
-		const moreBox = await moreButton.boundingBox();
+		const moreBox = await moreChip.boundingBox();
 		expect(moreBox?.height).toBeGreaterThanOrEqual(44);
 		await page.waitForFunction(() => document.getAnimations().length === 0);
 		const manyCardResults = await new AxeBuilder({ page })

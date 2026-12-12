@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import * as age from 'age-encryption';
+import { fromRowMenu } from '../row-menu.js';
 
 // alrayyes/hush-hush#670: one name can hold a value per consumer, each under its
 // own id. What each dialog says and which id each button uses is
@@ -69,7 +70,7 @@ test('one name holds a value per consumer, and each is edited, created and delet
 		await expect(variantA).toContainText('consumer_a');
 		await expect(variantD).toContainText('consumer_d');
 
-		await variantA.getByRole('button', { name: 'View' }).click();
+		await fromRowMenu(page, variantA, 'View sealed value');
 		const variantView = page.getByRole('dialog', { name: 'release_token' });
 		await expect(variantView.getByLabel('Ciphertext (base64)')).not.toHaveValue(
 			'',
@@ -109,7 +110,7 @@ test('one name holds a value per consumer, and each is edited, created and delet
 		await variantCreate.waitFor({ state: 'hidden' });
 		await expect(variantRows).toHaveCount(3);
 
-		// Inspect opens one variant's own page, with its own consumers.
+		// The name opens one variant's own page, with its own consumers.
 		// Its page asks for this name only (#1260).
 		const listed: Promise<{ slug: string }[]>[] = [];
 		page.on('response', (res) => {
@@ -117,7 +118,7 @@ test('one name holds a value per consumer, and each is edited, created and delet
 				listed.push(res.json());
 			}
 		});
-		await variantD.getByRole('link', { name: 'Inspect' }).click();
+		await variantD.getByRole('link', { name: 'release_token' }).click();
 		await page.waitForURL(/\/secrets\/release_token\?id=[0-9a-f-]{36}$/);
 		const variantConsumers = page
 			.getByRole('group', { name: 'Details' })
@@ -153,10 +154,11 @@ test('one name holds a value per consumer, and each is edited, created and delet
 		expect(variantCardResults.violations).toEqual([]);
 
 		// Delete removes the one variant, and leaves its siblings.
-		await variantCards
-			.filter({ hasText: 'consumer_d' })
-			.getByRole('button', { name: 'Delete' })
-			.click();
+		await fromRowMenu(
+			page,
+			variantCards.filter({ hasText: 'consumer_d' }),
+			'Delete…',
+		);
 		const variantDelete = page.getByRole('alertdialog', {
 			name: 'Delete release_token?',
 		});
@@ -171,10 +173,11 @@ test('one name holds a value per consumer, and each is edited, created and delet
 			['consumer_a', 'Delete variant'],
 			['consumer_e', 'Delete secret'],
 		]) {
-			await variantCards
-				.filter({ hasText: consumer })
-				.getByRole('button', { name: 'Delete' })
-				.click();
+			await fromRowMenu(
+				page,
+				variantCards.filter({ hasText: consumer }),
+				'Delete…',
+			);
 			await page
 				.getByRole('alertdialog', { name: 'Delete release_token?' })
 				.getByRole('button', { name: confirm })
