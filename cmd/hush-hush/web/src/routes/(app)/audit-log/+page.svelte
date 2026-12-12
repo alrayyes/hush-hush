@@ -29,6 +29,7 @@ import { Label } from '#lib/components/ui/label/index.js';
 import * as Select from '#lib/components/ui/select/index.js';
 import { countLabel } from '#lib/count.js';
 import { formatTimestamp } from '#lib/datetime.js';
+import HelpButton from '#lib/help/HelpButton.svelte';
 import { AUDIT_SIZES, parsePageSize } from '#lib/pageSize.js';
 import ResultCount from '#lib/ResultCount.svelte';
 import SortHeader from '#lib/SortHeader.svelte';
@@ -338,7 +339,10 @@ function exportCSV() {
 </svelte:head>
 
 <main class="mx-auto my-8 max-w-280 px-4">
-	<h1>Audit log</h1>
+	<header class="flex items-center gap-2">
+		<h1>Audit log</h1>
+		<HelpButton />
+	</header>
 
 	<form
 		class="mb-4 grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-x-4 gap-y-3"

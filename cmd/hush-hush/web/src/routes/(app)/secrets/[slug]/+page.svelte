@@ -16,6 +16,8 @@ import {
 import DeleteSecretDialog from '#lib/DeleteSecretDialog.svelte';
 import { formatTimestamp } from '#lib/datetime.js';
 import EditSecretDialog from '#lib/EditSecretDialog.svelte';
+import HelpButton from '#lib/help/HelpButton.svelte';
+import LearnMore from '#lib/help/LearnMore.svelte';
 import TagDot from '#lib/TagDot.svelte';
 import ViewSealedDialog from '#lib/ViewSealedDialog.svelte';
 import { goto, invalidate } from '$app/navigation';
@@ -86,7 +88,10 @@ const menuItem =
 <main class="mx-auto my-8 max-w-280 px-4">
 	<a href="/" class="text-sm underline">← Secrets</a>
 	<header class="mt-2 flex flex-wrap items-center justify-between gap-3">
-		<h1 class="min-w-0 font-mono break-all">{data.slug}</h1>
+		<div class="flex min-w-0 items-center gap-2">
+			<h1 class="min-w-0 font-mono break-all">{data.slug}</h1>
+			<HelpButton />
+		</div>
 		{#if secret}
 			<div class="flex flex-wrap gap-2">
 				<Button variant="outline" class="min-h-11 compact:min-h-9" onclick={() => copier.copy('name', data.slug)}>
@@ -226,6 +231,10 @@ const menuItem =
 					</div>
 				{/if}
 			</dl>
+			<p class="mt-3 mb-0 text-sm text-text-muted">
+				The value is stored sealed.
+				<LearnMore article="sealed-values" term="sealed values" />
+			</p>
 		</div>
 
 		<section class="my-6 flex flex-col gap-2" aria-labelledby="cli-heading">

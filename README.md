@@ -186,6 +186,13 @@ Passkeys, bearer tokens, and consumer tokens, each on its own tab. A token with
 are. On a wider screen, select a column header to sort a list by it, and again
 to reverse the order.
 
+#### Help
+
+Select "?" beside a page's heading to open help for that page in a side
+panel, or "Learn more" beside a term such as "sealed value". "All topics"
+lists every article, and the search box (press "/") searches them. The
+articles ship inside the app, so searching sends nothing to the server.
+
 Set `PUBLIC_URL` (the URL you'll actually reach the server at - for example
 `https://hush-hush.example.com`, or `http://localhost:8080` for local use) and
 the binary serves a browser UI at `/` on top of the same API - a
