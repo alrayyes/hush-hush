@@ -8,6 +8,20 @@ import type { LayoutLoad } from './$types';
 // nothing here for a server render to do.
 export const ssr = false;
 
+// app.html's loading shell can't ask the server, so it goes by the last
+// answer: the nav and page title show only where someone was signed in. It
+// decides chrome, never access.
+function remember(authenticated: boolean) {
+	try {
+		if (authenticated) localStorage.setItem('signed-in', '1');
+		else localStorage.removeItem('signed-in');
+	} catch {
+		// Storage is blocked: the shell just stays bare.
+	}
+
+	return authenticated;
+}
+
 // The footer's own version - fetched here, at the true root, rather
 // than in the (app) group's layout, since the footer is on every page
 // including login (web-ui/spec.md's "Footer content is present on
@@ -34,7 +48,7 @@ export const load: LayoutLoad = async ({ depends }) => {
 		// No answer must not fail this load: a failure here never reaches
 		// +error.svelte (alrayyes/hush-hush#1236). The (app) layout asks again
 		// and fails there, where the error page can offer a retry.
-		checkSession().catch((error: unknown) => {
+		checkSession().then(remember, (error: unknown) => {
 			if (error instanceof NetworkError) return false;
 
 			throw error;
