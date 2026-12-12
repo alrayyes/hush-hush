@@ -154,7 +154,8 @@ Sign in with a passkey, or register the first one.
 
 Every secret, who last touched it and when. On a wider screen, where the list
 is a table, select a column header to sort by it, and again to reverse the
-order. A phone shows cards with no headers, in the order its address asks for.
+order. Below 1024px the list is cards with no headers, in the order its address
+asks for.
 
 #### Secret detail
 
@@ -180,16 +181,15 @@ Passkeys, bearer tokens, and consumer tokens, each on its own tab. On a wider
 screen, select a column header to sort a list by it, and again to reverse the
 order.
 
-Set `PUBLIC_URL` (the URL you'll actually reach the server at - for
-example `https://hush-hush.example.com`, or `http://localhost:8080` for
-local use) and the binary serves a browser UI at `/` on top of the same
-API - a passkey-authenticated login, a secrets-overview page
-(list/view/create/edit/delete, each showing who created and last updated
-it, and when), settings for managing passkeys and bearer tokens, and the
-audit log page. Leave `PUBLIC_URL` unset and every `/auth/*` ceremony
-endpoint answers with a configuration error instead of the server
-refusing to start - the API (and the CLI/SDKs that call it) work exactly
-the same either way.
+Set `PUBLIC_URL` (the URL you'll actually reach the server at - for example
+`https://hush-hush.example.com`, or `http://localhost:8080` for local use) and
+the binary serves a browser UI at `/` on top of the same API - a
+passkey-authenticated login, a secrets-overview page
+(list/view/create/edit/delete, each showing who last updated it, and when),
+settings for managing passkeys and bearer tokens, and the audit log page. Leave
+`PUBLIC_URL` unset and every `/auth/*` ceremony endpoint answers with a
+configuration error instead of the server refusing to start - the API (and the
+CLI/SDKs that call it) work exactly the same either way.
 
 Hush-Hush is an internal tool, not a public site. Every response carries
 `X-Robots-Tag: noindex, nofollow` so search engines leave it out of their
