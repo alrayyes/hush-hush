@@ -24,6 +24,7 @@ import { Input } from '#lib/components/ui/input/index.js';
 import { Label } from '#lib/components/ui/label/index.js';
 import * as Tabs from '#lib/components/ui/tabs/index.js';
 import { formatDate, formatTimestamp } from '#lib/datetime.js';
+import ExpiryCell from '#lib/ExpiryCell.svelte';
 import Pager from '#lib/Pager.svelte';
 import { slicePage } from '#lib/pageMath.js';
 import SortHeader from '#lib/SortHeader.svelte';
@@ -48,10 +49,9 @@ import {
 import TokenCard from '#lib/TokenCard.svelte';
 import { sortRows } from '#lib/table-sort.js';
 import {
+	countExpiring,
 	findDuplicateToken,
 	TTL_DAYS,
-	tokenIsDead,
-	tokenRemaining,
 	ttlDaysToSeconds,
 } from '#lib/tokens.js';
 import { goto, invalidate } from '$app/navigation';
@@ -307,6 +307,13 @@ function orderOf(
 	return sort?.column === column ? sort.order : undefined;
 }
 
+// Each token tab counts its own tokens near expiry, the whole list rather than
+// the page or the consumer filter (#1251).
+const expiring = $derived<Partial<Record<string, number>>>({
+	tokens: countExpiring(data.tokens),
+	'consumer-tokens': countExpiring(data.consumerTokens),
+});
+
 // One list shows at a time, and the address says which (#1149).
 const activeTab = $derived(parseSettingsTab(page.url.searchParams));
 
@@ -517,6 +524,13 @@ $effect(() => {
 					class="min-w-min shrink whitespace-normal"
 				>
 					{tab.label}
+					{#if expiring[tab.id]}
+						<span
+							class="inline-block whitespace-nowrap rounded-full border border-warning px-2 text-xs font-semibold text-warning"
+						>
+							{expiring[tab.id]} expiring
+						</span>
+					{/if}
 				</Tabs.Trigger>
 			{/each}
 		</Tabs.List>
@@ -831,16 +845,7 @@ $effect(() => {
 								(lib/TokenCard.svelte); e2e/layout-parity.ts fails if they drift
 								(alrayyes/hush-hush#577). -->
 							<td data-label="Expires" class="whitespace-nowrap">
-								<time datetime={token.expires_at} title={token.expires_at}>
-									{formatDate(token.expires_at)}
-								</time>
-								{#if tokenRemaining(token)}
-									<span
-										class="block text-sm {tokenIsDead(token) ? 'text-error' : 'text-text-muted'}"
-									>
-										{tokenRemaining(token)}
-									</span>
-								{/if}
+								<ExpiryCell {token} />
 							</td>
 							<td data-label="Last used" class="xl:whitespace-nowrap">
 								{#if token.last_used_at}
@@ -1066,16 +1071,7 @@ $effect(() => {
 								(lib/TokenCard.svelte); e2e/layout-parity.ts fails if they drift
 								(alrayyes/hush-hush#577). -->
 							<td data-label="Expires" class="whitespace-nowrap">
-								<time datetime={token.expires_at} title={token.expires_at}>
-									{formatDate(token.expires_at)}
-								</time>
-								{#if tokenRemaining(token)}
-									<span
-										class="block text-sm {tokenIsDead(token) ? 'text-error' : 'text-text-muted'}"
-									>
-										{tokenRemaining(token)}
-									</span>
-								{/if}
+								<ExpiryCell {token} />
 							</td>
 							<td data-label="Last used" class="xl:whitespace-nowrap">
 								{#if token.last_used_at}

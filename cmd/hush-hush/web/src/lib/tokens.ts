@@ -52,6 +52,44 @@ export function tokenIsDead(token: { status?: TokenStatus }): boolean {
 	return token.status === 'revoked' || token.status === 'expired';
 }
 
+// A token this close to its expiry is warned about (#1251).
+const EXPIRY_WARNING_DAYS = 30;
+
+// expiryWarning is the sentence for an active token near its expiry, or null.
+// Like tokenRemaining, it takes the state from the server and only the time
+// left from the clock, and rounds down so it never promises more than there is.
+export function expiryWarning(
+	token: { status?: TokenStatus; expires_at: string },
+	now: Date = new Date(),
+): string | null {
+	if (token.status !== 'active') return null;
+
+	const ms = new Date(token.expires_at).getTime() - now.getTime();
+	if (ms <= 0 || ms > EXPIRY_WARNING_DAYS * SECONDS_PER_DAY * 1000) return null;
+
+	const units = [
+		['day', SECONDS_PER_DAY * 1000],
+		['hour', 3_600_000],
+		['minute', 60_000],
+	] as const;
+
+	for (const [unit, size] of units) {
+		const count = Math.floor(ms / size);
+		if (count >= 1) {
+			return `Expires in ${String(count)} ${unit}${count === 1 ? '' : 's'}`;
+		}
+	}
+
+	return 'Expires in under a minute';
+}
+
+export function countExpiring(
+	tokens: { status?: TokenStatus; expires_at: string }[],
+	now: Date = new Date(),
+): number {
+	return tokens.filter((token) => expiryWarning(token, now) !== null).length;
+}
+
 // findDuplicateToken is the active token the form is about to repeat: same
 // consumer, same description. The server makes one row per request and
 // can't tell a retry from a second token on purpose (a rotation overlap),

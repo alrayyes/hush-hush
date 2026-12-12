@@ -180,9 +180,10 @@ proxy it is the proxy's, not the caller's.
 
 #### Settings
 
-Passkeys, bearer tokens, and consumer tokens, each on its own tab. On a wider
-screen, select a column header to sort a list by it, and again to reverse the
-order.
+Passkeys, bearer tokens, and consumer tokens, each on its own tab. A token with
+30 days or less left is marked "Expires in N days", and its tab counts how many
+are. On a wider screen, select a column header to sort a list by it, and again
+to reverse the order.
 
 Set `PUBLIC_URL` (the URL you'll actually reach the server at - for example
 `https://hush-hush.example.com`, or `http://localhost:8080` for local use) and
