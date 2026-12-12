@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.0.1](https://github.com/alrayyes/hush-hush/compare/v4.0.0...v4.0.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* move to Go 1.27.5 everywhere it is pinned ([#1277](https://github.com/alrayyes/hush-hush/issues/1277)) ([b96fafd](https://github.com/alrayyes/hush-hush/commit/b96fafde5a18c2a81cfb0d56ca63df9d8625f178))
+
 ## [4.0.0](https://github.com/alrayyes/hush-hush/compare/v3.42.1...v4.0.0) (2026-12-12)
 
 
