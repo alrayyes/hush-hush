@@ -56,8 +56,32 @@ test('the edit dialog fits, and keeps the value behind a disclosure', async ({
 					.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
 					.analyze();
 				expect(results.violations, `${theme} ${String(width)}`).toEqual([]);
+
+				// And unfolded, then folded again for the next theme.
+				await summary.click();
+				await expect(dialog.locator('#edit-value')).toBeVisible();
+				await page.waitForFunction(() => document.getAnimations().length === 0);
+				const open = await new AxeBuilder({ page })
+					.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+					.analyze();
+				expect(open.violations, `${theme} ${String(width)} open`).toEqual([]);
+				await summary.click();
 			}
 		}
+
+		// A failed save is in sight on a short phone, without scrolling.
+		await page.setViewportSize({ width: 390, height: 667 });
+		await page.goto('/secrets/edit_dialog');
+		await page.getByRole('button', { name: 'Edit', exact: true }).click();
+		const dialog = page.getByRole('dialog', { name: 'Edit edit_dialog' });
+		await page.route('**/objects/edit_dialog*', (route) =>
+			route.request().method() === 'PATCH'
+				? route.fulfill({ status: 500, json: { error: 'boom' } })
+				: route.fallback(),
+		);
+		await dialog.getByLabel('Description').fill('Changed.');
+		await dialog.getByRole('button', { name: 'Save' }).click();
+		await expect(dialog.getByRole('alert')).toBeInViewport({ ratio: 1 });
 	} finally {
 		await page.request.delete('/objects/edit_dialog', { headers });
 	}

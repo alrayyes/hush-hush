@@ -355,3 +355,22 @@ test('Edit starts at the name, with the value put away', async () => {
 		.element(dialog.getByLabelText('New value (optional)'))
 		.toBeVisible();
 });
+
+// alrayyes/hush-hush#1249: what the disclosure holds must not be able to hide.
+test('a typed value shows on the closed disclosure, and the readable copy sits outside it', async () => {
+	const screen = await render(SecretDetail, {
+		data: { ...found, ownerPublicKey: 'age1owner' },
+	});
+	await screen.getByRole('button', { name: 'Edit', exact: true }).click();
+	const dialog = screen.getByRole('dialog');
+	const summary = () => document.querySelector('summary')?.textContent ?? '';
+
+	expect(document.querySelector('details #edit-keep-readable-copy')).toBeNull();
+	expect(document.querySelector('#edit-keep-readable-copy')).not.toBeNull();
+	expect(summary()).not.toContain('will be saved');
+
+	await dialog.getByText('Replace the value', { exact: false }).click();
+	await dialog.getByLabelText('New value (optional)').fill('hunter3');
+
+	await expect.poll(summary).toContain('A new value will be saved');
+});

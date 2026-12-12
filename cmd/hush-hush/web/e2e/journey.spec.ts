@@ -569,9 +569,9 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	).toBeInViewport({ ratio: 1 });
 	// The body is what scrolls: a field below the fold is off screen until the
 	// body is scrolled, then reachable.
-	const usedBy = editDialog.getByText('Replace the value');
+	const lastField = editDialog.getByText('Replace the value');
 	const editBody = editDialog.getByTestId('edit-dialog-body');
-	await expect(usedBy).not.toBeInViewport();
+	await expect(lastField).not.toBeInViewport();
 	// A wheel over the body, as a user would, not a scripted scrollTop: that
 	// still works under overflow-hidden and would hide a lost scrollbar.
 	const bodyBox = await editBody.boundingBox();
@@ -580,7 +580,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		(bodyBox?.y ?? 0) + (bodyBox?.height ?? 0) / 2,
 	);
 	await page.mouse.wheel(0, 2000);
-	await expect(usedBy).toBeInViewport();
+	await expect(lastField).toBeInViewport();
 	await editBody.evaluate((body) => {
 		body.scrollTop = 0;
 	});

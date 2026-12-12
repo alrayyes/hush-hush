@@ -253,6 +253,9 @@ async function submitEdit(event: SubmitEvent) {
 						bind:value={editUsedBy}
 						bind:entries={editEntries}
 					/>
+					<p class="text-sm text-text-muted">
+						Changing consumers re-seals the value and may ask for your passkey.
+					</p>
 				</div>
 
 				<details
@@ -262,8 +265,12 @@ async function submitEdit(event: SubmitEvent) {
 					<summary class="min-h-11 cursor-pointer py-3 compact:min-h-9 compact:py-2">
 						Replace the value
 						<span class="text-text-muted">
-							(seals a new one in your browser; leave empty to keep the current
-							value)
+							{#if normalizeValue(editValue) === ''}
+								(seals a new one in your browser; leave empty to keep the current
+								value)
+							{:else}
+								(A new value will be saved.)
+							{/if}
 						</span>
 					</summary>
 					<div class="space-y-3 pb-3">
@@ -277,19 +284,16 @@ async function submitEdit(event: SubmitEvent) {
 								{...valueFieldAttributes}
 							/>
 						</div>
-					{#if ownerPublicKey}
-						<div class="flex items-center gap-2">
-							<Checkbox id="edit-keep-readable-copy" bind:checked={editKeepReadableCopy} />
-							<Label for="edit-keep-readable-copy">
-								Keep a readable copy for yourself
-							</Label>
-						</div>
-					{/if}
 					</div>
 				</details>
 
-				{#if editError}
-					<p role="alert" class="text-error">{editError}</p>
+				{#if ownerPublicKey}
+					<div class="flex items-center gap-2">
+						<Checkbox id="edit-keep-readable-copy" bind:checked={editKeepReadableCopy} />
+						<Label for="edit-keep-readable-copy">
+							Keep a readable copy for yourself
+						</Label>
+					</div>
 				{/if}
 
 				{#if editEffectiveRecipients.length === 0}
@@ -300,6 +304,11 @@ async function submitEdit(event: SubmitEvent) {
 					</p>
 				{/if}
 			</div>
+
+			<!-- Outside the scrolling body, so a failed save is always in sight. -->
+			{#if editError}
+				<p role="alert" class="shrink-0 px-4 py-2 text-error">{editError}</p>
+			{/if}
 
 			<Dialog.Footer class="mx-0 mb-0 shrink-0">
 				<Dialog.Close class={buttonVariants({ variant: 'outline' })}>
