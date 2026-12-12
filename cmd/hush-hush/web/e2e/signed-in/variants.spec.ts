@@ -62,6 +62,7 @@ test('one name holds a value per consumer, and each is edited, created and delet
 		const variantEdit = page.getByRole('dialog', {
 			name: 'Edit release_token',
 		});
+		await variantEdit.getByText('Replace the value').click();
 		await variantEdit.locator('#edit-value').fill('rotated for consumer_d');
 		await variantEdit.getByLabel('Keep a readable copy for yourself').check();
 		await variantEdit.getByRole('button', { name: 'Save' }).click();
@@ -86,7 +87,7 @@ test('one name holds a value per consumer, and each is edited, created and delet
 		);
 		await page.getByRole('button', { name: 'New secret' }).click();
 		const variantCreate = page.getByRole('dialog', { name: 'Create a secret' });
-		await expect(page.getByLabel('Id')).toBeFocused();
+		await expect(page.getByLabel('Name', { exact: true })).toBeFocused();
 		await variantCreate.locator('#create-id').fill('release_token');
 		await variantCreate
 			.locator('#create-value')
