@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, type Response, test } from '@playwright/test';
 import * as age from 'age-encryption';
 import { fromRowMenu } from '../row-menu.js';
 
@@ -114,17 +114,21 @@ test('one name holds a value per consumer, and each is edited, created and delet
 		// The name opens one variant's own page, with its own consumers.
 		// Its page asks for this name only (#1260).
 		const listed: Promise<{ slug: string }[]>[] = [];
-		page.on('response', (res) => {
+		const collect = (res: Response) => {
 			if (new URL(res.url()).pathname === '/objects') {
 				listed.push(res.json());
 			}
-		});
+		};
+		page.on('response', collect);
 		await variantD.getByRole('link', { name: 'release_token' }).click();
 		await page.waitForURL(/\/secrets\/release_token\?id=[0-9a-f-]{36}$/);
 		const variantConsumers = page
 			.getByRole('group', { name: 'Details' })
 			.getByRole('link', { name: /^consumer_/ });
 		await expect(variantConsumers).toHaveText(['consumer_d']);
+		// Off before the later pages: a body still in flight when the test ends
+		// rejects with nothing waiting on it (#1318).
+		page.off('response', collect);
 		const names = (await Promise.all(listed)).flat().map((o) => o.slug);
 		expect(new Set(names)).toEqual(new Set(['release_token']));
 		const variantDetailResults = await new AxeBuilder({ page })
