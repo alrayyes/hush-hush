@@ -492,8 +492,8 @@ test('Delete confirms the variant and removes that id, not its sibling', async (
 	});
 	await expect
 		.poll(() => dialog.element().textContent)
-		.toContain('Variant for consumer_d');
-	await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+		.toContain('consumer_d uses this variant');
+	await dialog.getByRole('button', { name: 'Delete variant' }).click();
 	await vi.waitFor(() =>
 		expect(api.deleteObject).toHaveBeenCalledWith('release_token', variantD.id),
 	);
