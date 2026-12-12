@@ -16,6 +16,7 @@ import {
 import DeleteSecretDialog from '#lib/DeleteSecretDialog.svelte';
 import { formatTimestamp } from '#lib/datetime.js';
 import EditSecretDialog from '#lib/EditSecretDialog.svelte';
+import TagDot from '#lib/TagDot.svelte';
 import ViewSealedDialog from '#lib/ViewSealedDialog.svelte';
 import { goto, invalidate } from '$app/navigation';
 import { page } from '$app/state';
@@ -175,7 +176,7 @@ const menuItem =
 					<dt class="text-xs text-text-muted">Tags</dt>
 					<dd class="m-0 flex flex-wrap gap-1">
 						{#each object.tags as tag (tag)}
-							<span class="max-w-full break-all rounded-full border border-border px-2 py-0.5 text-xs">{tag}</span>
+							<span class="inline-flex max-w-full items-center gap-1 break-all rounded-full border border-border px-2 py-0.5 text-xs"><TagDot {tag} />{tag}</span>
 						{:else}
 							None
 						{/each}

@@ -306,3 +306,13 @@ test('a long consumer list shows two names and opens the rest in a dialog', asyn
 		.poll(() => dialog.getByRole('status').element().textContent?.trim())
 		.toBe('3 of 100 shown');
 });
+
+test('each tag has its colour dot', async () => {
+	const screen = await render(SecretDetail, { data: found });
+
+	await expect
+		.poll(
+			() => screen.container.querySelectorAll('[data-testid="tag-dot"]').length,
+		)
+		.toBe(2);
+});
