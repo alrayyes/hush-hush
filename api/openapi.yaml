@@ -9,18 +9,19 @@ info:
   title: Hush Hush
   summary: A standalone secrets object store.
   description: |
-    A writer only ever needs the service's public key to add or rotate a
-    value; a consumer only ever needs an object's slug to fetch it. Every
+    A writer needs a write token and the consumers' public keys to seal a
+    value; a consumer needs a read token and its own private key. Every
     object is sealed (age) to one or more recipients chosen at write time -
     the service stores and serves ciphertext only, and never computes or
     returns plaintext.
 
-    v1's read path is deliberately flat: fetching an object's ciphertext
-    needs no authorization, only its slug. The confidentiality boundary is
-    entirely "who holds a matching private key" - every fetch is recorded
-    to the audit log instead, which is what answers "did anyone access
-    this" during a rotation or incident. Writes (create, update, delete)
-    are gated by a bearer token.
+    Fetching an object's ciphertext needs a credential: a write bearer
+    token, a web-UI session, or a consumer read token scoped to that
+    object's recorded consumers. The confidentiality boundary is still
+    "who holds a matching private key", and every fetch is recorded to the
+    audit log, which is what answers "did anyone access this" during a
+    rotation or incident. Writes (create, update, delete) need a bearer
+    token or a web-UI session.
 
     A separate web UI adds a second, human-facing way in: a single admin
     account authenticates with a WebAuthn passkey and gets a browser
