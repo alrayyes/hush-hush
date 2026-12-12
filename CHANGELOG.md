@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.0.5](https://github.com/alrayyes/hush-hush/compare/v4.0.4...v4.0.5) (2026-12-12)
+
+
+### Bug Fixes
+
+* give a mouse compact buttons ([#1291](https://github.com/alrayyes/hush-hush/issues/1291)) ([4a2fbde](https://github.com/alrayyes/hush-hush/commit/4a2fbde331acececf0edd3c3a6937bf0cefcb903))
+
 ## [4.0.4](https://github.com/alrayyes/hush-hush/compare/v4.0.3...v4.0.4) (2026-12-12)
 
 
