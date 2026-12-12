@@ -160,22 +160,24 @@ test('one name holds a value per consumer, and each is edited, created and delet
 		const variantDelete = page.getByRole('alertdialog', {
 			name: 'Delete release_token?',
 		});
-		await variantDelete
-			.getByRole('button', { name: 'Delete', exact: true })
-			.click();
+		await variantDelete.getByRole('button', { name: 'Delete variant' }).click();
 		await expect(variantCards).toHaveCount(2);
 		await expect(variantCards.filter({ hasText: 'consumer_d' })).toHaveCount(0);
 		await expect(variantCards.filter({ hasText: 'consumer_a' })).toHaveCount(1);
 
 		// Clear the rest so nothing after this sees them.
-		for (const consumer of ['consumer_a', 'consumer_e']) {
+		// The last one left is no longer a variant: deleting it deletes the secret.
+		for (const [consumer, confirm] of [
+			['consumer_a', 'Delete variant'],
+			['consumer_e', 'Delete secret'],
+		]) {
 			await variantCards
 				.filter({ hasText: consumer })
 				.getByRole('button', { name: 'Delete' })
 				.click();
 			await page
 				.getByRole('alertdialog', { name: 'Delete release_token?' })
-				.getByRole('button', { name: 'Delete', exact: true })
+				.getByRole('button', { name: confirm })
 				.click();
 		}
 		await expect(variantCards).toHaveCount(0);
