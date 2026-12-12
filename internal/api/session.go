@@ -151,6 +151,8 @@ func setSessionCookies(w http.ResponseWriter, sess store.Session) {
 	// another origin reading it via document.cookie gains nothing without
 	// also holding the session cookie, which it can't read or send
 	// cross-site.
+	// The page reads the CSRF token to echo it back.
+	// nosemgrep: go.lang.security.audit.net.cookie-missing-httponly.cookie-missing-httponly
 	http.SetCookie(w, &http.Cookie{ //nolint:gosec // HttpOnly omitted deliberately, see comment above
 		Name: csrfCookieName, Value: sess.CSRFToken, Path: "/",
 		Secure: true, SameSite: http.SameSiteLaxMode,
@@ -173,6 +175,8 @@ func handleLogout(s objectStore) http.HandlerFunc {
 			Name: sessionCookieName, Value: "", Path: "/", MaxAge: -1,
 			HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode,
 		})
+		// The page reads the CSRF token to echo it back.
+		// nosemgrep: go.lang.security.audit.net.cookie-missing-httponly.cookie-missing-httponly
 		http.SetCookie(w, &http.Cookie{ //nolint:gosec // HttpOnly omitted deliberately, see setSessionCookies
 			Name: csrfCookieName, Value: "", Path: "/", MaxAge: -1,
 			Secure: true, SameSite: http.SameSiteLaxMode,
