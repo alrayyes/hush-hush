@@ -64,13 +64,13 @@
 					}
 				}
 				// Gone for good once the app, or its error page, has drawn.
+				const observer = new MutationObserver(() => drop());
 				const drop = () => {
-					if (app.querySelector('main')) boot.remove();
+					if (!app.querySelector('main')) return;
+					boot.remove();
+					observer.disconnect();
 				};
-				new MutationObserver(drop).observe(app, {
-					childList: true,
-					subtree: true,
-				});
+				observer.observe(app, { childList: true, subtree: true });
 				drop();
 			});
 		</script>
@@ -95,20 +95,32 @@
 				</div>
 			</div>
 			<!-- No landmarks or headings here: tests and screen readers would
-			     take them for the page. Only "Loading" is announced. -->
+			     take them for the page. -->
 			<div class="mx-auto my-8 max-w-280 px-4">
 				<div class="boot-private boot-title mb-6 text-xl font-semibold" hidden></div>
 				<div
 					role="status"
-					aria-label="Loading"
 					class="space-y-3 animate-pulse motion-reduce:animate-none"
 				>
+					<span class="sr-only">Loading</span>
 					<div class="h-11 rounded-lg bg-border"></div>
 					<div class="h-16 rounded-lg bg-border"></div>
 					<div class="h-16 rounded-lg bg-border"></div>
 					<div class="h-16 rounded-lg bg-border"></div>
 				</div>
+				<!-- Shows by CSS alone, for when the app's own scripts never run. -->
+				<p class="boot-late">
+					Still loading? Reload the page with your browser.
+				</p>
 			</div>
 		</div>
+		<noscript>
+			<style>
+				#boot {
+					display: none;
+				}
+			</style>
+			<p class="px-4">hush-hush needs JavaScript. Turn it on and reload.</p>
+		</noscript>
 	</body>
 </html>

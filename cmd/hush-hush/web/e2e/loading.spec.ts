@@ -26,3 +26,24 @@ test('a signed-out visitor sees no nav or page title while the app loads', async
 	await page.waitForURL('/login');
 	await expect(boot).toHaveCount(0);
 });
+
+test('a shell whose scripts never arrive offers a reload', async ({ page }) => {
+	await page.clock.install();
+	await page.route('**/_app/**/*.js', (route) => route.abort());
+	await page.goto('/login');
+	await expect(page.locator('#boot').getByText('Reload the page')).toBeVisible({
+		timeout: 20_000,
+	});
+});
+
+test.describe('without JavaScript', () => {
+	test.use({ javaScriptEnabled: false });
+
+	test('the page says it needs JavaScript instead of loading for ever', async ({
+		page,
+	}) => {
+		await page.goto('/login');
+		await expect(page.getByText('needs JavaScript')).toBeVisible();
+		await expect(page.locator('#boot')).toBeHidden();
+	});
+});

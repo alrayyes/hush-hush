@@ -61,8 +61,11 @@ export function consumersHref(
 // (design.md's "Selecting a consumer reuses GET /objects?used_by="
 // decision), so the directory only needs to link to it with that
 // parameter set.
-export function secretsOverviewHref(consumer: string): string {
-	return `/?used_by=${encodeURIComponent(consumer)}`;
+// `from` is the directory's own address, which the Secrets page links back to.
+export function secretsOverviewHref(consumer: string, from?: string): string {
+	const back = from ? `&from=${encodeURIComponent(from)}` : '';
+
+	return `/?used_by=${encodeURIComponent(consumer)}${back}`;
 }
 
 // tokensHref is where a consumer's token count links to - the Settings

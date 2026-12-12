@@ -397,3 +397,14 @@ html:not([data-signed-in]) .boot-private {
 	font-weight: 700;
 	color: var(--color-accent);
 }
+
+.boot-late {
+	visibility: hidden;
+	animation: boot-late 0s 10s forwards;
+}
+
+@keyframes boot-late {
+	to {
+		visibility: visible;
+	}
+}

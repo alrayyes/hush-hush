@@ -754,13 +754,15 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	await page.getByLabel('Filter by name').fill('homelab');
 	await page.getByLabel('Filter by name').blur();
 	await page.getByRole('link', { name: 'homelab' }).click();
-	await page.waitForURL('/?used_by=homelab');
+	await page.waitForURL(/^[^?]*\/\?used_by=homelab&from=%2Fconsumers/);
 	await expect(
 		page.getByRole('button', { name: 'Filters 1 active' }),
 	).toBeVisible();
 	await expect(
 		page.getByRole('cell', { name: /^mattermost_deploy_webhook/ }),
 	).toBeVisible();
+	// The consumer view starts with Filters closed (#1256).
+	await page.getByRole('button', { name: 'Filters 1 active' }).click();
 	await page.getByRole('button', { name: 'Clear filters' }).click();
 	await page.waitForURL('/');
 
