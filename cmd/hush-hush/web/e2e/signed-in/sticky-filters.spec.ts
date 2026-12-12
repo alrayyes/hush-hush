@@ -69,13 +69,41 @@ test('only the search row stays stuck on a phone, and focus never hides under it
 			.evaluate((el) => el.getBoundingClientRect().height);
 		expect(stuck, 'the stuck block is one row').toBeLessThanOrEqual(64);
 
-		// Opened from the stuck row, the panel comes into view.
-		await filters.click();
+		// Opened from the stuck row, the panel comes into view. A real mouse click,
+		// because locator.click() first scrolls a stuck button back to its place.
+		const pressFilters = async () => {
+			const box = await filters.boundingBox();
+			if (!box) throw new Error('no Filters button');
+			await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+		};
+		await pressFilters();
 		await expect(tags).toBeInViewport({ ratio: 1 });
 		await expect(page.getByLabel('Created by')).toBeInViewport({ ratio: 1 });
 		await scan(page, 'open');
 		await filters.click();
 		await expect(tags).toBeHidden();
+
+		// Scrolled so the panel's top is only just under the stuck row, opening it
+		// still brings all of it out from under that row. Scroll anchoring is off,
+		// as in Safari, so the browser doesn't move the page on its own.
+		await page.evaluate(() => {
+			document.documentElement.style.overflowAnchor = 'none';
+			window.scrollTo(0, 0);
+			const panel = document.getElementById('secret-filters');
+			window.scrollTo(0, (panel?.getBoundingClientRect().top ?? 0) - 20);
+		});
+		await pressFilters();
+		await expect(tags).toBeVisible();
+		const covered = await page.evaluate(() => {
+			const panel = document.getElementById('secret-filters');
+			const row = document.querySelector('[data-sticky-search]');
+			return (
+				(row?.getBoundingClientRect().bottom ?? 0) -
+				(panel?.getBoundingClientRect().top ?? 0)
+			);
+		});
+		expect(covered, 'pixels of the panel under the row').toBeLessThanOrEqual(0);
+		await pressFilters();
 
 		// Shift+Tab from the bottom of the list to the top of it.
 		await page

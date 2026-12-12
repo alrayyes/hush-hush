@@ -195,7 +195,14 @@ async function toggleFilters() {
 	filtersOpen = !filtersOpen;
 	if (!filtersOpen) return;
 	await tick();
-	if (filterPanel && filterPanel.getBoundingClientRect().top < 0) {
+	// The row above the panel is stuck over the top of the screen; scrolling to
+	// the panel's start stops short of it, by app.css's scroll-padding.
+	const covered = filterPanel?.previousElementSibling?.getBoundingClientRect();
+	if (
+		filterPanel &&
+		covered &&
+		filterPanel.getBoundingClientRect().top < covered.bottom
+	) {
 		filterPanel.scrollIntoView({ block: 'start' });
 	}
 }
