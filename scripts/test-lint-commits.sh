@@ -61,6 +61,17 @@ commit "$bot" "ci: bump a thing" "$long" >/dev/null
 commit "$person" "ci: adjust the bump" "$long" >/dev/null
 expect fail "a person's long line on a Dependabot branch" "$base" "$(commit "$bot" "ci: bump again" "$long")"
 
+# The type is held to the commit's own files.
+touching() { # <author email> <subject> <path>
+	git reset -q --hard "$base"
+	echo x >"$GIT_WORK_TREE/$3"
+	git add "$3"
+	commit "$1" "$2" "Short."
+}
+expect fail "a fix that ships nothing" "$base" "$(touching "$person" "fix: typo" README.md)"
+expect pass "a fix that ships something" "$base" "$(touching "$person" "fix: bump" go.mod)"
+expect pass "a Dependabot fix, whatever it touches" "$base" "$(touching "$bot" "fix: bump" README.md)"
+
 expect fail "a range git can't read" "$base" 0000000000000000000000000000000000000001
 
 echo "lint-commits: ok"

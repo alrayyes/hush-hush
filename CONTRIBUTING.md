@@ -286,6 +286,11 @@ what it checks, so hold to them anyway. CI checks only the subject of
 Dependabot's commits, whose body lines it can't be told to wrap
 (`scripts/lint-commits.sh`).
 
+`feat:`, `fix:` and `perf:` cut a release, so the commit hook, CI and the pull
+request title check refuse them on a change that ships nothing. Use `docs:`,
+`test:`, `ci:`, `build:` or `chore:` there. The paths that count as shipped are
+in `scripts/check-release-type.sh`. Dependabot is exempt.
+
 ## Branching, review, and release
 
 Every change goes through a pull request — nothing is pushed straight to
