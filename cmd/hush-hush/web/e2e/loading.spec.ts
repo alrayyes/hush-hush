@@ -18,7 +18,7 @@ test('a signed-out visitor sees no nav or page title while the app loads', async
 	await page.goto('/settings', { waitUntil: 'commit' });
 
 	const boot = page.locator('#boot');
-	await expect(boot.getByRole('status', { name: 'Loading' })).toBeVisible();
+	await expect(boot.getByRole('status').filter({ hasText: 'Loading' })).toBeVisible();
 	await expect(boot.locator('.boot-nav')).toBeHidden();
 	await expect(boot.locator('.boot-title')).toBeHidden();
 
@@ -43,7 +43,9 @@ test.describe('without JavaScript', () => {
 		page,
 	}) => {
 		await page.goto('/login');
-		await expect(page.getByText('needs JavaScript')).toBeVisible();
+		// getByText skips noscript, so the line is found by its place.
+		await expect(page.locator('noscript p')).toBeVisible();
+		await expect(page.locator('noscript p')).toContainText('needs JavaScript');
 		await expect(page.locator('#boot')).toBeHidden();
 	});
 });
