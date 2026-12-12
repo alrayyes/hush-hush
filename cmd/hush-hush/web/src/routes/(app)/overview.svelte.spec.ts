@@ -219,6 +219,36 @@ test('a card says who last updated the secret, and leaves creation out', async (
 	expect(card.element().textContent).not.toContain('Created');
 });
 
+// alrayyes/hush-hush#1248: one colour per tag, and it is the same in the
+// filter row and the list.
+test('a tag has the same colour dot on its pill and on a card', async () => {
+	const screen = await render(Overview, { data: tagData });
+	const dot = (el: Element) =>
+		el.querySelector('[data-testid="tag-dot"]')?.className;
+	const onCard = cards(screen)
+		.filter({ hasText: 'tagged_three' })
+		.getByTestId('tag');
+
+	await expect.element(onCard).toBeVisible();
+	expect(dot(onCard.element())).toBeDefined();
+	expect(dot(onCard.element())).toBe(dot(pill(screen, 'backup (1)').element()));
+});
+
+// The pressed pill is marked by a tick, not by the primary button's fill.
+test('the pressed pill is ticked and not filled like a primary button', async () => {
+	const screen = await render(Overview, { data: tagData });
+	await pill(screen, 'prod (2)').click();
+
+	const tick = '[data-testid="tag-tick"]';
+	await expect
+		.poll(() => pill(screen, 'prod (2)').element().querySelector(tick))
+		.not.toBeNull();
+	expect(pill(screen, 'All (5)').element().querySelector(tick)).toBeNull();
+	expect(pill(screen, 'prod (2)').element().className).not.toContain(
+		'bg-primary',
+	);
+});
+
 test('the pills read All, then each tag by how many secrets carry it', async () => {
 	const screen = await render(Overview, { data: tagData });
 
