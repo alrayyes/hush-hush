@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.2.1](https://github.com/alrayyes/hush-hush/compare/v4.2.0...v4.2.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **web:** stop the consumer token table overflowing at tablet width ([#1300](https://github.com/alrayyes/hush-hush/issues/1300)) ([2828baa](https://github.com/alrayyes/hush-hush/commit/2828baa21bbe24a6c9b04116be1f6d95185fcde2))
+
 ## [4.2.0](https://github.com/alrayyes/hush-hush/compare/v4.1.0...v4.2.0) (2026-12-12)
 
 
