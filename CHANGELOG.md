@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.5.0](https://github.com/alrayyes/hush-hush/compare/v4.4.0...v4.5.0) (2026-12-12)
+
+
+### Features
+
+* **web:** give a consumer's secrets their own heading and way back ([#1312](https://github.com/alrayyes/hush-hush/issues/1312)) ([7331dd4](https://github.com/alrayyes/hush-hush/commit/7331dd474d4d0cf9221456fbd5362473c8825037))
+
 ## [4.4.0](https://github.com/alrayyes/hush-hush/compare/v4.3.0...v4.4.0) (2026-12-12)
 
 
