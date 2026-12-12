@@ -5,7 +5,7 @@ go 1.27.0
 require (
 	filippo.io/age v1.4.0
 	github.com/descope/virtualwebauthn v1.0.5
-	github.com/getkin/kin-openapi v0.153.0
+	github.com/getkin/kin-openapi v0.154.0
 	github.com/go-webauthn/webauthn v0.18.2
 	github.com/klauspost/compress v1.20.5
 	github.com/modelcontextprotocol/go-sdk v1.9.1
