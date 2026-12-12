@@ -19,6 +19,22 @@ export class ApiError extends Error {
 	}
 }
 
+// NetworkError means the request got no response at all: offline, a dropped
+// connection, a server that isn't there. There's no status to show for it.
+export class NetworkError extends Error {}
+
+export async function reach(
+	send: typeof fetch,
+	path: string,
+	init?: RequestInit,
+): Promise<Response> {
+	try {
+		return await send(path, init);
+	} catch (cause) {
+		throw new NetworkError('No response from the server', { cause });
+	}
+}
+
 function csrfToken(): string {
 	const match = document.cookie.match(/(?:^|; )csrf_token=([^;]*)/);
 
@@ -40,7 +56,7 @@ async function request(
 		headers.set('Content-Type', 'application/json');
 	}
 
-	const res = await fetch(path, {
+	const res = await reach(fetch, path, {
 		...init,
 		headers,
 		credentials: 'same-origin',
