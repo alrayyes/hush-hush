@@ -117,7 +117,14 @@ const cases: [path: string, expected: string[]][] = [
 	],
 	[
 		"cmd/hush-hush/web/package.json",
-		["advisories", "web", "e2e", "lighthouse", "container-integration"],
+		[
+			"advisories",
+			"web",
+			"e2e",
+			"lighthouse",
+			"container-integration",
+			"package-json",
+		],
 	],
 	[
 		"cmd/hush-hush/web/build/index.html",

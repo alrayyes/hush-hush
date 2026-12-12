@@ -55,7 +55,9 @@ pre-commit:
     # everything else - Biome doesn't format JSON key order, only the
     # bytes.
     - name: sort-package-json
-      glob: "package.json"
+      glob:
+        - "package.json"
+        - "cmd/hush-hush/web/package.json"
       run: bunx sort-package-json {staged_files}
       stage_fixed: true
 
@@ -323,6 +325,7 @@ pre-push:
     - name: sort-package-json
       glob: &package-json-files
         - "package.json"
+        - "cmd/hush-hush/web/package.json"
         - ".github/workflows/ci.yml"
         - "lefthook.yml"
       run: bun run lint:package-json
