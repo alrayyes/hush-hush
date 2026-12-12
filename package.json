@@ -7,7 +7,7 @@
     "lint:api": "sh scripts/check-openapi-version.sh && redocly lint",
     "lint:md": "markdownlint-cli2",
     "lint:mechanics": "./scripts/lint-mechanics.sh",
-    "lint:package-json": "sort-package-json --check package.json",
+    "lint:package-json": "sort-package-json --check package.json cmd/hush-hush/web/package.json",
     "lint:prose": "./scripts/lint-prose.sh",
     "lint:spectral": "spectral lint api/openapi.yaml",
     "prepare": "lefthook install",
