@@ -36,7 +36,7 @@ const Icon = $derived(
 <th scope="col" class="px-3 py-3 xl:px-4" aria-sort={ariaSort}>
 	<button
 		type="button"
-		class="inline-flex min-h-11 min-w-11 cursor-pointer items-center gap-1 border-0 bg-transparent p-0 font-semibold text-inherit focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+		class="inline-flex min-h-11 min-w-11 cursor-pointer items-center gap-1 border-0 bg-transparent p-0 font-semibold text-inherit underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 		onclick={onsort}
 	>
 		{label}

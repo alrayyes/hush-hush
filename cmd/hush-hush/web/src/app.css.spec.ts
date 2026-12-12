@@ -17,3 +17,47 @@ describe('app.css', () => {
 		expect(lines).toEqual([]);
 	});
 });
+
+// alrayyes/hush-hush#1239: a control's edge has to reach 3:1 against what it
+// sits on (WCAG 1.4.11), in every palette the stylesheet declares.
+describe('input borders', () => {
+	const css = readFileSync(new URL('./app.css', import.meta.url), 'utf8');
+
+	function luminance(hex: string): number {
+		const full =
+			hex.length === 4 ? hex.replace(/[0-9a-f]/gi, (c) => c + c) : hex;
+		const [r, g, b] = [1, 3, 5].map((i) => {
+			const v = Number.parseInt(full.slice(i, i + 2), 16) / 255;
+			return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+		});
+		return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+	}
+
+	const palettes = [...css.matchAll(/\{([^{}]*--color-bg:[^{}]*)\}/g)].map(
+		(m) => m[1],
+	);
+
+	it('finds every palette', () => {
+		expect(palettes).toHaveLength(4);
+	});
+
+	it.each(palettes.map((body, i) => [i, body]))(
+		'palette %i reaches 3:1 against the page and the surface',
+		(_, body) => {
+			const token = (name: string) =>
+				body.match(new RegExp(`--color-${name}: (#[0-9a-f]+);`))?.[1] ?? '';
+			const edge = luminance(token('control-border'));
+
+			for (const ground of ['bg', 'surface']) {
+				const under = luminance(token(ground));
+				const ratio =
+					(Math.max(edge, under) + 0.05) / (Math.min(edge, under) + 0.05);
+				expect(ratio, ground).toBeGreaterThanOrEqual(3);
+			}
+		},
+	);
+
+	it('draws inputs, selects and checkboxes with it', () => {
+		expect(css).toContain('--color-input: var(--color-control-border);');
+	});
+});
