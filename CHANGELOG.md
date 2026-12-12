@@ -1,5 +1,13 @@
 # Changelog
 
+## [4.6.0](https://github.com/alrayyes/hush-hush/compare/v4.5.0...v4.6.0) (2026-12-12)
+
+
+### Features
+
+* **web:** add searchable help beside each app page ([#1317](https://github.com/alrayyes/hush-hush/issues/1317)) ([da7f89d](https://github.com/alrayyes/hush-hush/commit/da7f89d53b47a3df87d345aac265fccb653b6e7a))
+* **web:** show the shell while loading and a bar while navigating ([#1314](https://github.com/alrayyes/hush-hush/issues/1314)) ([41a32f4](https://github.com/alrayyes/hush-hush/commit/41a32f4c42709cb170c088f8a704d3477044000a))
+
 ## [4.5.0](https://github.com/alrayyes/hush-hush/compare/v4.4.0...v4.5.0) (2026-12-12)
 
 
