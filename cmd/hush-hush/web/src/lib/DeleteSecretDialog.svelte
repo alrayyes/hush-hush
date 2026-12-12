@@ -63,8 +63,8 @@ async function confirmDelete() {
 					<strong class="break-all">{names}</strong> use this {what}. They’ll start failing
 					the next time they fetch it.
 				{/if}
+				<span class="mt-2 block">This can’t be undone.</span>
 			</AlertDialog.Description>
-			<p class="text-sm text-text-muted">This can’t be undone.</p>
 		</AlertDialog.Header>
 		{#if deleteError}
 			<p role="alert" class="text-error">{deleteError}</p>

@@ -35,7 +35,9 @@ test.each([
 	expect(dialog.element().textContent?.replace(/\s+/g, ' ')).toContain(
 		sentence,
 	);
-	await expect.element(dialog.getByText('This can’t be undone.')).toBeVisible();
+	await expect
+		.element(dialog)
+		.toHaveAccessibleDescription(/This can’t be undone\./);
 	await expect
 		.element(dialog.getByRole('button', { name: 'Delete secret' }))
 		.toBeVisible();
