@@ -173,7 +173,9 @@ column header to sort by it, and again to reverse the order.
 Every create, read and delete, filterable and exportable. On a wider screen,
 select a column header to sort the whole log by it, and again to reverse the
 order. Select Timestamp to go back to time order. An export holds the page you
-are looking at.
+are looking at. Its `ip` field, which the page
+doesn't show, is the address of whatever connected to the server, so behind a
+proxy it is the proxy's, not the caller's.
 
 #### Settings
 

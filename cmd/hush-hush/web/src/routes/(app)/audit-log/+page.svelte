@@ -1,6 +1,4 @@
 <script lang="ts">
-import CheckIcon from '@lucide/svelte/icons/check';
-import CopyIcon from '@lucide/svelte/icons/copy';
 import { onDestroy, untrack } from 'svelte';
 import {
 	ApiError,
@@ -25,7 +23,6 @@ import {
 	withAuditSort,
 } from '#lib/audit-sort.js';
 import CursorPager from '#lib/CursorPager.svelte';
-import { createCopier } from '#lib/clipboard.js';
 import { Button } from '#lib/components/ui/button/index.js';
 import { Input } from '#lib/components/ui/input/index.js';
 import { Label } from '#lib/components/ui/label/index.js';
@@ -68,7 +65,7 @@ let toFilter = $state('');
 
 // The filters and sort the table on screen was fetched with. A change whose
 // fetch fails puts the controls back to these, so the controls, the table and
-// the curl command always describe the same query (alrayyes/Hush-Hush#921).
+// the address always describe the same query (alrayyes/Hush-Hush#921).
 let applied = {
 	object: '',
 	actor: '',
@@ -259,27 +256,9 @@ function actorLabel(value: string): string {
 	);
 }
 
-// The same query the table shows, as a copyable curl command. Built from
-// the applied filters only (undefined values dropped). GET /audit-log takes a
-// session or a write token, so the command reads the token from a variable
-// rather than ever holding one.
-const curlCommand = $derived.by(() => {
-	const params = new URLSearchParams();
-	for (const [key, value] of Object.entries(currentQuery(currentAfter))) {
-		if (value !== undefined) params.set(key, String(value));
-	}
-	const qs = params.toString();
-	return `curl -s -H "Authorization: Bearer $HUSH_HUSH_TOKEN" "${page.url.origin}/audit-log${qs ? `?${qs}` : ''}" | jq`;
-});
-
-// Whether the curl copy button is showing its "Copied" state, and the
-// timer that reverts it; a newer copy replaces an older timer.
-let copied = $state(false);
-const copier = createCopier<true>((copiedNow) => (copied = copiedNow === true));
 let gone = false;
 onDestroy(() => {
 	gone = true;
-	copier.dispose();
 });
 
 const actionPillClass: Record<string, string> = {
@@ -509,8 +488,6 @@ function exportCSV() {
 						<dt class="text-text-muted">Caller</dt>
 						<dd class="m-0 break-words">{entry.caller}</dd>
 					{/if}
-					<dt class="text-text-muted">IP</dt>
-					<dd class="m-0 break-words">{entry.ip}</dd>
 					<dt class="text-text-muted">Time</dt>
 					<dd class="m-0">
 						<time datetime={entry.timestamp} title={entry.timestamp}>
@@ -529,7 +506,6 @@ function exportCSV() {
 				<SortHeader label="Action" order={orderOf('action')} onsort={() => sortByColumn('action')} />
 				<SortHeader label="Actor" order={orderOf('actor')} onsort={() => sortByColumn('actor')} />
 				<th scope="col" class="px-3 py-3 xl:px-4">Caller</th>
-				<th scope="col" class="px-3 py-3 xl:px-4">IP</th>
 				<SortHeader label="Timestamp" order={columnSort ? undefined : order} onsort={sortByTime} />
 			</tr>
 		</thead>
@@ -540,7 +516,6 @@ function exportCSV() {
 					<td data-label="Action">{entry.action}</td>
 					<td data-label="Actor">{auditActorLabel(entry)}</td>
 					<td data-label="Caller">{entry.caller ?? ''}</td>
-					<td data-label="IP">{entry.ip}</td>
 					<td data-label="Timestamp">
 						<time datetime={entry.timestamp} title={entry.timestamp}>
 							{formatTimestamp(entry.timestamp)}
@@ -550,18 +525,6 @@ function exportCSV() {
 			{/each}
 		</tbody>
 	</table>
-
-	<div role="group" aria-label="Query with curl" class="mt-4 space-y-2">
-		<pre class="m-0 font-mono text-xs break-words whitespace-pre-wrap">{curlCommand}</pre>
-		<Button variant="outline" class="min-h-11" onclick={() => copier.copy(true, curlCommand)}>
-			{#if copied}
-				<CheckIcon aria-hidden="true" />
-			{:else}
-				<CopyIcon aria-hidden="true" />
-			{/if}
-			{copied ? 'Copied' : 'Copy command'}
-		</Button>
-	</div>
 
 	<CursorPager
 		count={entries.length}

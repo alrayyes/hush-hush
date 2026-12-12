@@ -328,9 +328,6 @@ test('the audit log sorts from its headers and keeps the time order apart', asyn
 		await expect(page).toHaveURL(/\/audit-log\?time=asc$/);
 		await page.reload();
 		await expect(header('Timestamp')).toHaveAttribute('aria-sort', 'ascending');
-		await expect(
-			page.getByRole('group', { name: 'Query with curl' }),
-		).toContainText('order=asc');
 		await expectTouchTargets([byObject, byTime]);
 		await expectNoViolations(page);
 
