@@ -300,3 +300,36 @@ func TestQueryAuditLogMalformedBeforeIsRejected(t *testing.T) {
 		require.Equal(t, http.StatusBadRequest, rec.Code, before)
 	}
 }
+
+func TestQueryAuditLogReportsTotalMatchingTheFilters(t *testing.T) {
+	t.Parallel()
+
+	mux, s := newTestMux(t)
+	ctx := context.Background()
+
+	for _, object := range []string{"a", "a", "a", "b"} {
+		require.NoError(t, s.RecordAuditLog(ctx, object, "read", "", "203.0.113.1", "", ""))
+	}
+
+	token := issueToken(t, s)
+
+	for query, want := range map[string]string{
+		"":                                       "4",
+		"?limit=1":                               "4",
+		"?object_id=a":                           "3",
+		"?object_id=a&limit=1&cursor=1":          "3",
+		"?object_id=a&after=2":                   "3",
+		"?object_id=a&order=desc&before=2":       "3",
+		"?object_id=a&sort=action&cursor=2":      "3",
+		"?object_id=missing":                     "0",
+		"?object_id=a&from=2999-01-01T00:00:00Z": "0",
+	} {
+		req := httptest.NewRequest(http.MethodGet, "/audit-log"+query, nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+
+		require.Equal(t, http.StatusOK, rec.Code, query)
+		require.Equal(t, want, rec.Header().Get("X-Total-Count"), query)
+	}
+}
