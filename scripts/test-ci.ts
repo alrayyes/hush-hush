@@ -263,6 +263,7 @@ const hookToCi: Record<string, string> = {
 	"sort-package-json": "package-json",
 	"container-integration": "container-integration",
 	"ci-config": "ci-config",
+	goreleaser: "goreleaser",
 };
 
 // Scanned on every push, as gitleaks.yml is never filtered.

@@ -149,9 +149,6 @@ commit-msg:
 # - pact (provider verification) links a native Pact library at build time,
 #   behind the `pact` build tag, which needs `pact-go install` first. No other
 #   hook needs that download.
-# - goreleaser check needs the goreleaser binary, which no other hook installs.
-#   It only reads .goreleaser.yml, and CI runs it before a release can be cut,
-#   so a typo costs a red job, not a bad release.
 # - e2e and lighthouse: see web-check below.
 #
 # The Go toolchain and golangci-lint come from docker/golang and
@@ -335,6 +332,17 @@ pre-push:
         - ".github/workflows/ci.yml"
         - "lefthook.yml"
       run: bun run lint:package-json
+
+    # Mirrors the `goreleaser` filter.
+    - name: goreleaser
+      glob:
+        - ".goreleaser.y*ml"
+        - "Dockerfile.release"
+        - "docker/goreleaser/**"
+        - "scripts/hook-tool.sh"
+        - ".github/workflows/ci.yml"
+        - "lefthook.yml"
+      run: ./scripts/hook-tool.sh goreleaser check
 
     # The pipeline's own wiring (scripts/test-ci.ts): CI runs it as `ci-config`.
     # Same files as that job's filter in ci.yml.
