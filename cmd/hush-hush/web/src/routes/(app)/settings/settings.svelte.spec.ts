@@ -1002,6 +1002,18 @@ test('the only passkey cannot be deleted, and the button says why', async () => 
 		.toHaveAccessibleDescription('Add another passkey first.');
 });
 
+test('the table row says the same about the only passkey', async () => {
+	const screen = await render(Settings, { data: passkeys('laptop') });
+
+	const remove = screen.container.querySelector<HTMLButtonElement>(
+		'button[aria-describedby="last-passkey-row"]',
+	);
+	expect(remove?.disabled).toBe(true);
+	expect(document.getElementById('last-passkey-row')?.textContent?.trim()).toBe(
+		'Add another passkey first.',
+	);
+});
+
 test('with two passkeys, either can be deleted', async () => {
 	const screen = await render(Settings, { data: passkeys('laptop', 'phone') });
 
