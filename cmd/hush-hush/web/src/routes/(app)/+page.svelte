@@ -234,12 +234,21 @@ function clearFilters() {
 	filterUpdatedSince = '';
 	query = '';
 	selectedTag = null;
+	// Already handled: this goes to page 1 itself, and the narrowing effect
+	// would send it back to the filters being cleared.
+	narrowed = { query: '', tag: null };
 	void goto(searchFor({ usedBy: [] }, 1, pageSize), { reset: false });
 }
 
 // The filters as chips beside the count, each removable on its own.
 function removeFilter(change: Partial<ObjectFilters>) {
-	const next: ObjectFilters = { ...data.filters, ...change };
+	// A removal still loading is where the next one starts from.
+	const to = navigating.to?.url;
+	const current =
+		to?.pathname === page.url.pathname
+			? parseObjectFilters(to.searchParams)
+			: data.filters;
+	const next: ObjectFilters = { ...current, ...change };
 	filterUsedBy = [...next.usedBy];
 	filterCreatedBy = next.createdBy ?? '';
 	filterCreatedSince = next.createdSince ?? '';

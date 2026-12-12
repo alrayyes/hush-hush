@@ -1105,3 +1105,46 @@ test('the search field has its own clear button', async () => {
 	await expect.element(search).toHaveValue('');
 	await expect.element(search).toHaveFocus();
 });
+
+// The text filter is local state, so clearing it from page 2 also resets the
+// page. That reset mustn't navigate back to the filters being cleared.
+test('Clear all from page 2 drops the URL filters too', async () => {
+	router.url = new URL('http://localhost/?page=2&used_by=acme%2Fweb');
+	const screen = await render(Overview, {
+		data: { ...data, total: 77, filters: { usedBy: ['acme/web'] } },
+	});
+	await screen
+		.getByRole('searchbox', { name: 'Filter secrets' })
+		.fill('paging');
+	router.goto.mockReset();
+
+	await screen.getByRole('button', { name: 'Clear all' }).click();
+
+	await expect
+		.element(screen.getByRole('searchbox', { name: 'Filter secrets' }))
+		.toHaveValue('');
+	expect(router.goto.mock.calls.map(([href]) => href)).toEqual(['/']);
+});
+
+// A second chip removed before the first reload lands must not bring the first
+// one back.
+test('removing a chip builds on a navigation still under way', async () => {
+	router.url = new URL(
+		'http://localhost/?used_by=acme%2Fweb&created_since=2025-01-01',
+	);
+	router.navigating.to = {
+		url: new URL('http://localhost/?created_since=2025-01-01'),
+	};
+	const screen = await render(Overview, {
+		data: {
+			...data,
+			filters: { usedBy: ['acme/web'], createdSince: '2025-01-01' },
+		},
+	});
+
+	await screen
+		.getByRole('button', { name: 'Remove created since filter' })
+		.click();
+
+	expect(router.goto.mock.calls.at(-1)?.[0]).toBe('/');
+});
