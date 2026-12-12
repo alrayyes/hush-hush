@@ -1445,6 +1445,28 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	await expect(
 		consumerTokenRow.getByRole('button', { name: 'Delete permanently' }),
 	).toBeVisible();
+	// alrayyes/hush-hush#1298: the dead row's long button must not push the
+	// table past a tablet's width.
+	for (const width of [768, 390, 1280]) {
+		await page.setViewportSize({ width, height: 844 });
+		const overflow = await page.evaluate(
+			() =>
+				document.documentElement.scrollWidth -
+				document.documentElement.clientWidth,
+		);
+		expect(overflow, `sideways overflow at ${width}px`).toBeLessThanOrEqual(0);
+		// Nor past the column it sits in, which a little more text turns into a
+		// page that scrolls sideways.
+		const spill = await page.evaluate(() =>
+			Math.max(
+				0,
+				...[...document.querySelectorAll('table')].map(
+					(t) => t.scrollWidth - (t.parentElement?.clientWidth ?? 0),
+				),
+			),
+		);
+		expect(spill, `table past its column at ${width}px`).toBe(0);
+	}
 	await consumerTokenRow
 		.getByRole('button', { name: 'Delete permanently' })
 		.click();
