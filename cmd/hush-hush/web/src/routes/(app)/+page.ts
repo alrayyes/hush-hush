@@ -3,9 +3,10 @@ import { getOwnerIdentity, listObjects } from '#lib/api.js';
 import { parseObjectFilters, unionObjects } from '#lib/object-filters.js';
 import type { PageLoad } from './$types';
 
-export const load: PageLoad = async ({ depends, url, parent }) => {
+export const load: PageLoad = async ({ depends, url, parent, untrack }) => {
 	// The (app) layout's sign-in check has to pass before anything is asked for.
-	await parent();
+	// Untracked: Log out reruns that check, and must not rerun this with it.
+	await untrack(() => parent());
 	// app:objects is invalidated after every create/edit/delete, so the
 	// overview reflects the change immediately - web-ui/spec.md's
 	// scenarios all say "afterward", never "after a reload".

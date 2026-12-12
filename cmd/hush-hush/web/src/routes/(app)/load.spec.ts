@@ -14,6 +14,7 @@ const run = (address: string) => {
 	const event = {
 		depends: vi.fn(),
 		parent: async () => ({}),
+		untrack: <T>(fn: () => T) => fn(),
 		url: new URL(address, 'http://localhost'),
 	};
 

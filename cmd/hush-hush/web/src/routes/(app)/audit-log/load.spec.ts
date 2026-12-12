@@ -11,6 +11,7 @@ import { load } from './+page';
 const loadPage = (search = '') =>
 	load({
 		parent: async () => ({}),
+		untrack: <T>(fn: () => T) => fn(),
 		url: new URL(`http://hush.test/audit-log${search}`),
 	} as never) as unknown as Promise<{
 		entries: unknown[];

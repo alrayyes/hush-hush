@@ -9,9 +9,16 @@ import type { PageLoad } from './$types';
 
 // app:objects is invalidated by the secrets mutations, so this page
 // refreshes the same way the overview does.
-export const load: PageLoad = async ({ depends, params, url, parent }) => {
+export const load: PageLoad = async ({
+	depends,
+	params,
+	url,
+	parent,
+	untrack,
+}) => {
 	// The (app) layout's sign-in check has to pass before anything is asked for.
-	await parent();
+	// Untracked: Log out reruns that check, and must not rerun this with it.
+	await untrack(() => parent());
 	depends('app:objects');
 
 	const slug = params.slug;

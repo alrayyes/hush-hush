@@ -17,6 +17,7 @@ const run = (address: string) => {
 	const event = {
 		depends,
 		parent: async () => ({}),
+		untrack: <T>(fn: () => T) => fn(),
 		url: new URL(address, 'http://localhost'),
 	};
 

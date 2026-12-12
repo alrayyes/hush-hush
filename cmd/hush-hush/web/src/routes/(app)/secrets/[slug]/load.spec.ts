@@ -32,6 +32,7 @@ const loadPage = (search = '') =>
 	load({
 		depends: () => {},
 		parent: async () => ({}),
+		untrack: <T>(fn: () => T) => fn(),
 		params: { slug: 'release_token' },
 		url: new URL(`http://hush.test/secrets/release_token${search}`),
 	} as never) as Promise<Record<string, unknown>>;
