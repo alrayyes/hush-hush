@@ -44,6 +44,7 @@ import ResultCount from '#lib/ResultCount.svelte';
 import RowMenu from '#lib/RowMenu.svelte';
 import SortHeader from '#lib/SortHeader.svelte';
 import { resolveRecipients, sealValue } from '#lib/sealing.js';
+import TagDot from '#lib/TagDot.svelte';
 import { nextSort, parseSort, type Sort, sortRows } from '#lib/table-sort.js';
 import { filterByTag, parseTags, tagCounts, validateTags } from '#lib/tags.js';
 import ViewSealedDialog from '#lib/ViewSealedDialog.svelte';
@@ -60,6 +61,9 @@ function apiErrorMessage(err: unknown, fallback: string): string {
 
 let query = $state('');
 let selectedTag: string | null = $state(null);
+// A pressed pill is ticked and outlined, not filled like New secret (#1248).
+const pillClass =
+	'min-h-11 compact:min-h-9 rounded-full aria-pressed:border-accent aria-pressed:bg-border-subtle';
 const tagPills = $derived(tagCounts(data.objects));
 // A delete or retag can remove the last object carrying the selected tag;
 // fall back to "All" rather than keep filtering on a pill that's gone.
@@ -574,11 +578,12 @@ function openConsumers(object: ObjectMetadata) {
 				<Button
 					type="button"
 					size="sm"
-					class="min-h-11 compact:min-h-9 rounded-full"
-					variant={activeTag === null ? 'default' : 'outline'}
+					class={pillClass}
+					variant="outline"
 					aria-pressed={activeTag === null}
 					onclick={() => (selectedTag = null)}
 				>
+					{#if activeTag === null}<CheckIcon aria-hidden="true" data-testid="tag-tick" />{/if}
 					All ({data.objects.length})
 				</Button>
 				{#each tagPills as pill (pill.tag)}
@@ -586,11 +591,13 @@ function openConsumers(object: ObjectMetadata) {
 					<Button
 						type="button"
 						size="sm"
-						class="min-h-11 compact:min-h-9 rounded-full"
-						variant={pressed ? 'default' : 'outline'}
+						class={pillClass}
+						variant="outline"
 						aria-pressed={pressed}
 						onclick={() => (selectedTag = pill.tag)}
 					>
+						{#if pressed}<CheckIcon aria-hidden="true" data-testid="tag-tick" />{/if}
+						<TagDot tag={pill.tag} />
 						{pill.tag} ({pill.count})
 					</Button>
 				{/each}
@@ -698,8 +705,8 @@ function openConsumers(object: ObjectMetadata) {
 							{#each object.tags as tag (tag)}
 								<span
 									data-testid="tag"
-									class="max-w-full break-all rounded-full border border-border px-2 py-0.5 text-xs text-text-muted"
-									>{tag}</span
+									class="inline-flex max-w-full items-center gap-1 break-all rounded-full border border-border px-2 py-0.5 text-xs text-text-muted"
+									><TagDot {tag} />{tag}</span
 								>
 							{/each}
 						</div>
@@ -772,8 +779,8 @@ function openConsumers(object: ObjectMetadata) {
 										<span
 											data-testid="tag"
 											title={tag}
-											class="max-w-full truncate rounded-full border border-border px-2 py-0.5 text-xs text-text-muted"
-											>{tag}</span
+											class="inline-flex max-w-full items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs text-text-muted"
+											><TagDot {tag} /><span class="truncate">{tag}</span></span
 										>
 									{/each}
 								</div>

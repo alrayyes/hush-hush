@@ -62,11 +62,49 @@ test('a tag pill filters the real list, and the pills are 44px targets', async (
 		// The pills animate their colours when pressed, and axe samples a
 		// mid-transition colour as a false contrast failure: let every CSS
 		// transition finish before scanning.
-		await page.waitForFunction(() => document.getAnimations().length === 0);
-		const tagResults = await new AxeBuilder({ page })
-			.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-			.analyze();
-		expect(tagResults.violations).toEqual([]);
+		for (const theme of ['light', 'dark']) {
+			await page.evaluate(
+				(t) => document.documentElement.setAttribute('data-theme', t),
+				theme,
+			);
+			await page.waitForFunction(() => document.getAnimations().length === 0);
+			const tagResults = await new AxeBuilder({ page })
+				.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+				.analyze();
+			expect(tagResults.violations, theme).toEqual([]);
+
+			// alrayyes/hush-hush#1248: axe doesn't check a marker's contrast, so
+			// every dot is measured against what it sits on (3:1).
+			const ratios = await page.getByTestId('tag-dot').evaluateAll((dots) => {
+				const luminance = (colour: string) => {
+					const [r = 0, g = 0, b = 0] = (colour.match(/[\d.]+/g) ?? [])
+						.slice(0, 3)
+						.map((v) => Number(v) / 255)
+						.map((v) =>
+							v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4,
+						);
+					return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+				};
+				const behind = (el: Element | null): string => {
+					if (!el) return 'rgb(255, 255, 255)';
+					const colour = getComputedStyle(el).backgroundColor;
+					return colour === 'rgba(0, 0, 0, 0)' || colour === 'transparent'
+						? behind(el.parentElement)
+						: colour;
+				};
+				return dots
+					.filter((dot) => (dot as HTMLElement).offsetParent !== null)
+					.map((dot) => {
+						const [lo = 0, hi = 0] = [
+							luminance(getComputedStyle(dot).backgroundColor),
+							luminance(behind(dot.parentElement)),
+						].sort((x, y) => x - y);
+						return (hi + 0.05) / (lo + 0.05);
+					});
+			});
+			expect(ratios.length, theme).toBeGreaterThan(0);
+			expect(Math.min(...ratios), theme).toBeGreaterThanOrEqual(3);
+		}
 
 		await tagFilter
 			.getByRole('button', { name: `All (${allSecrets})` })
