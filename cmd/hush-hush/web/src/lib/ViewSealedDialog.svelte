@@ -56,7 +56,7 @@ async function loadViewValue() {
 						<p class="m-0 font-bold">Couldn’t load the sealed value.</p>
 						<p class="m-0 text-sm text-text-muted">{viewError}</p>
 					</div>
-					<Button variant="outline" class="min-h-11" onclick={loadViewValue}>Try again</Button>
+					<Button variant="outline" class="min-h-11 compact:min-h-9" onclick={loadViewValue}>Try again</Button>
 				</div>
 			{:else}
 				<Textarea readonly rows={6} value={viewValue} aria-label="Ciphertext (base64)" />

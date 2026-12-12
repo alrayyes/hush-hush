@@ -595,14 +595,14 @@ $effect(() => {
 						<div class="flex flex-wrap gap-3">
 							<Button
 								variant="outline"
-								class="min-h-11 min-w-11"
+								class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9"
 								onclick={() => openRename(credential.id, credential.nickname)}
 							>
 								Rename
 							</Button>
 							<Button
 								variant="destructive"
-								class="min-h-11 min-w-11"
+								class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9"
 								disabled={lastPasskey}
 								aria-describedby={lastPasskey ? 'last-passkey-card' : undefined}
 								onclick={() => openDeleteCredential(credential.id)}
@@ -993,7 +993,7 @@ $effect(() => {
 						<Button
 							variant="ghost"
 							size="icon-xs"
-							class="ml-1 h-auto w-auto p-0"
+							class="ml-1 p-0"
 							onclick={clearConsumerFilter}
 							aria-label="Remove consumer filter"
 						>

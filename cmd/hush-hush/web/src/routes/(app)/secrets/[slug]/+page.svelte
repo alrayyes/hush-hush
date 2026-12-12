@@ -88,12 +88,12 @@ const menuItem =
 		<h1 class="min-w-0 font-mono break-all">{data.slug}</h1>
 		{#if secret}
 			<div class="flex flex-wrap gap-2">
-				<Button variant="outline" class="min-h-11" onclick={() => copier.copy('name', data.slug)}>
+				<Button variant="outline" class="min-h-11 compact:min-h-9" onclick={() => copier.copy('name', data.slug)}>
 					{copied === 'name' ? 'Copied' : 'Copy name'}
 				</Button>
 				<Button
 					variant="outline"
-					class="min-h-11"
+					class="min-h-11 compact:min-h-9"
 					onclick={() => editDialog?.open(secret.object, label)}
 				>
 					Edit
@@ -101,7 +101,7 @@ const menuItem =
 				<DropdownMenu.Root>
 					<DropdownMenu.Trigger
 						aria-label="More actions"
-						class={buttonVariants({ variant: 'outline', class: 'min-h-11 min-w-11' })}
+						class={buttonVariants({ variant: 'outline', class: 'min-h-11 compact:min-h-9 min-w-11 compact:min-w-9' })}
 					>
 						<EllipsisIcon aria-hidden="true" />
 					</DropdownMenu.Trigger>
@@ -193,7 +193,7 @@ const menuItem =
 							<Button
 								variant="outline"
 								size="sm"
-								class="min-h-11"
+								class="min-h-11 compact:min-h-9"
 								aria-label="+{consumerSummary.more} more: show all {usedBy.length} consumers"
 								onclick={() => (consumersOpen = true)}
 							>
@@ -232,7 +232,7 @@ const menuItem =
 			<div role="group" aria-label="Fetch it with the CLI" class="flex flex-col gap-2">
 				<pre class="rounded-md border border-border p-3 font-mono text-xs break-words whitespace-pre-wrap">{command}</pre>
 				<div>
-					<Button variant="outline" class="min-h-11" onclick={() => copier.copy('command', command)}>
+					<Button variant="outline" class="min-h-11 compact:min-h-9" onclick={() => copier.copy('command', command)}>
 						{copied === 'command' ? 'Copied' : 'Copy command'}
 					</Button>
 				</div>
