@@ -74,7 +74,7 @@ test('a secret page shows its details and deletes back to the list', async ({
 		await page.getByRole('button', { name: 'More actions' }).click();
 		await page.getByRole('menuitem', { name: 'Delete…' }).click();
 		const confirm = page.getByRole('alertdialog', { name: `Delete ${SLUG}?` });
-		await confirm.getByRole('button', { name: 'Delete', exact: true }).click();
+		await confirm.getByRole('button', { name: 'Delete secret' }).click();
 
 		await page.waitForURL((url) => url.pathname === '/');
 		await expect(page.getByRole('cell', { name: SLUG })).toHaveCount(0);

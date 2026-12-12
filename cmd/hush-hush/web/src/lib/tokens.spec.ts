@@ -5,6 +5,8 @@ import {
 	TOKEN_TTL_SECONDS_MIN,
 } from './api-limits';
 import {
+	countExpiring,
+	expiryWarning,
 	findDuplicateToken,
 	TTL_DAYS,
 	tokenRemaining,
@@ -142,5 +144,61 @@ describe('findDuplicateToken', () => {
 		expect(findDuplicateToken([token()], 'homelab/vps-docker', ' ')).toBe(
 			undefined,
 		);
+	});
+});
+
+// alrayyes/hush-hush#1251: a warning from 30 days out, in words.
+describe('expiryWarning', () => {
+	const now = new Date('2026-10-03T12:00:00Z');
+	const day = 86_400_000;
+	const warning = (ms: number) =>
+		expiryWarning(
+			{
+				status: 'active',
+				expires_at: new Date(now.getTime() + ms).toISOString(),
+			},
+			now,
+		);
+
+	it.each([
+		[30 * day, 'Expires in 30 days'],
+		[25 * day + 3_600_000, 'Expires in 25 days'],
+		[day, 'Expires in 1 day'],
+		[5 * 3_600_000, 'Expires in 5 hours'],
+		[3_600_000, 'Expires in 1 hour'],
+		[2 * 60_000, 'Expires in 2 minutes'],
+		[30_000, 'Expires in under a minute'],
+	])('%i ms left reads %s', (ms, text) => {
+		expect(warning(ms)).toBe(text);
+	});
+
+	it('says nothing with more than 30 days left', () => {
+		expect(warning(30 * day + 1)).toBeNull();
+	});
+
+	it('says nothing when the browser clock says the time is up', () => {
+		expect(warning(0)).toBeNull();
+	});
+
+	it.each(['revoked', 'expired', undefined] as const)(
+		'says nothing for a token whose status is %s',
+		(status) => {
+			expect(
+				expiryWarning(
+					{ status, expires_at: new Date(now.getTime() + day).toISOString() },
+					now,
+				),
+			).toBeNull();
+		},
+	);
+
+	it('counts the tokens that carry a warning', () => {
+		const at = (ms: number) => ({
+			status: 'active' as const,
+			expires_at: new Date(now.getTime() + ms).toISOString(),
+		});
+
+		expect(countExpiring([at(day), at(40 * day), at(2 * day)], now)).toBe(2);
+		expect(countExpiring([], now)).toBe(0);
 	});
 });

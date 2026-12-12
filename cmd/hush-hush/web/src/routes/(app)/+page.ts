@@ -1,3 +1,4 @@
+import type { ObjectMetadata } from '#lib/api.js';
 import { getOwnerIdentity, listObjects } from '#lib/api.js';
 import { parseObjectFilters, unionObjects } from '#lib/object-filters.js';
 import type { PageLoad } from './$types';
@@ -19,22 +20,24 @@ export const load: PageLoad = async ({ depends, url }) => {
 			: filters.usedBy.map((consumer) => listObjects(consumer));
 
 	const matching = Promise.all(lists).then(unionObjects);
-	// How many secrets there are in all, for "4 of 77". Only a consumer filter
-	// narrows what was just read, so only it needs a second read.
-	const total =
-		filters.usedBy.length === 0
-			? matching.then((objects) => objects.length)
-			: listObjects().then((objects) => objects.length);
+	// Every secret there is, for "4 of 77" and for how many variants each name
+	// holds. Only a consumer filter narrows what was just read, so only it
+	// needs a second read.
+	const all = filters.usedBy.length === 0 ? matching : listObjects();
 
-	const [objects, ownerPublicKey, allCount] = await Promise.all([
+	const [objects, ownerPublicKey, everything] = await Promise.all([
 		matching,
 		getOwnerIdentity(),
-		total,
+		all,
 	]);
+
+	const siblings: { everything?: ObjectMetadata[] } =
+		filters.usedBy.length > 0 ? { everything } : {};
 
 	return {
 		objects,
-		total: allCount,
+		total: everything.length,
+		...siblings,
 		filters,
 		// Undefined until the account has completed a first registration -
 		// the create/edit dialog's owner-recipient checkbox only renders

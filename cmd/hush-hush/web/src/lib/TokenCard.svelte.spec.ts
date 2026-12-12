@@ -80,3 +80,23 @@ test('clicking a button calls its own handler', async () => {
 
 	expect(onrevoke).toHaveBeenCalledOnce();
 });
+
+// alrayyes/hush-hush#1251
+const inDays = (days: number) =>
+	new Date(Date.now() + days * 86_400_000 + 3_600_000).toISOString();
+
+test.each([
+	[25, 'Expires in 25 days'],
+	[60, '60d left'],
+])('a token with %i days left reads %s', async (days, text) => {
+	const screen = await render(TokenCard, {
+		token: { ...token, status: 'active', expires_at: inDays(days) },
+		subtitle: 'ci-runner',
+		...handlers,
+	});
+	const badge = screen.getByTestId('ttl-badge');
+
+	await expect.element(badge).toHaveTextContent(text);
+	// The icon goes with the words, never colour alone (WCAG 1.4.1).
+	expect(badge.element().querySelector('svg') !== null).toBe(days <= 30);
+});
