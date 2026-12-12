@@ -1,5 +1,13 @@
 # Changelog
 
+## [4.3.0](https://github.com/alrayyes/hush-hush/compare/v4.2.2...v4.3.0) (2026-12-12)
+
+
+### Features
+
+* **web:** give each tag its own colour dot ([#1309](https://github.com/alrayyes/hush-hush/issues/1309)) ([5e41165](https://github.com/alrayyes/hush-hush/commit/5e41165b368e9116d08618e8ecf7ce6bc1116bd9))
+* **web:** move secret row Delete into a More menu ([#1308](https://github.com/alrayyes/hush-hush/issues/1308)) ([4c34beb](https://github.com/alrayyes/hush-hush/commit/4c34beb9301c0711fd4c655d08b37759e8abcefb))
+
 ## [4.2.2](https://github.com/alrayyes/hush-hush/compare/v4.2.1...v4.2.2) (2026-12-12)
 
 
