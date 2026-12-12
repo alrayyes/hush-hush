@@ -18,7 +18,7 @@ export const buttonVariants = tv({
 			ghost:
 				'hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground',
 			destructive:
-				'bg-destructive/10 hover:bg-destructive/20 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/8 text-destructive focus-visible:border-destructive/40 dark:hover:bg-destructive/18',
+				'bg-destructive/10 hover:bg-destructive/20 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/8 text-destructive focus-visible:border-destructive/40 dark:hover:bg-destructive/12 hover:border-destructive/70',
 			link: 'text-primary underline-offset-4 hover:underline',
 		},
 		size: {

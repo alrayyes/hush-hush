@@ -653,7 +653,7 @@ async function confirmDelete() {
 					<Label for="filter-created-by">Created by</Label>
 					<select
 						id="filter-created-by"
-						class="h-9 w-full rounded-md border border-border bg-background px-3 text-sm"
+						class="h-9 w-full cursor-pointer rounded-md border border-input bg-background px-3 text-sm"
 						bind:value={filterCreatedBy}
 					>
 						<option value="">Anyone</option>
