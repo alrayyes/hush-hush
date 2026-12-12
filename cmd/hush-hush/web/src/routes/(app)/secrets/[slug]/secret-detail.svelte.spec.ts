@@ -153,7 +153,7 @@ test('Delete asks first, then goes back to the list', async () => {
 	const dialog = screen.getByRole('alertdialog');
 	await expect.element(dialog).toBeVisible();
 	expect(deleteObject).not.toHaveBeenCalled();
-	await dialog.getByRole('button', { name: 'Delete' }).click();
+	await dialog.getByRole('button', { name: 'Delete secret' }).click();
 
 	// Replaced, so Back doesn't return to the deleted secret.
 	await vi.waitFor(() =>

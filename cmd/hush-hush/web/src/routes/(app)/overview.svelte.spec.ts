@@ -492,8 +492,8 @@ test('Delete confirms the variant and removes that id, not its sibling', async (
 	});
 	await expect
 		.poll(() => dialog.element().textContent)
-		.toContain('Variant for consumer_d');
-	await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+		.toContain('consumer_d uses this variant');
+	await dialog.getByRole('button', { name: 'Delete variant' }).click();
 	await vi.waitFor(() =>
 		expect(api.deleteObject).toHaveBeenCalledWith('release_token', variantD.id),
 	);
@@ -1163,4 +1163,24 @@ test('two used-by chips removed before the reload lands both stay gone', async (
 		.click();
 
 	expect(router.goto.mock.calls.at(-1)?.[0]).toBe('/');
+});
+
+// The consumer filter leaves one variant in the list, which still isn't the
+// whole secret (alrayyes/hush-hush#1250).
+test('Delete on a filtered list still says it removes one variant', async () => {
+	const screen = await render(Overview, {
+		data: {
+			...data,
+			objects: [variantD],
+			everything: [variantA, variantD],
+		},
+	});
+
+	await variantCard(screen, 'consumer_d')
+		.getByRole('button', { name: 'Delete' })
+		.click();
+
+	await expect
+		.element(screen.getByRole('button', { name: 'Delete variant' }))
+		.toBeVisible();
 });

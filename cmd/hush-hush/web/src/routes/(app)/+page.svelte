@@ -303,7 +303,8 @@ onDestroy(copier.dispose);
 // How many variants each name holds. A name with one reads as it always
 // did; with several, each row and dialog says which consumers it is for.
 const variantCounts = $derived(
-	data.objects.reduce((counts, o) => {
+	// Counted over every secret: a consumer filter hides siblings.
+	(data.everything ?? data.objects).reduce((counts, o) => {
 		counts.set(o.slug, (counts.get(o.slug) ?? 0) + 1);
 		return counts;
 	}, new Map<string, number>()),

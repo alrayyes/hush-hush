@@ -15,11 +15,23 @@ let deleteSlug = $state('');
 let deleteId = $state('');
 let deleteVariant = $state('');
 let deleteError = $state('');
+let consumers = $state<string[]>([]);
+
+// A few names and a count, so a hundred consumers stay one sentence.
+const NAMED = 3;
+const names = $derived.by(() => {
+	const more = consumers.length - NAMED;
+	const parts = consumers.slice(0, NAMED);
+	if (more > 0) parts.push(`${more} more`);
+	return new Intl.ListFormat('en-GB').format(parts);
+});
+const what = $derived(deleteVariant ? 'variant' : 'secret');
 
 export function open(object: ObjectMetadata, label: string) {
 	deleteSlug = object.slug;
 	deleteId = object.id;
 	deleteVariant = label;
+	consumers = object.used_by ?? [];
 	deleteError = '';
 	deleteOpen = true;
 }
@@ -42,8 +54,16 @@ async function confirmDelete() {
 		<AlertDialog.Header>
 			<AlertDialog.Title>Delete {deleteSlug}?</AlertDialog.Title>
 			<AlertDialog.Description>
-				{deleteVariant ? `${deleteVariant}. ` : ''}This permanently removes the object. Anything still depending on it will start
-				failing.
+				{#if consumers.length === 0}
+					No consumer is listed for this {what}.
+				{:else if consumers.length === 1}
+					<strong class="break-all">{names}</strong> uses this {what}. It’ll start failing
+					the next time it fetches it.
+				{:else}
+					<strong class="break-all">{names}</strong> use this {what}. They’ll start failing
+					the next time they fetch it.
+				{/if}
+				<span class="mt-2 block">This can’t be undone.</span>
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		{#if deleteError}
@@ -52,7 +72,7 @@ async function confirmDelete() {
 		<AlertDialog.Footer>
 			<AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
 			<AlertDialog.Action variant="destructive" onclick={confirmDelete}>
-				Delete
+				Delete {what}
 			</AlertDialog.Action>
 		</AlertDialog.Footer>
 	</AlertDialog.Content>
