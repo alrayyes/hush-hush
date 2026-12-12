@@ -1284,3 +1284,22 @@ test('a plain used_by address is still the Secrets page', async () => {
 		.element(screen.getByRole('button', { name: /^Filters/ }))
 		.toHaveAttribute('aria-expanded', 'true');
 });
+
+test('Apply keeps the consumer view while its consumer is the one filtered', async () => {
+	const screen = await render(Overview, { data: consumerView });
+
+	await screen.getByRole('button', { name: /^Filters/ }).click();
+	await screen.getByRole('button', { name: 'Apply filters' }).click();
+
+	expect(router.goto.mock.calls.at(-1)?.[0]).toBe(
+		'/?used_by=acme%2Fweb&from=%2Fconsumers%3Fq%3Dacme%26sort%3Dtokens',
+	);
+});
+
+test('the consumer view titles the tab after the consumer', async () => {
+	await render(Overview, { data: consumerView });
+
+	await expect
+		.poll(() => document.title)
+		.toBe('Secrets for acme/web - hush-hush');
+});

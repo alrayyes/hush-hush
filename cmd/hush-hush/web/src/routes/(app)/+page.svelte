@@ -217,6 +217,10 @@ function applyFilters(event: SubmitEvent) {
 	if (filterCreatedBy) next.createdBy = filterCreatedBy;
 	if (filterCreatedSince) next.createdSince = filterCreatedSince;
 	if (filterUpdatedSince) next.updatedSince = filterUpdatedSince;
+	// Still the one consumer's secrets, so still its view.
+	if (data.filters.from && next.usedBy.join('\n') === viewing) {
+		next.from = data.filters.from;
+	}
 	void goto(searchFor(next, 1, pageSize), { reset: false });
 }
 
@@ -441,7 +445,7 @@ function openConsumers(object: ObjectMetadata) {
 </script>
 
 <svelte:head>
-	<title>Secrets - hush-hush</title>
+	<title>{viewing ? `Secrets for ${viewing}` : 'Secrets'} - hush-hush</title>
 </svelte:head>
 
 <main class="mx-auto my-8 max-w-280 px-4">
