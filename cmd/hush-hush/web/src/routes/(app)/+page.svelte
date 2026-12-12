@@ -748,7 +748,7 @@ function openConsumers(object: ObjectMetadata) {
 								rather than widening the column. -->
 							<a
 								href={detailsHref(object)}
-								class="block w-44 break-all underline xl:w-52"
+								class="flex min-h-11 w-44 items-center break-all underline compact:min-h-9 xl:w-52"
 								title={object.slug}>{object.slug}</a
 							>
 							<div class="w-44 xl:w-52">
@@ -795,7 +795,7 @@ function openConsumers(object: ObjectMetadata) {
 						<!-- The card list above offers the same actions; e2e/layout-parity.ts
 							fails if the two drift (alrayyes/hush-hush#577). -->
 						<td data-label="Actions" class="row-actions">
-							<div class="flex flex-wrap items-center justify-end gap-1.5 xl:flex-nowrap">
+							<div class="flex items-center justify-end gap-1.5">
 								<Button
 									variant="outline"
 									size="sm"

@@ -27,7 +27,7 @@ test('a secret row and card keep Delete in a More menu', async ({
 	expect(created.ok(), await created.text()).toBe(true);
 
 	try {
-		for (const width of [390, 768, 1280]) {
+		for (const width of [390, 768, 1024, 1280]) {
 			await page.setViewportSize({ width, height: 900 });
 			await page.goto('/');
 			// Below 1024px the list is cards instead of a table.
@@ -37,6 +37,18 @@ test('a secret row and card keep Delete in a More menu', async ({
 					: page.getByRole('row', { name: /row_menu/ });
 			await expect(row.getByRole('link', { name: 'row_menu' })).toBeVisible();
 			await expect(row.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+			// The name is as big a target as the buttons, and those keep one line.
+			const name = await row
+				.getByRole('link', { name: 'row_menu' })
+				.boundingBox();
+			expect(name?.height).toBeGreaterThanOrEqual(36);
+			if (width >= 1024) {
+				const edit = await row
+					.getByRole('button', { name: 'Edit' })
+					.boundingBox();
+				const more = await moreButton(row).boundingBox();
+				expect(more?.y, `${String(width)}px`).toBe(edit?.y);
+			}
 
 			for (const theme of ['light', 'dark']) {
 				await page.evaluate(
