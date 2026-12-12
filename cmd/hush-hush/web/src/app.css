@@ -386,3 +386,14 @@
 *::after {
 	box-sizing: border-box;
 }
+
+/* app.html's loading shell keeps the nav and title from a browser that isn't
+   known to be signed in. */
+html:not([data-signed-in]) .boot-private {
+	display: none;
+}
+
+#boot [aria-current="page"] {
+	font-weight: 700;
+	color: var(--color-accent);
+}

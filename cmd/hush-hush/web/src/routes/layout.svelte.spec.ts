@@ -14,6 +14,7 @@ const stub = vi.hoisted(() => ({
 }));
 
 vi.mock('$app/state', () => ({
+	navigating: { to: null },
 	page: {
 		get url() {
 			return stub.url;

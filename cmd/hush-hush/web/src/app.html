@@ -41,10 +41,74 @@
 						?.setAttribute('content', colors[theme]);
 				} catch (_e) {}
 			})();
+			// The loading shell below, filled in once it has been parsed.
+			globalThis.addEventListener?.('DOMContentLoaded', () => {
+				const boot = document.getElementById('boot');
+				const app = document.querySelector('[data-app]');
+				try {
+					if (localStorage.getItem('signed-in')) {
+						document.documentElement.setAttribute('data-signed-in', '');
+					}
+				} catch (_e) {}
+				const section = location.pathname.startsWith('/secrets/')
+					? '/'
+					: location.pathname;
+				const link = boot.querySelector(`[data-path="${CSS.escape(section)}"]`);
+				if (link) {
+					link.setAttribute('aria-current', 'page');
+					// A secret's own page is titled with its name, not known yet.
+					if (section === location.pathname) {
+						const title = boot.querySelector('.boot-title');
+						title.textContent = link.textContent;
+						title.hidden = false;
+					}
+				}
+				// Gone for good once the app, or its error page, has drawn.
+				const drop = () => {
+					if (app.querySelector('main')) boot.remove();
+				};
+				new MutationObserver(drop).observe(app, {
+					childList: true,
+					subtree: true,
+				});
+				drop();
+			});
 		</script>
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">
-		<div style="display: contents">%sveltekit.body%</div>
+		<div data-app style="display: contents">%sveltekit.body%</div>
+		<!-- What a full load shows until the first page has its data (#1252).
+		     Nothing here comes from the server, so there is nothing to leak. -->
+		<div id="boot">
+			<div
+				class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-4 py-3"
+			>
+				<span class="font-mono font-bold">HUSH-HUSH</span>
+				<div
+					class="boot-private boot-nav fixed inset-x-0 bottom-0 flex justify-around border-t border-border bg-surface py-4 text-xs text-text-muted md:static md:justify-start md:gap-4 md:border-0 md:p-0 md:text-base"
+				>
+					<span data-path="/">Secrets</span>
+					<span data-path="/consumers">Consumers</span>
+					<span data-path="/audit-log">Audit log</span>
+					<span data-path="/settings">Settings</span>
+				</div>
+			</div>
+			<!-- No landmarks or headings here: tests and screen readers would
+			     take them for the page. Only "Loading" is announced. -->
+			<div class="mx-auto my-8 max-w-280 px-4">
+				<div class="boot-private boot-title mb-6 text-xl font-semibold" hidden></div>
+				<div
+					role="status"
+					aria-label="Loading"
+					class="space-y-3 animate-pulse motion-reduce:animate-none"
+				>
+					<div class="h-11 rounded-lg bg-border"></div>
+					<div class="h-16 rounded-lg bg-border"></div>
+					<div class="h-16 rounded-lg bg-border"></div>
+					<div class="h-16 rounded-lg bg-border"></div>
+				</div>
+			</div>
+		</div>
 	</body>
 </html>
