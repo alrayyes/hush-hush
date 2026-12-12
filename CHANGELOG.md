@@ -1,5 +1,13 @@
 # Changelog
 
+## [4.0.2](https://github.com/alrayyes/hush-hush/compare/v4.0.1...v4.0.2) (2026-12-12)
+
+
+### Bug Fixes
+
+* keep the settings tabs on one row on a phone ([#1281](https://github.com/alrayyes/hush-hush/issues/1281)) ([2c465a8](https://github.com/alrayyes/hush-hush/commit/2c465a8f43e1a82b9b2cba3cfdf0f119c931f22c))
+* say when the server can't be reached and offer a retry ([#1279](https://github.com/alrayyes/hush-hush/issues/1279)) ([b0b1d5f](https://github.com/alrayyes/hush-hush/commit/b0b1d5fcc843c33c824530bc395ba743297ad147))
+
 ## [4.0.1](https://github.com/alrayyes/hush-hush/compare/v4.0.0...v4.0.1) (2026-12-12)
 
 
