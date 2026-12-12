@@ -680,14 +680,14 @@ $effect(() => {
 								<div class="flex flex-wrap items-center justify-end gap-3 lg:flex-nowrap">
 									<Button
 										variant="outline"
-										size="sm"
+										size="sm" class="min-h-11 compact:min-h-9"
 										onclick={() => openRename(credential.id, credential.nickname)}
 									>
 										Rename
 									</Button>
 									<Button
 										variant="destructive"
-										size="sm"
+										size="sm" class="min-h-11 compact:min-h-9"
 										disabled={lastPasskey}
 										aria-describedby={lastPasskey ? 'last-passkey-row' : undefined}
 										onclick={() => openDeleteCredential(credential.id)}
@@ -865,17 +865,17 @@ $effect(() => {
 							<td data-label="Actions" class="row-actions">
 								<div class="flex flex-wrap items-center justify-end gap-3 lg:flex-nowrap">
 									{#if token.allowed_actions?.includes('rotate')}
-										<Button variant="outline" size="sm" onclick={() => openRotate(token.id)}>
+										<Button variant="outline" size="sm" class="min-h-11 compact:min-h-9" onclick={() => openRotate(token.id)}>
 											Rotate
 										</Button>
 									{/if}
 									{#if token.allowed_actions?.includes('revoke')}
-										<Button variant="destructive" size="sm" onclick={() => openRevoke(token.id)}>
+										<Button variant="destructive" size="sm" class="min-h-11 compact:min-h-9" onclick={() => openRevoke(token.id)}>
 											Revoke
 										</Button>
 									{/if}
 									{#if token.allowed_actions?.includes('purge')}
-										<Button variant="destructive" size="sm" onclick={() => openPurge(token.id)}>
+										<Button variant="destructive" size="sm" class="min-h-11 compact:min-h-9" onclick={() => openPurge(token.id)}>
 											Delete permanently
 										</Button>
 									{/if}
@@ -1086,7 +1086,7 @@ $effect(() => {
 									{#if token.allowed_actions?.includes('rotate')}
 										<Button
 											variant="outline"
-											size="sm"
+											size="sm" class="min-h-11 compact:min-h-9"
 											onclick={() => openRotateConsumerToken(token.id)}
 										>
 											Rotate
@@ -1095,7 +1095,7 @@ $effect(() => {
 									{#if token.allowed_actions?.includes('revoke')}
 										<Button
 											variant="destructive"
-											size="sm"
+											size="sm" class="min-h-11 compact:min-h-9"
 											onclick={() => openRevokeConsumerToken(token.id)}
 										>
 											Revoke
@@ -1104,8 +1104,7 @@ $effect(() => {
 									{#if token.allowed_actions?.includes('purge')}
 										<Button
 											variant="destructive"
-											size="sm"
-											class="min-h-11 compact:min-h-9"
+											size="sm" class="min-h-11 compact:min-h-9"
 											onclick={() => openPurgeConsumerToken(token.id)}
 										>
 											Delete permanently
