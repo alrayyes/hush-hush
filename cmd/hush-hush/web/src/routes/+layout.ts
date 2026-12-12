@@ -1,4 +1,4 @@
-import { checkSession, getHealth } from '#lib/api.js';
+import { checkSession, getHealth, NetworkError } from '#lib/api.js';
 import { healthSummary } from '#lib/health.js';
 import type { LayoutLoad } from './$types';
 
@@ -31,7 +31,14 @@ export const load: LayoutLoad = async ({ depends }) => {
 
 	const [health, authenticated] = await Promise.all([
 		healthSummary(getHealth),
-		checkSession(),
+		// No answer must not fail this load: a failure here never reaches
+		// +error.svelte (alrayyes/hush-hush#1236). The (app) layout asks again
+		// and fails there, where the error page can offer a retry.
+		checkSession().catch((error: unknown) => {
+			if (error instanceof NetworkError) return false;
+
+			throw error;
+		}),
 	]);
 
 	return {

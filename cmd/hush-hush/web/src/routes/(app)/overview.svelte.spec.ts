@@ -1015,3 +1015,25 @@ test('filters from the address count on the button and start open', async () => 
 		.element(filtersButton(screen))
 		.toHaveAttribute('aria-expanded', 'true');
 });
+
+// alrayyes/hush-hush#1236: a failed fetch in the View dialog can be run again.
+test('the View dialog offers Try again after a failed fetch', async () => {
+	api.getObjectValue
+		.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+		.mockResolvedValueOnce('c2VhbGVk');
+	const screen = await render(Overview, { data });
+
+	await screen
+		.getByRole('button', { name: 'View', exact: true })
+		.first()
+		.click();
+	await expect
+		.element(screen.getByText('Couldn’t load the sealed value.'))
+		.toBeVisible();
+	await screen.getByRole('button', { name: 'Try again' }).click();
+
+	await expect
+		.element(screen.getByRole('textbox', { name: 'Ciphertext (base64)' }))
+		.toHaveValue('c2VhbGVk');
+	expect(screen.getByRole('alert').query()).toBeNull();
+});

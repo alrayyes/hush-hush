@@ -487,6 +487,17 @@ async function confirmPurgeConsumerToken() {
 		);
 	}
 }
+
+// On a narrow screen the row of tabs scrolls (#1253): bring the current one
+// into view, both on opening the page and when the address changes tab.
+let tabList = $state<HTMLElement | null>(null);
+
+$effect(() => {
+	const index = SETTINGS_TABS.findIndex((tab) => tab.id === activeTab);
+	tabList
+		?.querySelectorAll('[role="tab"]')
+		[index]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+});
 </script>
 
 <svelte:head>
@@ -497,7 +508,7 @@ async function confirmPurgeConsumerToken() {
 	<h1>Settings</h1>
 
 	<Tabs.Root bind:value={() => activeTab, selectTab}>
-		<Tabs.List aria-label="Settings sections">
+		<Tabs.List bind:ref={tabList} aria-label="Settings sections">
 			{#each SETTINGS_TABS as tab (tab.id)}
 				<Tabs.Trigger value={tab.id}>{tab.label}</Tabs.Trigger>
 			{/each}

@@ -1025,3 +1025,15 @@ test('with two passkeys, either can be deleted', async () => {
 		'Add another passkey first',
 	);
 });
+
+// alrayyes/hush-hush#1253: on a narrow screen the row of tabs scrolls, so the
+// page brings the tab the address names into view.
+test('opening the page on the third tab scrolls that tab into view', async () => {
+	const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
+	showTab('consumer-tokens');
+	const screen = await render(Settings, { data });
+	const third = screen.getByRole('tab', { name: 'Consumer tokens' }).element();
+
+	await expect.poll(() => scroll.mock.contexts).toContain(third);
+	scroll.mockRestore();
+});

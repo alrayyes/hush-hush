@@ -496,6 +496,7 @@ async function submitEdit(event: SubmitEvent) {
 
 let viewOpen = $state(false);
 let viewSlug = $state('');
+let viewId = '';
 let viewVariant = $state('');
 let viewValue = $state('');
 let viewUsedBy: string[] = $state([]);
@@ -504,15 +505,21 @@ let viewError = $state('');
 async function openView(object: ObjectMetadata) {
 	viewSlug = object.slug;
 	viewVariant = variantLabelFor(object);
+	viewId = object.id;
 	viewValue = '';
 	viewUsedBy = object.used_by ?? [];
-	viewError = '';
 	viewOpen = true;
 
+	await loadViewValue();
+}
+
+async function loadViewValue() {
+	viewError = '';
+
 	try {
-		viewValue = await getObjectValue(object.slug, object.id);
+		viewValue = await getObjectValue(viewSlug, viewId);
 	} catch (err) {
-		viewError = apiErrorMessage(err, 'Failed to fetch the secret.');
+		viewError = apiErrorMessage(err, 'The server didn’t answer. Try again.');
 	}
 }
 
@@ -1000,7 +1007,13 @@ async function confirmDelete() {
 		</Dialog.Header>
 		<div class="space-y-4">
 			{#if viewError}
-				<p role="alert" class="text-error">{viewError}</p>
+				<div class="flex flex-wrap items-center gap-3 rounded-md border border-error p-3">
+					<div role="alert" class="min-w-0 flex-1">
+						<p class="m-0 font-bold">Couldn’t load the sealed value.</p>
+						<p class="m-0 text-sm text-text-muted">{viewError}</p>
+					</div>
+					<Button variant="outline" class="min-h-11" onclick={loadViewValue}>Try again</Button>
+				</div>
 			{:else}
 				<Textarea readonly rows={6} value={viewValue} aria-label="Ciphertext (base64)" />
 			{/if}

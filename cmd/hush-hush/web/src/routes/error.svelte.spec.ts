@@ -6,7 +6,10 @@ import ErrorPage from './+error.svelte';
 const stub = vi.hoisted(() => ({
 	status: 404,
 	authenticated: true,
+	unreachable: false,
 }));
+const navigation = vi.hoisted(() => ({ refreshAll: vi.fn() }));
+vi.mock('$app/navigation', () => navigation);
 vi.mock('$app/state', () => ({
 	page: {
 		get status() {
@@ -15,12 +18,17 @@ vi.mock('$app/state', () => ({
 		get data() {
 			return { authenticated: stub.authenticated };
 		},
+		get error() {
+			return { message: 'x', unreachable: stub.unreachable };
+		},
 	},
 }));
 
 beforeEach(() => {
 	stub.status = 404;
 	stub.authenticated = true;
+	stub.unreachable = false;
+	navigation.refreshAll.mockReset();
 });
 
 // alrayyes/hush-hush#790: the app's own error page, in the shell.
@@ -86,4 +94,28 @@ test('Copy CLI command writes the whole command, with a placeholder key', async 
 	await expect
 		.element(screen.getByRole('button', { name: 'Copied CLI command' }))
 		.toBeVisible();
+});
+
+// alrayyes/hush-hush#1236: no answer at all is not a 500.
+test('a request that got no answer says so, with no status code', async () => {
+	stub.status = 500;
+	stub.unreachable = true;
+	const screen = await render(ErrorPage);
+
+	await expect
+		.element(
+			screen.getByRole('heading', {
+				level: 1,
+				name: 'Couldn’t reach hush-hush',
+			}),
+		)
+		.toBeVisible();
+	expect(screen.container.textContent).not.toContain('500');
+	await expect
+		.element(screen.getByRole('link', { name: 'Go to Secrets' }))
+		.toHaveAttribute('href', '/');
+
+	await screen.getByRole('button', { name: 'Try again' }).click();
+
+	expect(navigation.refreshAll).toHaveBeenCalledOnce();
 });
