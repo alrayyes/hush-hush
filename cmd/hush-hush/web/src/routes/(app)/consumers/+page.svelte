@@ -10,6 +10,7 @@ import {
 	renameConsumer,
 	setConsumerPublicKey,
 } from '#lib/api.js';
+import ClearableInput from '#lib/ClearableInput.svelte';
 import { createCopier } from '#lib/clipboard.js';
 import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
 import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
@@ -25,7 +26,9 @@ import {
 	tokensHref,
 	truncateKey,
 } from '#lib/consumers.js';
+import { countLabel } from '#lib/count.js';
 import Pager from '#lib/Pager.svelte';
+import ResultCount from '#lib/ResultCount.svelte';
 import SortHeader from '#lib/SortHeader.svelte';
 import { nextSort } from '#lib/table-sort.js';
 import { goto, invalidate } from '$app/navigation';
@@ -43,6 +46,11 @@ let filterInput = $state(untrack(() => data.q));
 
 function applyFilter() {
 	void goto(consumersHref(1, filterInput.trim(), data.sort), { reset: false });
+}
+
+function clearFilter() {
+	filterInput = '';
+	applyFilter();
 }
 
 // A new order starts at its first page, and replaces the history entry so Back
@@ -270,14 +278,26 @@ async function confirmDelete() {
 		}}
 	>
 		<Label for="consumer-filter">Filter by name</Label>
-		<Input
+		<ClearableInput
 			id="consumer-filter"
-			class="mt-1 w-full max-w-xs"
+			wrapperClass="mt-1 w-full max-w-xs"
 			bind:value={filterInput}
 			onchange={applyFilter}
-			placeholder="homelab"
+			onclear={applyFilter}
+			placeholder="Filter consumers"
+			aria-describedby="consumer-filter-hint"
 		/>
+		<p id="consumer-filter-hint" class="mt-1 text-xs text-text-muted">
+			Matches any part of the name, e.g. <code class="font-mono">homelab/</code>
+		</p>
 	</form>
+
+	<ResultCount
+		summary={data.q
+			? countLabel(data.total, 'consumer', data.allTotal)
+			: countLabel(data.total, 'consumer')}
+		onclearall={data.q ? clearFilter : undefined}
+	/>
 
 	{#if data.consumers.length === 0}
 		<p>No consumers match{data.q ? ` "${data.q}"` : ' yet'}.</p>

@@ -465,6 +465,23 @@ export interface AuditLogQuery {
 export async function queryAuditLog(
 	query: AuditLogQuery = {},
 ): Promise<AuditLogEntry[]> {
+	return (await requestAuditLog(query)).json();
+}
+
+// queryAuditLogPage is queryAuditLog with how many entries match the filters in
+// all, from X-Total-Count.
+export async function queryAuditLogPage(
+	query: AuditLogQuery = {},
+): Promise<{ entries: AuditLogEntry[]; total: number }> {
+	const res = await requestAuditLog(query);
+
+	return {
+		entries: await res.json(),
+		total: Number(res.headers.get('X-Total-Count')),
+	};
+}
+
+function requestAuditLog(query: AuditLogQuery): Promise<Response> {
 	const params = new URLSearchParams();
 	for (const [key, value] of Object.entries(query)) {
 		if (value !== undefined && value !== '') {
@@ -473,9 +490,7 @@ export async function queryAuditLog(
 	}
 
 	const qs = params.toString();
-	const res = await request(qs ? `/audit-log?${qs}` : '/audit-log');
-
-	return res.json();
+	return request(qs ? `/audit-log?${qs}` : '/audit-log');
 }
 
 export type AuditActorOption = Schemas['AuditActorOption'];

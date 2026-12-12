@@ -22,7 +22,7 @@ export const load: PageLoad = async ({ depends, url }) => {
 	const { page, q, sort } = parseConsumersQuery(url);
 	// The server pages by name, so any chosen order needs every consumer that
 	// matches, sorted and cut into pages here.
-	const [found, consumerTokens] = await Promise.all([
+	const [found, consumerTokens, unfiltered] = await Promise.all([
 		sort
 			? listConsumerDirectory(q || undefined).then((all) => ({
 					consumers: all,
@@ -34,6 +34,11 @@ export const load: PageLoad = async ({ depends, url }) => {
 					page_size: CONSUMERS_PAGE_SIZE,
 				}),
 		listConsumerTokens(),
+		// How many there are in all, for "12 of 71". Only a filter narrows what
+		// was just read.
+		q
+			? listConsumersPage({ page: 1, page_size: 1 }).then((all) => all.total)
+			: undefined,
 	]);
 
 	// A page past the end (an old bookmark, or consumers deleted since) goes to
@@ -66,6 +71,7 @@ export const load: PageLoad = async ({ depends, url }) => {
 	return {
 		consumers,
 		total: found.total,
+		allTotal: unfiltered ?? found.total,
 		page,
 		q,
 		sort,

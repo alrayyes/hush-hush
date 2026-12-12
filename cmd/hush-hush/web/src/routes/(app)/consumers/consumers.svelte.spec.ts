@@ -39,6 +39,7 @@ const data = {
 		{ name: 'keyed-consumer', secret_count: 2, public_key: KEY },
 	],
 	total: 2,
+	allTotal: 2,
 	page: 1,
 	q: '',
 	sort: undefined,
@@ -491,4 +492,45 @@ test('a press while leaving for another page counts from this one', async () => 
 		replace: true,
 		reset: false,
 	});
+});
+
+// #1246: the count shows above the list, also when there is one page of it.
+test('the count shows above the list, with nothing to clear', async () => {
+	const screen = await render(Consumers, { data });
+
+	await expect
+		.element(screen.getByRole('status'))
+		.toHaveTextContent('2 consumers');
+	expect(screen.getByRole('button', { name: 'Clear all' }).query()).toBeNull();
+	expect(
+		screen.getByRole('button', { name: 'Clear filter' }).query(),
+	).toBeNull();
+});
+
+test('a filtered list says how many of all matched, and Clear all drops the filter', async () => {
+	const screen = await render(Consumers, {
+		data: { ...data, q: 'homelab', total: 12, allTotal: 71 },
+	});
+
+	await expect
+		.element(screen.getByRole('status'))
+		.toHaveTextContent('12 of 71 consumers');
+	await screen.getByRole('button', { name: 'Clear all' }).click();
+
+	await expect.element(screen.getByLabelText('Filter by name')).toHaveValue('');
+	expect(stub.goto).toHaveBeenLastCalledWith('/consumers', { reset: false });
+});
+
+test('the filter has no example as its placeholder, and its own clear button', async () => {
+	const screen = await render(Consumers, { data: { ...data, q: 'homelab' } });
+	const field = screen.getByLabelText('Filter by name');
+	await expect
+		.element(field)
+		.toHaveAttribute('placeholder', 'Filter consumers');
+
+	await screen.getByRole('button', { name: 'Clear filter' }).click();
+
+	await expect.element(field).toHaveValue('');
+	await expect.element(field).toHaveFocus();
+	expect(stub.goto).toHaveBeenLastCalledWith('/consumers', { reset: false });
 });

@@ -62,6 +62,7 @@ const data = {
 	healthy: true,
 	authenticated: true,
 	objects,
+	total: 21,
 	filters: { usedBy: [] },
 	ownerPublicKey: undefined,
 };
@@ -1035,4 +1036,131 @@ test('the View dialog offers Try again after a failed fetch', async () => {
 		.element(screen.getByRole('textbox', { name: 'Ciphertext (base64)' }))
 		.toHaveValue('c2VhbGVk');
 	expect(screen.getByRole('alert').query()).toBeNull();
+});
+
+// #1246: the count shows above the list, with each filter as a chip.
+const status = (screen: Awaited<ReturnType<typeof render>>) =>
+	screen.getByRole('status').filter({ hasText: 'secret' });
+
+test('the count shows above a list that fits one page', async () => {
+	const screen = await render(Overview, {
+		data: { ...data, objects: objects.slice(0, 3), total: 3 },
+	});
+
+	await expect.element(status(screen)).toHaveTextContent('3 secrets');
+	expect(screen.getByRole('button', { name: 'Clear all' }).query()).toBeNull();
+});
+
+test('each filter is a chip beside the count, and Clear all resets every one', async () => {
+	router.url = new URL('http://localhost/?created_since=2025-01-01');
+	const screen = await render(Overview, {
+		data: {
+			...data,
+			total: 77,
+			filters: { usedBy: ['acme/web'], createdSince: '2025-01-01' },
+		},
+	});
+	const search = screen.getByRole('searchbox', { name: 'Filter secrets' });
+	await search.fill('paging_0');
+
+	await expect.element(status(screen)).toHaveTextContent('10 of 77 secrets');
+	for (const name of [
+		'Remove used by filter acme/web',
+		'Remove created since filter',
+		'Remove text filter',
+	]) {
+		await expect.element(screen.getByRole('button', { name })).toBeVisible();
+	}
+
+	await screen.getByRole('button', { name: 'Clear all' }).click();
+
+	await expect.element(search).toHaveValue('');
+	expect(router.goto).toHaveBeenLastCalledWith('/', { reset: false });
+});
+
+test('removing a chip takes only that filter off', async () => {
+	const screen = await render(Overview, {
+		data: {
+			...data,
+			total: 21,
+			filters: { usedBy: ['a', 'b'], createdSince: '2025-01-01' },
+		},
+	});
+
+	await screen.getByRole('button', { name: 'Remove used by filter a' }).click();
+
+	expect(router.goto).toHaveBeenLastCalledWith(
+		'/?used_by=b&created_since=2025-01-01',
+		{ reset: false },
+	);
+});
+
+test('the search field has its own clear button', async () => {
+	const screen = await render(Overview, { data: { ...data, total: 21 } });
+	const search = screen.getByRole('searchbox', { name: 'Filter secrets' });
+	await search.fill('paging_0');
+
+	await screen.getByRole('button', { name: 'Clear filter' }).click();
+
+	await expect.element(search).toHaveValue('');
+	await expect.element(search).toHaveFocus();
+});
+
+// The text filter is local state, so clearing it from page 2 also resets the
+// page. That reset mustn't navigate back to the filters being cleared.
+test('Clear all from page 2 drops the URL filters too', async () => {
+	router.url = new URL('http://localhost/?page=2&used_by=acme%2Fweb');
+	const screen = await render(Overview, {
+		data: { ...data, total: 77, filters: { usedBy: ['acme/web'] } },
+	});
+	await screen
+		.getByRole('searchbox', { name: 'Filter secrets' })
+		.fill('paging');
+	router.goto.mockReset();
+
+	await screen.getByRole('button', { name: 'Clear all' }).click();
+
+	await expect
+		.element(screen.getByRole('searchbox', { name: 'Filter secrets' }))
+		.toHaveValue('');
+	expect(router.goto.mock.calls.map(([href]) => href)).toEqual(['/']);
+});
+
+// A second chip removed before the first reload lands must not bring the first
+// one back.
+test('removing a chip builds on a navigation still under way', async () => {
+	router.url = new URL(
+		'http://localhost/?used_by=acme%2Fweb&created_since=2025-01-01',
+	);
+	router.navigating.to = {
+		url: new URL('http://localhost/?created_since=2025-01-01'),
+	};
+	const screen = await render(Overview, {
+		data: {
+			...data,
+			filters: { usedBy: ['acme/web'], createdSince: '2025-01-01' },
+		},
+	});
+
+	await screen
+		.getByRole('button', { name: 'Remove created since filter' })
+		.click();
+
+	expect(router.goto.mock.calls.at(-1)?.[0]).toBe('/');
+});
+
+test('two used-by chips removed before the reload lands both stay gone', async () => {
+	router.url = new URL('http://localhost/?used_by=a%2Fone&used_by=b%2Ftwo');
+	router.navigating.to = {
+		url: new URL('http://localhost/?used_by=b%2Ftwo'),
+	};
+	const screen = await render(Overview, {
+		data: { ...data, filters: { usedBy: ['a/one', 'b/two'] } },
+	});
+
+	await screen
+		.getByRole('button', { name: 'Remove used by filter b/two' })
+		.click();
+
+	expect(router.goto.mock.calls.at(-1)?.[0]).toBe('/');
 });

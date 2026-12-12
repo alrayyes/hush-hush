@@ -2319,6 +2319,8 @@ export interface operations {
             /** @description Matching audit log entries, one page - by entry id, oldest first, unless `sort` or `order` say otherwise. */
             200: {
                 headers: {
+                    /** @description How many entries match the filters in all. `limit` and the paging cursors `cursor`, `after` and `before` don't narrow it. */
+                    "X-Total-Count"?: number;
                     [name: string]: unknown;
                 };
                 content: {

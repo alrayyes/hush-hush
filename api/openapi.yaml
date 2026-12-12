@@ -894,6 +894,14 @@ paths:
                 items:
                   $ref: "#/components/schemas/AuditLogEntry"
                 maxItems: 500
+          headers:
+            X-Total-Count:
+              description: How many entries match the filters in all. `limit` and the paging cursors `cursor`, `after` and `before` don't narrow it.
+              schema:
+                type: integer
+                format: int32
+                minimum: 0
+                maximum: 2147483647
         "400":
           $ref: "#/components/responses/BadRequest"
 

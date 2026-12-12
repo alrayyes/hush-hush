@@ -793,7 +793,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 
 	// The form writes the same parameters, and survives a reload.
 	await page.getByText('Filters', { exact: true }).click();
-	await page.getByLabel('Updated since').fill('2999-01-01');
+	await page.getByLabel('Updated since', { exact: true }).fill('2999-01-01');
 	await page.getByRole('button', { name: 'Apply filters' }).click();
 	await page.waitForURL('/?updated_since=2999-01-01');
 	await expect(page.getByText('No secrets match these filters.')).toBeVisible();
@@ -802,7 +802,9 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		.analyze();
 	expect(filtersResults.violations).toEqual([]);
 	await page.reload();
-	await expect(page.getByLabel('Updated since')).toHaveValue('2999-01-01');
+	await expect(page.getByLabel('Updated since', { exact: true })).toHaveValue(
+		'2999-01-01',
+	);
 	await page.getByRole('button', { name: 'Clear filters' }).first().click();
 	await page.waitForURL('/');
 
