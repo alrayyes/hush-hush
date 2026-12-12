@@ -171,4 +171,21 @@ jobs:
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: dist/*.tar.gz
+          subject-path: |
+            dist/*.tar.gz
+            dist/checksums.txt
+
+      # The images are pushed to ghcr.io rather than left in dist/, so they're
+      # named by digest, from the file goreleaser writes them to.
+      - name: Attest the container images
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: dist/digests.txt
+
+      # An unattested image fails nothing by itself, so ask for the
+      # attestation of what was just pushed.
+      - name: Verify the image attestation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || needs.release-please.outputs.tag_name }}
+        run: gh attestation verify "oci://ghcr.io/alrayyes/hush-hush:${TAG#v}" -R "$GITHUB_REPOSITORY"
