@@ -66,16 +66,16 @@ test('shows the sealed ciphertext, and Copy puts exactly that on the clipboard',
 		.toHaveTextContent('Copied');
 });
 
-test("the CLI snippet uses the CLI's real flags and a placeholder key", async () => {
+test('the CLI snippet keeps the private key off the command line', async () => {
 	const screen = await render(SecretDetail, { data: found });
 
 	const snippet = screen.getByRole('group', { name: 'Fetch with the CLI' });
 	await expect
 		.poll(() => snippet.element().textContent)
 		.toContain(
-			'hush-hush-cli get mattermost_deploy_webhook --identity "AGE-SECRET-KEY-1..."',
+			'hush-hush-cli get mattermost_deploy_webhook --identity-command "pass show hush-hush/identity"',
 		);
-	expect(snippet.element().textContent).not.toContain('-i ~/.age');
+	expect(snippet.element().textContent).not.toContain('AGE-SECRET-KEY');
 	expect(snippet.element().textContent).toContain(
 		'HUSH_HUSH_SERVER=http://localhost:4173',
 	);

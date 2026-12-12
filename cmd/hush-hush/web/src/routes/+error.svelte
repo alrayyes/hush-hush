@@ -13,7 +13,8 @@ import { page } from '$app/state';
 const copy = $derived(errorCopy(page.status));
 const authenticated = $derived(page.data.authenticated === true);
 
-const CLI_COMMAND = 'hush-hush-cli get <slug> --identity "AGE-SECRET-KEY-1..."';
+const CLI_COMMAND =
+	'hush-hush-cli get <slug> --identity-command "pass show hush-hush/identity"';
 
 let copied = $state(false);
 const copier = createCopier<boolean>((value) => (copied = value !== null));
