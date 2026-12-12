@@ -182,3 +182,13 @@ it.each([
 
 	expect(isDependencyBump(release.entries[0])).toBe(expected);
 });
+
+it('keeps a breaking bump in the change list', () => {
+	const [release] = parseChangelog(
+		'## [2.0.0](https://example.test) (2026-01-01)\n\n### ⚠ BREAKING CHANGES\n\n* bump the minimum Go version\n',
+	);
+	const entry = release?.entries[0];
+
+	expect(entry?.badge).toBe('BREAKING');
+	expect(entry && isDependencyBump(entry)).toBe(false);
+});

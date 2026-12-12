@@ -109,7 +109,9 @@ test('at 390px links stay inline and dependency updates open', async ({
 
 	// A flex row gives a long sentence the whole line and pushes its issue link
 	// onto the next one, so the entry has to flow as text.
-	const linked = first
+	// Every release, since the newest one may hold nothing but folded bumps.
+	const linked = page
+		.getByRole('article')
 		.getByRole('listitem')
 		.filter({ has: page.getByRole('link', { name: /^#\d+$/ }) });
 	await expect(linked.first()).toHaveCSS('display', 'list-item');
