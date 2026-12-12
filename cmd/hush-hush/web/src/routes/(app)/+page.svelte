@@ -994,7 +994,7 @@ async function confirmDelete() {
 
 <Dialog.Root bind:open={editOpen}>
 	<Dialog.Content scroll={false}>
-		<Dialog.Header class="shrink-0 border-b p-4">
+		<Dialog.Header class="shrink-0 border-b border-border p-4">
 			<Dialog.Title>Edit {editSlug}</Dialog.Title>
 			{#if editVariant}
 				<Dialog.Description>{editVariant}.</Dialog.Description>

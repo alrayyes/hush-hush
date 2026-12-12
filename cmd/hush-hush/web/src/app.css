@@ -14,6 +14,7 @@
 	--color-text: #1a1a1a;
 	--color-text-muted: #666;
 	--color-border: #ddd;
+	--color-control-border: #8c8c8c;
 	--color-border-subtle: #eee;
 	--color-accent: #0057b3;
 	--color-error: #b00020;
@@ -62,7 +63,7 @@
 	--color-primary-foreground: var(--color-accent-contrast);
 	--color-accent-foreground: var(--color-accent-contrast);
 	--color-destructive: var(--color-danger);
-	--color-input: var(--color-border);
+	--color-input: var(--color-control-border);
 	--color-ring: var(--color-accent);
 	--color-secondary: var(--color-border-subtle);
 	--color-secondary-foreground: var(--color-text);
@@ -111,6 +112,7 @@
 		--color-text: #e8e8e8;
 		--color-text-muted: #aaa;
 		--color-border: #3a3a3a;
+		--color-control-border: #6e6e6e;
 		--color-border-subtle: #2a2a2a;
 		--color-accent: #6ea8ff;
 		--color-error: #ff6b6b;
@@ -124,6 +126,7 @@
 	--color-text: #e8e8e8;
 	--color-text-muted: #aaa;
 	--color-border: #3a3a3a;
+	--color-control-border: #6e6e6e;
 	--color-border-subtle: #2a2a2a;
 	--color-accent: #6ea8ff;
 	--color-error: #ff6b6b;
@@ -136,6 +139,7 @@
 	--color-text: #1a1a1a;
 	--color-text-muted: #666;
 	--color-border: #ddd;
+	--color-control-border: #8c8c8c;
 	--color-border-subtle: #eee;
 	--color-accent: #0057b3;
 	--color-error: #b00020;
@@ -182,6 +186,14 @@
 	a {
 		color: var(--color-accent);
 		text-decoration: underline;
+	}
+
+	/* Tailwind v4 dropped the pointer on buttons, so a control looked like
+	   text (alrayyes/hush-hush#1240). */
+	button:not(:disabled),
+	[role="button"]:not([aria-disabled="true"]),
+	[role="tab"]:not(:disabled) {
+		cursor: pointer;
 	}
 
 	table {
