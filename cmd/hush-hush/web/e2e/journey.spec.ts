@@ -772,7 +772,9 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	await page.getByLabel('Filter by name').blur();
 	await page.getByRole('link', { name: 'homelab' }).click();
 	await page.waitForURL('/?used_by=homelab');
-	await expect(page.getByText('Filters (active)')).toBeVisible();
+	await expect(
+		page.getByRole('button', { name: 'Filters 1 active' }),
+	).toBeVisible();
 	await expect(
 		page.getByRole('cell', { name: /^mattermost_deploy_webhook/ }),
 	).toBeVisible();

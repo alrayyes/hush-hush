@@ -47,6 +47,8 @@ test('a tag pill filters the real list, and the pills are 44px targets', async (
 		const cardList = page.getByRole('list', { name: 'Secrets' });
 		await expect(cardList.getByRole('listitem')).toHaveCount(onOnePage);
 
+		// On a phone the pills open from the Filters button (#1245).
+		await page.getByRole('button', { name: /^Filters/ }).click();
 		const tagFilter = page.getByRole('group', { name: 'Filter by tag' });
 		for (const pill of await tagFilter.getByRole('button').all()) {
 			const box = await pill.boundingBox();

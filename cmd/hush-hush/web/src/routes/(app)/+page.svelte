@@ -1,7 +1,7 @@
 <script lang="ts">
 import CheckIcon from '@lucide/svelte/icons/check';
 import CopyIcon from '@lucide/svelte/icons/copy';
-import { onDestroy, untrack } from 'svelte';
+import { onDestroy, tick, untrack } from 'svelte';
 import {
 	ApiError,
 	type ConsumerEntry,
@@ -173,6 +173,32 @@ const creators = $derived(
 	].sort(),
 );
 const filtersActive = $derived(hasActiveFilters(data.filters));
+
+// The Filters panel starts open on an address that filters, and after that
+// opens and closes with its button.
+let filtersOpen = $derived(filtersActive);
+let filterPanel: HTMLElement | undefined = $state();
+// What the button counts: each filter from the address, and the picked tag.
+const filterCount = $derived(
+	[
+		data.filters.usedBy.length > 0,
+		data.filters.createdBy,
+		data.filters.createdSince,
+		data.filters.updatedSince,
+		activeTag,
+	].filter(Boolean).length,
+);
+
+// The button stays stuck while the list scrolls, but the panel sits above the
+// list, so opening it from further down brings it into view.
+async function toggleFilters() {
+	filtersOpen = !filtersOpen;
+	if (!filtersOpen) return;
+	await tick();
+	if (filterPanel && filterPanel.getBoundingClientRect().top < 0) {
+		filterPanel.scrollIntoView({ block: 'start' });
+	}
+}
 
 function applyFilters(event: SubmitEvent) {
 	event.preventDefault();
@@ -639,87 +665,105 @@ async function confirmDelete() {
 		</Dialog.Root>
 	</header>
 
-	<details class="mb-4 rounded-lg border border-border p-3" open={filtersActive}>
-		<summary class="cursor-pointer font-semibold">
-			Filters{filtersActive ? ' (active)' : ''}
-		</summary>
-		<form class="mt-3 space-y-4" onsubmit={applyFilters}>
-			<div class="space-y-1">
-				<Label for="filter-used-by">Used by any of</Label>
-				<ConsumerCombobox id="filter-used-by" bind:value={filterUsedBy} />
-			</div>
-			<div class="grid gap-4 md:grid-cols-3">
-				<div class="space-y-1">
-					<Label for="filter-created-by">Created by</Label>
-					<select
-						id="filter-created-by"
-						class="h-9 w-full cursor-pointer rounded-md border border-input bg-background px-3 text-sm"
-						bind:value={filterCreatedBy}
-					>
-						<option value="">Anyone</option>
-						{#each creators as creator (creator)}
-							<option value={creator}>{creator}</option>
-						{/each}
-					</select>
-				</div>
-				<div class="space-y-1">
-					<Label for="filter-created-since">Created since</Label>
-					<Input id="filter-created-since" type="date" class="w-full" bind:value={filterCreatedSince} />
-				</div>
-				<div class="space-y-1">
-					<Label for="filter-updated-since">Updated since</Label>
-					<Input id="filter-updated-since" type="date" class="w-full" bind:value={filterUpdatedSince} />
-				</div>
-			</div>
-			<div class="flex flex-wrap gap-2">
-				<Button type="submit" class="min-h-11">Apply filters</Button>
-				<Button type="button" variant="outline" class="min-h-11" onclick={clearFilters}>
-					Clear filters
-				</Button>
-			</div>
-		</form>
-	</details>
 
-	{#if data.objects.length === 0}
-		<p>No secrets stored yet.</p>
-	{:else}
-		<div class="sticky top-0 z-10 bg-background py-2">
-			<Input
-				type="search"
-				class="w-full"
-				aria-label="Filter secrets"
-				placeholder="Filter by id or description"
-				bind:value={query}
-			/>
-			{#if tagPills.length > 0}
-				<div role="group" aria-label="Filter by tag" class="mt-2 flex flex-wrap gap-2">
+	<!-- Only this row stays stuck (#1245). app.css pads the scroll by its height,
+		so nothing focused hides under it. -->
+	<div data-sticky-search class="sticky top-0 z-10 flex gap-2 bg-background py-2">
+		<Input
+			type="search"
+			class="h-11 min-w-0 flex-1"
+			aria-label="Filter secrets"
+			placeholder="Filter by id or description"
+			bind:value={query}
+		/>
+		<Button
+			type="button"
+			variant="outline"
+			class="min-h-11"
+			aria-expanded={filtersOpen}
+			aria-controls="secret-filters"
+			onclick={toggleFilters}
+		>
+			Filters
+			{#if filterCount > 0}
+				<span class="rounded-full bg-primary px-2 text-xs text-primary-foreground">
+					{filterCount}<span class="sr-only">{' active'}</span>
+				</span>
+			{/if}
+		</Button>
+	</div>
+
+	<div id="secret-filters" class="mb-3" bind:this={filterPanel}>
+		{#if tagPills.length > 0}
+			<div role="group" aria-label="Filter by tag" class={['mt-2 flex-wrap gap-2 md:flex', filtersOpen ? 'flex' : 'hidden']}>
+				<Button
+					type="button"
+					size="sm"
+					class="min-h-11 rounded-full"
+					variant={activeTag === null ? 'default' : 'outline'}
+					aria-pressed={activeTag === null}
+					onclick={() => (selectedTag = null)}
+				>
+					All ({data.objects.length})
+				</Button>
+				{#each tagPills as pill (pill.tag)}
+					{@const pressed = activeTag === pill.tag}
 					<Button
 						type="button"
 						size="sm"
 						class="min-h-11 rounded-full"
-						variant={activeTag === null ? 'default' : 'outline'}
-						aria-pressed={activeTag === null}
-						onclick={() => (selectedTag = null)}
+						variant={pressed ? 'default' : 'outline'}
+						aria-pressed={pressed}
+						onclick={() => (selectedTag = pill.tag)}
 					>
-						All ({data.objects.length})
+						{pill.tag} ({pill.count})
 					</Button>
-					{#each tagPills as pill (pill.tag)}
-						{@const pressed = activeTag === pill.tag}
-						<Button
-							type="button"
-							size="sm"
-							class="min-h-11 rounded-full"
-							variant={pressed ? 'default' : 'outline'}
-							aria-pressed={pressed}
-							onclick={() => (selectedTag = pill.tag)}
-						>
-							{pill.tag} ({pill.count})
-						</Button>
-					{/each}
-				</div>
-			{/if}
-		</div>
+				{/each}
+			</div>
+		{/if}
 
+		{#if filtersOpen}
+			<form class="mt-3 space-y-4 rounded-lg border border-border p-3" onsubmit={applyFilters}>
+				<div class="space-y-1">
+					<Label for="filter-used-by">Used by any of</Label>
+					<ConsumerCombobox id="filter-used-by" bind:value={filterUsedBy} />
+				</div>
+				<div class="grid gap-4 md:grid-cols-3">
+					<div class="space-y-1">
+						<Label for="filter-created-by">Created by</Label>
+						<select
+							id="filter-created-by"
+							class="h-9 w-full cursor-pointer rounded-md border border-input bg-background px-3 text-sm"
+							bind:value={filterCreatedBy}
+						>
+							<option value="">Anyone</option>
+							{#each creators as creator (creator)}
+								<option value={creator}>{creator}</option>
+							{/each}
+						</select>
+					</div>
+					<div class="space-y-1">
+						<Label for="filter-created-since">Created since</Label>
+						<Input id="filter-created-since" type="date" class="w-full" bind:value={filterCreatedSince} />
+					</div>
+					<div class="space-y-1">
+						<Label for="filter-updated-since">Updated since</Label>
+						<Input id="filter-updated-since" type="date" class="w-full" bind:value={filterUpdatedSince} />
+					</div>
+				</div>
+				<div class="flex flex-wrap gap-2">
+					<Button type="submit" class="min-h-11">Apply filters</Button>
+					<Button type="button" variant="outline" class="min-h-11" onclick={clearFilters}>
+						Clear filters
+					</Button>
+				</div>
+			</form>
+		{/if}
+	</div>
+
+	{#if data.objects.length === 0}
+		<p>No secrets stored yet.</p>
+	{:else}
 		{#if filteredObjects.length === 0}
 			<p>
 				No secrets match{query ? ` “${query}”` : ' these filters'}.
