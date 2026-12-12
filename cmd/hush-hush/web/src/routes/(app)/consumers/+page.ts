@@ -16,7 +16,9 @@ import type { PageLoad } from './$types';
 // app:consumers is invalidated after a secret create adds a new
 // consumer via ConsumerCombobox, so a visitor who's already on this page
 // sees it appear without a manual reload.
-export const load: PageLoad = async ({ depends, url }) => {
+export const load: PageLoad = async ({ depends, url, parent }) => {
+	// The (app) layout's sign-in check has to pass before anything is asked for.
+	await parent();
 	depends('app:consumers');
 
 	const { page, q, sort } = parseConsumersQuery(url);

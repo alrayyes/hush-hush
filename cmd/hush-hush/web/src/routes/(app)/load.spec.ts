@@ -13,6 +13,7 @@ vi.mock('#lib/api.js', () => api);
 const run = (address: string) => {
 	const event = {
 		depends: vi.fn(),
+		parent: async () => ({}),
 		url: new URL(address, 'http://localhost'),
 	};
 

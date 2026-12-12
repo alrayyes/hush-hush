@@ -6,7 +6,9 @@ import type { PageLoad } from './$types';
 
 const NO_FILTER_OPTIONS = { object_ids: [], actors: [], callers: [] };
 
-export const load: PageLoad = async ({ url }) => {
+export const load: PageLoad = async ({ url, parent }) => {
+	// The (app) layout's sign-in check has to pass before anything is asked for.
+	await parent();
 	const size = parsePageSize(url.searchParams, AUDIT_SIZES);
 	const { order, sort } = parseAuditSort(url.searchParams);
 
