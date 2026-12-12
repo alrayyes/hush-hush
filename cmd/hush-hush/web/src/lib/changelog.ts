@@ -99,6 +99,14 @@ export function parseChangelog(markdown: string): ChangelogRelease[] {
 	return releases;
 }
 
+// Dependabot's subjects all start with "bump" (.github/dependabot.yml types
+// them `fix:` so that they release, so the section can't tell them apart).
+export function isDependencyBump(entry: ChangelogEntry): boolean {
+	if (entry.badge === 'SECURITY' || entry.badge === 'BREAKING') return false;
+
+	return /^bump /i.test(entry.text);
+}
+
 // The container image goreleaser publishes for a release (.goreleaser.yml:
 // `ghcr.io/alrayyes/hush-hush:{{ .Version }}`), whose version has no `v`.
 export function imageTag(version: string): string {
