@@ -740,17 +740,16 @@ if (!/GH_TOKEN: \$\{\{ secrets\.RELEASE_TOKEN \}\}/.test(autoMerge))
 	);
 if (
 	!autoMerge.includes(
-		"github.event.pull_request.user.login == 'dependabot[bot]'",
-	) ||
-	!autoMerge.includes(
-		"github.event.pull_request.head.repo.full_name == github.repository",
+		"\n    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository\n",
 	) ||
 	autoMerge.includes("github.actor")
 )
 	fail(
 		`${autoMergePath}: should gate on the pull request's author and head repository, never github.actor`,
 	);
-if (autoMerge.includes("actions/checkout"))
+if (
+	/actions\/checkout|gh pr checkout|git (fetch|clone|checkout)/.test(autoMerge)
+)
 	fail(`${autoMergePath}: must not check out code under pull_request_target`);
 
 // ---- result -----------------------------------------------------------------
