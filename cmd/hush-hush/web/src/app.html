@@ -50,16 +50,21 @@
 						document.documentElement.setAttribute('data-signed-in', '');
 					}
 				} catch (_e) {}
-				const section = location.pathname.startsWith('/secrets/')
-					? '/'
-					: location.pathname;
+				// One consumer's secrets live at / but belong to Consumers.
+				const viewing = new URLSearchParams(location.search).get('used_by');
+				const consumer = location.pathname === '/' && viewing;
+				let section = location.pathname;
+				if (section.startsWith('/secrets/')) section = '/';
+				if (consumer) section = '/consumers';
 				const link = boot.querySelector(`[data-path="${CSS.escape(section)}"]`);
 				if (link) {
 					link.setAttribute('aria-current', 'page');
 					// A secret's own page is titled with its name, not known yet.
-					if (section === location.pathname) {
+					if (consumer || section === location.pathname) {
 						const title = boot.querySelector('.boot-title');
-						title.textContent = link.textContent;
+						title.textContent = consumer
+							? `Secrets for ${viewing}`
+							: link.textContent;
 						title.hidden = false;
 					}
 				}

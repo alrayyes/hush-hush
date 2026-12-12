@@ -55,6 +55,23 @@ for (const theme of ['light', 'dark'] as const) {
 	}
 }
 
+test("a consumer's secrets load under Consumers and their own title", async ({
+	page,
+}) => {
+	await page.goto('/');
+	await expect(page.locator('#boot')).toHaveCount(0);
+
+	const release = await holdApi(page, /\/objects(\?|$)/);
+	await page.goto('/?used_by=acme%2Fweb', { waitUntil: 'commit' });
+
+	const boot = page.locator('#boot');
+	await expect(boot.locator('.boot-title')).toHaveText('Secrets for acme/web');
+	await expect(boot.locator('[aria-current="page"]')).toHaveText('Consumers');
+
+	release();
+	await expect(boot).toHaveCount(0);
+});
+
 test('a navigation over 300 ms shows a progress bar until it ends', async ({
 	page,
 }) => {
