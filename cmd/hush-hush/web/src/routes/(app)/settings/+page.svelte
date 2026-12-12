@@ -504,7 +504,7 @@ $effect(() => {
 	<title>Settings - hush-hush</title>
 </svelte:head>
 
-<main class="mx-auto my-8 max-w-240 px-4">
+<main class="mx-auto my-8 max-w-280 px-4">
 	<h1>Settings</h1>
 
 	<Tabs.Root bind:value={() => activeTab, selectTab}>

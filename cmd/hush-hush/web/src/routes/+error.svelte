@@ -28,7 +28,7 @@ onDestroy(copier.dispose);
 	<title>{title} - hush-hush</title>
 </svelte:head>
 
-<main class="mx-auto my-8 max-w-240 px-4">
+<main class="mx-auto my-8 max-w-280 px-4">
 	{#if unreachable}
 		<section class="mx-auto max-w-xl py-8">
 			<span

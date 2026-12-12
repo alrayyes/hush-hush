@@ -66,7 +66,7 @@ const dim = 'aria-disabled:pointer-events-none aria-disabled:opacity-50';
 	<nav
 		aria-label={label}
 		aria-busy={loading}
-		class="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between"
+		class="mt-3 flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between"
 	>
 		<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
 			<p class="text-center text-sm text-muted-foreground sm:text-left">

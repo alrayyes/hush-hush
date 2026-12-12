@@ -157,6 +157,13 @@
 		-webkit-font-smoothing: antialiased;
 	}
 
+	/* Reserved whether or not the page scrolls, so a short page and a long one
+	   share their edges (alrayyes/hush-hush#1242). */
+	html {
+		/* biome-ignore lint/suspicious/useBaseline: where it isn't supported the page shifts by a scrollbar, as it did before. */
+		scrollbar-gutter: stable;
+	}
+
 	/* Hierarchy from weight and size, not decoration - a heading is the
 	   browser's own serif default until this exists. */
 	h1,
@@ -173,6 +180,12 @@
 
 	h2 {
 		font-size: var(--text-lg);
+	}
+
+	/* The same space under every page heading, or the header row holding it. */
+	main > h1,
+	main > header {
+		margin-bottom: calc(var(--spacing) * 6);
 	}
 
 	/* Links stay underlined - color alone isn't an accessible way to mark
