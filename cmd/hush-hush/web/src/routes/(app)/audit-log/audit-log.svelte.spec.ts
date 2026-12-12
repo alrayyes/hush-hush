@@ -114,7 +114,7 @@ test('the newer order change wins when the older fetch arrives last', async () =
 });
 
 // alrayyes/Hush-Hush#921: a change whose fetch fails puts the controls back
-// and leaves the table alone, so the controls, the table and the curl command
+// and leaves the table alone, so the controls and the table
 // still describe one query.
 test('a failed order change puts the controls back and keeps the table', async () => {
 	stub.queryAuditLog.mockRejectedValueOnce(new Error('network'));
@@ -126,8 +126,6 @@ test('a failed order change puts the controls back and keeps the table', async (
 	await expect
 		.element(screen.getByRole('columnheader', { name: 'Timestamp' }))
 		.toHaveAttribute('aria-sort', 'descending');
-	const curl = screen.getByRole('group', { name: 'Query with curl' });
-	await expect.poll(() => curl.element().textContent).toContain('order=desc');
 	await expect
 		.element(screen.getByRole('cell', { name: 'newest_a' }))
 		.toBeInTheDocument();
@@ -229,8 +227,6 @@ test('picking a size asks for one row more than it, and puts it in the address',
 	);
 	const [url] = stub.replaceState.mock.calls[0] ?? [];
 	expect((url as URL).searchParams.get('size')).toBe('50');
-	const curl = screen.getByRole('group', { name: 'Query with curl' });
-	await expect.poll(() => curl.element().textContent).toContain('limit=50');
 });
 
 test('picking the default size takes the size out of the address', async () => {
@@ -484,8 +480,8 @@ test('oldest first, Newer reads onward after the last entry and Older has nowher
 });
 
 // alrayyes/hush-hush#483: below md the log is one card per event, in the
-// table's order, with the action as a labelled pill, and a copyable curl
-// command for the query on screen.
+// table's order, with the action as a labelled pill, with no curl
+// command under them.
 const actions: AuditLogEntry['action'][] = [
 	'create',
 	'read',
@@ -533,20 +529,16 @@ test('every action is a word on the pill, never only a colour', async () => {
 	}
 });
 
-test('the curl command names the log, and Copy command writes all of it', async () => {
-	const writeText = vi.fn().mockResolvedValue(undefined);
-	vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(writeText);
+// alrayyes/hush-hush#1259: the page holds only what a reader acts on. Querying
+// the log from a shell is the README's.
+test('the page has no curl command and no button to copy one', async () => {
 	const screen = await render(AuditLog, { data });
 
-	const snippet = screen.getByRole('group', { name: 'Query with curl' });
-	await expect.poll(() => snippet.element().textContent).toContain('curl');
-	const shown = snippet.element().querySelector('pre')?.textContent ?? '';
-	expect(shown).toContain('/audit-log');
-	expect(shown).toContain('-H "Authorization: Bearer $HUSH_HUSH_TOKEN"');
-
-	await screen.getByRole('button', { name: 'Copy command' }).click();
-
-	await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(shown));
+	await expect.element(screen.getByRole('table')).toBeInTheDocument();
+	expect(screen.container.textContent).not.toContain('curl');
+	await expect
+		.element(screen.getByRole('button', { name: 'Copy command' }))
+		.not.toBeInTheDocument();
 });
 
 // alrayyes/hush-hush#1145: the server sorts the whole log. A header asks it for
@@ -592,8 +584,6 @@ test('a column header asks the server for that order and shows what it returns',
 		.element(column(screen, 'Timestamp'))
 		.not.toHaveAttribute('aria-sort');
 	expect(lastAddress()).toBe('?sort=object');
-	const curl = screen.getByRole('group', { name: 'Query with curl' });
-	expect(curl.element().textContent).toContain('sort=object_id');
 
 	await column(screen, 'Object').getByRole('button').click();
 
@@ -698,9 +688,6 @@ test('a page opened on a sorted address shows that header and query', async () =
 	await expect
 		.element(column(screen, 'Object'))
 		.toHaveAttribute('aria-sort', 'ascending');
-	const curl = screen.getByRole('group', { name: 'Query with curl' });
-	expect(curl.element().textContent).toContain('sort=object_id');
-	expect(curl.element().textContent).toContain('order=asc');
 });
 
 test('a failed order change leaves the address on the order the table shows', async () => {

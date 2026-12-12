@@ -78,8 +78,7 @@ test('the audit log shows the real events and pages, flips and sizes through the
 		const rows = page.locator('tbody tr');
 
 		// alrayyes/hush-hush#483: below md the log becomes one card per event,
-		// with the action as a text-labelled pill, 44px export buttons and a
-		// copyable curl command. Same events as the table, same order.
+		// with the action as a text-labelled pill, and 44px export buttons. Same events as the table, same order.
 		const tableRowCount = await rows.count();
 		await page.setViewportSize({ width: 390, height: 844 });
 		await expect(page.getByRole('table')).toBeHidden();
@@ -87,16 +86,14 @@ test('the audit log shows the real events and pages, flips and sizes through the
 		const eventList = page.getByRole('list', { name: 'Audit events' });
 		const eventCards = eventList.getByRole('listitem');
 		await expect(eventCards).toHaveCount(tableRowCount);
-		// What a card says, the action as a word and the curl command are
+		// What a card says, and the action as a word are
 		// audit-log.svelte.spec.ts's. The real log has to give the same count.
 
 		await expectTouchTargets([
 			page.getByRole('button', { name: 'Export CSV' }),
 			page.getByRole('button', { name: 'Export JSON' }),
-			page.getByRole('button', { name: 'Copy command' }),
 		]);
 
-		const curlSnippet = page.getByRole('group', { name: 'Query with curl' });
 		const auditCardResults = await new AxeBuilder({ page })
 			.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
 			.analyze();
@@ -130,7 +127,6 @@ test('the audit log shows the real events and pages, flips and sizes through the
 				text.replace(/\s+/g, ' ').trim(),
 			);
 		await expect(timestampHeader).toHaveAttribute('aria-sort', 'descending');
-		await expect(curlSnippet).toContainText('order=desc');
 		const newestFirst = await rowTexts();
 		expect(newestFirst.length).toBeGreaterThan(2);
 
@@ -138,7 +134,6 @@ test('the audit log shows the real events and pages, flips and sizes through the
 		// Older send in either order, are audit-log.svelte.spec.ts's.
 		await orderButton.click();
 		await expect(timestampHeader).toHaveAttribute('aria-sort', 'ascending');
-		await expect(curlSnippet).toContainText('order=asc');
 		await expect.poll(rowTexts).toEqual([...newestFirst].reverse());
 		await orderButton.click();
 		await expect(timestampHeader).toHaveAttribute('aria-sort', 'descending');
@@ -192,7 +187,6 @@ test('the audit log shows the real events and pages, flips and sizes through the
 		const olderButton = auditPages.getByRole('button', { name: 'Older' });
 		await expect(page.locator('tbody tr')).toHaveCount(25);
 		await expect(auditPages.getByText('Showing 25 entries')).toBeVisible();
-		await expect(curlSnippet).toContainText('limit=25');
 		await expect(newerButton).toBeDisabled();
 		await expect(olderButton).toBeEnabled();
 		const auditPagerAxe = await new AxeBuilder({ page })
@@ -229,7 +223,7 @@ test('the audit log shows the real events and pages, flips and sizes through the
 			name: 'Rows per page',
 		});
 		await expect(auditSize).toHaveText('25');
-		// The options, the extra row asked for and the curl command are
+		// The options, the extra row asked for are
 		// audit-log.svelte.spec.ts's. What this proves is that picking one really
 		// changes the address, and that the address is what a reload and a link
 		// read back.
