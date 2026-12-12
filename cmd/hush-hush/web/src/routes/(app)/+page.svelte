@@ -143,7 +143,7 @@ function pageHref(n: number): string {
 // The text and tag filters are local state, not URL: narrowing the list sends
 // the reader back to page 1, so they never land on a page that no longer
 // exists. The first run is the page loading, which must keep ?page=.
-let narrowed = { query, tag: activeTag };
+let narrowed = untrack(() => ({ query, tag: activeTag }));
 $effect(() => {
 	const next = { query, tag: activeTag };
 	if (next.query === narrowed.query && next.tag === narrowed.tag) return;
@@ -158,10 +158,10 @@ $effect(() => {
 // The filter form, seeded once from the URL's filters. Apply writes them
 // back to the URL, which reloads the list; the URL, not this state, is what
 // survives a reload.
-let filterUsedBy: string[] = $state([...data.filters.usedBy]);
-let filterCreatedBy = $state(data.filters.createdBy ?? '');
-let filterCreatedSince = $state(data.filters.createdSince ?? '');
-let filterUpdatedSince = $state(data.filters.updatedSince ?? '');
+let filterUsedBy: string[] = $state(untrack(() => [...data.filters.usedBy]));
+let filterCreatedBy = $state(untrack(() => data.filters.createdBy ?? ''));
+let filterCreatedSince = $state(untrack(() => data.filters.createdSince ?? ''));
+let filterUpdatedSince = $state(untrack(() => data.filters.updatedSince ?? ''));
 const creators = $derived(
 	[
 		...new Set([
