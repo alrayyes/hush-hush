@@ -61,7 +61,10 @@ test('at 320px the top bar stays within two rows and no page scrolls sideways', 
 	// it's the only nav displayed.
 	for (const linkName of ['Secrets', 'Consumers', 'Audit log', 'Settings']) {
 		await tabBar.getByRole('link', { name: linkName }).click();
-		await expect(page.locator('main')).toBeVisible();
+		// The page's own heading, so the one being left isn't what's measured.
+		await expect(
+			page.getByRole('heading', { level: 1, name: linkName }),
+		).toBeVisible();
 
 		// Checks every scrollable element on the page, not just the
 		// document - a table with overflow-x: auto never overflows the
