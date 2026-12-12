@@ -89,3 +89,30 @@ test('the changelog has no a11y violations at 320px', async ({ page }) => {
 		.analyze();
 	expect(results.violations).toEqual([]);
 });
+
+// alrayyes/hush-hush#1258: on a phone neither the issue links nor the release
+// link take a row each, and opened dependency updates still pass axe.
+test('at 390px links stay inline and dependency updates open', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/changelog');
+
+	const first = page.getByRole('article').first();
+	const heading = await first.getByRole('heading', { level: 2 }).boundingBox();
+	const release = await first
+		.getByRole('link', { name: `Release page for ${newest}` })
+		.boundingBox();
+	const middle = (box: { y: number; height: number } | null) =>
+		box ? box.y + box.height / 2 : Number.NaN;
+	expect(Math.abs(middle(heading) - middle(release))).toBeLessThan(12);
+
+	const summary = page.getByText(/^Dependency updates/).first();
+	expect((await summary.boundingBox())?.height).toBeGreaterThanOrEqual(36);
+	await summary.click();
+
+	const results = await new AxeBuilder({ page })
+		.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+		.analyze();
+	expect(results.violations).toEqual([]);
+});

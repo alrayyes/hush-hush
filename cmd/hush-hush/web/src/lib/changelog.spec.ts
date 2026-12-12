@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { imageTag, parseChangelog, releaseUrl } from './changelog';
+import {
+	imageTag,
+	isDependencyBump,
+	parseChangelog,
+	releaseUrl,
+} from './changelog';
 
 const base = 'https://github.com/alrayyes/Hush-Hush';
 
@@ -158,4 +163,20 @@ describe('releaseUrl', () => {
 			'https://github.com/alrayyes/Hush-Hush/releases/tag/v2.46.0',
 		);
 	});
+});
+
+// alrayyes/hush-hush#1258: Dependabot's commits are typed `fix:` so that they
+// release, and the changelog page folds them away again.
+it.each([
+	['* bump golang ([#1](x))', true],
+	['* bump the minor-and-patch group with 2 updates', true],
+	['* **deps:** bump jsdom', true],
+	['* **web-ui:** keep filters when you go back', false],
+	['* stop the bumps in the table', false],
+])('knows whether %s is a dependency bump', (line, expected) => {
+	const [release] = parseChangelog(
+		`## [1.0.0](x) (2026-01-01)\n\n### Bug Fixes\n\n${line}\n`,
+	);
+
+	expect(isDependencyBump(release.entries[0])).toBe(expected);
 });
