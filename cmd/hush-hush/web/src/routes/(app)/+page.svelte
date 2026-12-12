@@ -6,7 +6,6 @@ import {
 	ApiError,
 	type ConsumerEntry,
 	createObject,
-	getObjectValue,
 	type ObjectMetadata,
 } from '#lib/api.js';
 import { TAGS_MAX_ITEMS } from '#lib/api-limits.js';
@@ -43,6 +42,7 @@ import SortHeader from '#lib/SortHeader.svelte';
 import { resolveRecipients, sealValue } from '#lib/sealing.js';
 import { nextSort, parseSort, type Sort, sortRows } from '#lib/table-sort.js';
 import { filterByTag, parseTags, tagCounts, validateTags } from '#lib/tags.js';
+import ViewSealedDialog from '#lib/ViewSealedDialog.svelte';
 import { normalizeValue, valueFieldAttributes } from '#lib/value-field.js';
 import { goto, invalidate } from '$app/navigation';
 import { navigating, page } from '$app/state';
@@ -344,34 +344,7 @@ async function reload() {
 	await invalidate('app:consumers');
 }
 
-let viewOpen = $state(false);
-let viewSlug = $state('');
-let viewId = '';
-let viewVariant = $state('');
-let viewValue = $state('');
-let viewUsedBy: string[] = $state([]);
-let viewError = $state('');
-
-async function openView(object: ObjectMetadata) {
-	viewSlug = object.slug;
-	viewVariant = variantLabelFor(object);
-	viewId = object.id;
-	viewValue = '';
-	viewUsedBy = object.used_by ?? [];
-	viewOpen = true;
-
-	await loadViewValue();
-}
-
-async function loadViewValue() {
-	viewError = '';
-
-	try {
-		viewValue = await getObjectValue(viewSlug, viewId);
-	} catch (err) {
-		viewError = apiErrorMessage(err, 'The server didn’t answer. Try again.');
-	}
-}
+let viewDialog: ViewSealedDialog | undefined = $state();
 
 let consumersOpen = $state(false);
 let consumersObject: ObjectMetadata | null = $state(null);
@@ -661,7 +634,7 @@ function openConsumers(object: ObjectMetadata) {
 						</p>
 					{/if}
 					<div class="flex flex-wrap gap-2">
-						<Button variant="outline" class="min-h-11 min-w-11" onclick={() => openView(object)}>
+						<Button variant="outline" class="min-h-11 min-w-11" onclick={() => viewDialog?.open(object, variantLabelFor(object))}>
 							View
 						</Button>
 						<Button
@@ -770,7 +743,7 @@ function openConsumers(object: ObjectMetadata) {
 								>
 									Inspect
 								</Button>
-								<Button variant="outline" size="sm" onclick={() => openView(object)}>
+								<Button variant="outline" size="sm" onclick={() => viewDialog?.open(object, variantLabelFor(object))}>
 									View
 								</Button>
 								<Button variant="outline" size="sm" onclick={() => editDialog?.open(object, variantLabelFor(object))}>
@@ -802,38 +775,6 @@ function openConsumers(object: ObjectMetadata) {
 	{/if}
 </main>
 
-<Dialog.Root bind:open={viewOpen}>
-	<Dialog.Content>
-		<Dialog.Header>
-			<Dialog.Title>{viewSlug}</Dialog.Title>
-			<Dialog.Description>
-				{viewVariant ? `${viewVariant}. ` : ''}Sealed ciphertext, base64-encoded.
-			</Dialog.Description>
-		</Dialog.Header>
-		<div class="space-y-4">
-			{#if viewError}
-				<div class="flex flex-wrap items-center gap-3 rounded-md border border-error p-3">
-					<div role="alert" class="min-w-0 flex-1">
-						<p class="m-0 font-bold">Couldn’t load the sealed value.</p>
-						<p class="m-0 text-sm text-text-muted">{viewError}</p>
-					</div>
-					<Button variant="outline" class="min-h-11" onclick={loadViewValue}>Try again</Button>
-				</div>
-			{:else}
-				<Textarea readonly rows={6} value={viewValue} aria-label="Ciphertext (base64)" />
-			{/if}
-			<div class="space-y-1">
-				<p class="font-bold">Used by</p>
-				{#if viewUsedBy.length > 0}
-					<ConsumerList consumers={viewUsedBy} id="view-consumers" />
-				{:else}
-					<p>No recorded consumers.</p>
-				{/if}
-			</div>
-		</div>
-	</Dialog.Content>
-</Dialog.Root>
-
 <Dialog.Root bind:open={consumersOpen}>
 	<Dialog.Content>
 		{#if consumersObject}
@@ -853,6 +794,8 @@ function openConsumers(object: ObjectMetadata) {
 		{/if}
 	</Dialog.Content>
 </Dialog.Root>
+
+<ViewSealedDialog bind:this={viewDialog} />
 
 <EditSecretDialog
 	bind:this={editDialog}
