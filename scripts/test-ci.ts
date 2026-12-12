@@ -117,7 +117,14 @@ const cases: [path: string, expected: string[]][] = [
 	],
 	[
 		"cmd/hush-hush/web/package.json",
-		["advisories", "web", "e2e", "lighthouse", "container-integration"],
+		[
+			"advisories",
+			"web",
+			"e2e",
+			"lighthouse",
+			"container-integration",
+			"package-json",
+		],
 	],
 	[
 		"cmd/hush-hush/web/build/index.html",
@@ -197,6 +204,8 @@ const cases: [path: string, expected: string[]][] = [
 	[".commitlintrc.dependabot.json", ["ci-config"]],
 	["scripts/check-image-pins.sh", ["ci-config"]],
 	["scripts/test-check-image-pins.sh", ["ci-config"]],
+	["scripts/secret-scan-push.sh", ["ci-config"]],
+	["scripts/test-secret-scan-push.sh", ["ci-config"]],
 	// One pin file per tool image. A bump runs the job that image runs, and the
 	// pipeline-wiring test, which reads the pins.
 	["docker/golang/Dockerfile", [...GO, "container-integration", "ci-config"]],
@@ -254,7 +263,11 @@ const hookToCi: Record<string, string> = {
 	"sort-package-json": "package-json",
 	"container-integration": "container-integration",
 	"ci-config": "ci-config",
+	goreleaser: "goreleaser",
 };
+
+// Scanned on every push, as gitleaks.yml is never filtered.
+const ungated = new Set(["gitleaks"]);
 
 // The one deliberate difference: a change to lefthook.yml itself runs every
 // hook job locally, as the pre-push globs say, though CI has nothing to run.
@@ -263,7 +276,7 @@ const hook = Bun.YAML.parse(await read("lefthook.yml")) as {
 };
 const hookJobs = hook["pre-push"].jobs.map((j) => j.name);
 for (const name of hookJobs) {
-	if (!(name in hookToCi)) {
+	if (!(name in hookToCi) && !ungated.has(name)) {
 		fail(
 			`lefthook.yml: pre-push job "${name}" isn't mapped to a ci.yml job in scripts/test-ci.ts`,
 		);
@@ -310,7 +323,9 @@ for (const [path] of cases) {
 	const expected =
 		path === "lefthook.yml"
 			? [...hookJobs]
-			: hookJobs.filter((name) => ciRuns.has(hookToCi[name] ?? name));
+			: hookJobs.filter(
+					(name) => ungated.has(name) || ciRuns.has(hookToCi[name] ?? name),
+				);
 	const got = hookJobsThatRun(path);
 	const want = [...new Set(expected)].sort();
 	if (JSON.stringify(got) !== JSON.stringify(want)) {
@@ -751,6 +766,21 @@ if (
 	/actions\/checkout|gh pr checkout|git (fetch|clone|checkout)/.test(autoMerge)
 )
 	fail(`${autoMergePath}: must not check out code under pull_request_target`);
+
+// ---- 10. Secrets are scanned before they leave the machine -----------------
+
+const commitJobs = (
+	Bun.YAML.parse(await read("lefthook.yml")) as {
+		"pre-commit": { jobs: { name: string; run: string; glob?: unknown }[] };
+	}
+)["pre-commit"].jobs;
+const staged = commitJobs.find((j) => j.name === "gitleaks");
+if (!staged?.run.includes("hook-tool.sh gitleaks git --staged") || staged.glob)
+	fail(
+		"lefthook.yml: pre-commit should scan every staged change with gitleaks",
+	);
+if (!hookJobs.includes("gitleaks"))
+	fail("lefthook.yml: pre-push should scan the outgoing commits with gitleaks");
 
 // ---- result -----------------------------------------------------------------
 

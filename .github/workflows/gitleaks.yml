@@ -31,3 +31,6 @@ jobs:
       # gitleaks reports the path as b/<path>, so a path allowlist doesn't match
       # it there. Octopus merges stay unread.
       - run: ./scripts/hook-tool.sh gitleaks git --redact --no-banner --log-opts="HEAD --branches --tags --diff-merges=remerge" .
+      # The pre-push hook's scan has its own test here, the one job that runs on
+      # the runner itself and so has the Docker the scanner's image needs.
+      - run: sh scripts/test-secret-scan-push.sh
