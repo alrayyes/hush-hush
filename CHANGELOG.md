@@ -1,5 +1,21 @@
 # Changelog
 
+## [4.0.0](https://github.com/alrayyes/hush-hush/compare/v3.42.1...v4.0.0) (2026-12-12)
+
+
+### ⚠ BREAKING CHANGES
+
+* GET /audit-log and GET /audit-log/filter-options answer 401 without a write token or a session.
+
+### Bug Fixes
+
+* bump @simplewebauthn/browser ([#1267](https://github.com/alrayyes/hush-hush/issues/1267)) ([e30e28c](https://github.com/alrayyes/hush-hush/commit/e30e28c370b4e0b986771ceaa914a2a1a50a7be5))
+* bump github.com/getkin/kin-openapi ([#1265](https://github.com/alrayyes/hush-hush/issues/1265)) ([32ccee2](https://github.com/alrayyes/hush-hush/commit/32ccee2b550771e21fa4590e54af0173131a7dce))
+* do not offer to delete the last passkey ([#1276](https://github.com/alrayyes/hush-hush/issues/1276)) ([7ad9dd7](https://github.com/alrayyes/hush-hush/commit/7ad9dd7e2f2cbccf5bf9a0e1ac3fa0d573b14c89))
+* keep the private key off the example command line ([#1275](https://github.com/alrayyes/hush-hush/issues/1275)) ([6874f93](https://github.com/alrayyes/hush-hush/commit/6874f9341fb05485a77833f9cb97d093b30966f3))
+* make controls, the current page and dialog dividers readable ([#1274](https://github.com/alrayyes/hush-hush/issues/1274)) ([d041b03](https://github.com/alrayyes/hush-hush/commit/d041b03b56029ae06b77f07c352f1d4c71a19b17))
+* require sign-in to read the audit log ([#1264](https://github.com/alrayyes/hush-hush/issues/1264)) ([264a8a7](https://github.com/alrayyes/hush-hush/commit/264a8a741cf895c116bda1905d57f1cb5915b8c7))
+
 ## [3.42.1](https://github.com/alrayyes/hush-hush/compare/v3.42.0...v3.42.1) (2026-12-12)
 
 
