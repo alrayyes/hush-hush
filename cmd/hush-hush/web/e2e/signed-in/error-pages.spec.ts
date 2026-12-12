@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { fromRowMenu } from '../row-menu.js';
 
 // The worker would answer some requests before page.route sees them.
 test.use({ serviceWorkers: 'block' });
@@ -96,7 +97,7 @@ for (const theme of ['light', 'dark'] as const) {
 		);
 		await page.route('**/objects/offline_demo**', (route) => route.abort());
 		await page.reload();
-		await page.getByRole('button', { name: 'View', exact: true }).click();
+		await fromRowMenu(page, page.locator('main'), 'View sealed value');
 		const dialog = page.getByRole('dialog');
 		await expect(
 			dialog.getByText('Couldn’t load the sealed value.'),

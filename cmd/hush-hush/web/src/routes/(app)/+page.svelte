@@ -41,6 +41,7 @@ import Pager from '#lib/Pager.svelte';
 import { slicePage } from '#lib/pageMath.js';
 import { parsePageSize, SECRETS_SIZES } from '#lib/pageSize.js';
 import ResultCount from '#lib/ResultCount.svelte';
+import RowMenu from '#lib/RowMenu.svelte';
 import SortHeader from '#lib/SortHeader.svelte';
 import { resolveRecipients, sealValue } from '#lib/sealing.js';
 import { nextSort, parseSort, type Sort, sortRows } from '#lib/table-sort.js';
@@ -415,6 +416,9 @@ async function reload() {
 	await invalidate('app:consumers');
 }
 
+const detailsHref = (object: ObjectMetadata) =>
+	`/secrets/${encodeURIComponent(object.slug)}?id=${encodeURIComponent(object.id)}`;
+
 let viewDialog: ViewSealedDialog | undefined = $state();
 
 let consumersOpen = $state(false);
@@ -658,7 +662,11 @@ function openConsumers(object: ObjectMetadata) {
 			{#each pagedObjects as object (object.id)}
 				<li class="min-w-0 space-y-2 rounded-lg border border-border bg-background p-4">
 					<div class="flex items-start justify-between gap-2">
-						<span class="min-w-0 break-all font-mono text-sm font-semibold">{object.slug}</span>
+						<a
+							href={detailsHref(object)}
+							class="flex min-h-11 min-w-0 items-center break-all font-mono text-sm font-semibold underline compact:min-h-9"
+							>{object.slug}</a
+						>
 						<Button
 							variant="outline"
 							class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9"
@@ -696,9 +704,6 @@ function openConsumers(object: ObjectMetadata) {
 							{/each}
 						</div>
 					{/if}
-					<p class="m-0">
-						<span class="rounded-2xl bg-border-subtle px-2 py-1 text-xs">age-encrypted (X25519)</span>
-					</p>
 					{#if object.updated_at}
 						<p class="m-0 text-sm text-text-muted">
 							Updated
@@ -711,26 +716,15 @@ function openConsumers(object: ObjectMetadata) {
 						</p>
 					{/if}
 					<div class="flex flex-wrap gap-2">
-						<Button variant="outline" class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9" onclick={() => viewDialog?.open(object, variantLabelFor(object))}>
-							View
-						</Button>
-						<Button
-							href={`/secrets/${encodeURIComponent(object.slug)}?id=${encodeURIComponent(object.id)}`}
-							variant="outline"
-							class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9"
-						>
-							Inspect
-						</Button>
 						<Button variant="outline" class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9" onclick={() => editDialog?.open(object, variantLabelFor(object))}>
 							Edit
 						</Button>
-						<Button
-							variant="destructive"
-							class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9"
-							onclick={() => deleteDialog?.open(object, variantLabelFor(object))}
-						>
-							Delete
-						</Button>
+						<RowMenu
+							name={object.slug}
+							href={detailsHref(object)}
+							onview={() => viewDialog?.open(object, variantLabelFor(object))}
+							ondelete={() => deleteDialog?.open(object, variantLabelFor(object))}
+						/>
 					</div>
 				</li>
 			{/each}
@@ -752,7 +746,11 @@ function openConsumers(object: ObjectMetadata) {
 						<td data-label="Id">
 							<!-- A fixed width, so a long consumer name is cut off here
 								rather than widening the column. -->
-							<span class="block w-44 break-all xl:w-52" title={object.slug}>{object.slug}</span>
+							<a
+								href={detailsHref(object)}
+								class="block w-44 break-all underline xl:w-52"
+								title={object.slug}>{object.slug}</a
+							>
 							<div class="w-44 xl:w-52">
 								<ConsumerSummary
 									consumers={object.used_by}
@@ -796,7 +794,7 @@ function openConsumers(object: ObjectMetadata) {
 						</td>
 						<!-- The card list above offers the same actions; e2e/layout-parity.ts
 							fails if the two drift (alrayyes/hush-hush#577). -->
-						<td data-label="Actions" class="row-actions min-w-36">
+						<td data-label="Actions" class="row-actions">
 							<div class="flex flex-wrap items-center justify-end gap-1.5 xl:flex-nowrap">
 								<Button
 									variant="outline"
@@ -815,22 +813,6 @@ function openConsumers(object: ObjectMetadata) {
 									<span class="sr-only">{copiedId === object.id ? 'Copied' : 'Copy'}</span>
 								</Button>
 								<Button
-									href={`/secrets/${encodeURIComponent(object.slug)}?id=${encodeURIComponent(object.id)}`}
-									variant="outline"
-									size="sm"
-									class="min-h-11 compact:min-h-9"
-								>
-									Inspect
-								</Button>
-								<Button
-									variant="outline"
-									size="sm"
-									class="min-h-11 compact:min-h-9"
-									onclick={() => viewDialog?.open(object, variantLabelFor(object))}
-								>
-									View
-								</Button>
-								<Button
 									variant="outline"
 									size="sm"
 									class="min-h-11 compact:min-h-9"
@@ -838,14 +820,12 @@ function openConsumers(object: ObjectMetadata) {
 								>
 									Edit
 								</Button>
-								<Button
-									variant="destructive"
-									size="sm"
-									class="min-h-11 compact:min-h-9"
-									onclick={() => deleteDialog?.open(object, variantLabelFor(object))}
-								>
-									Delete
-								</Button>
+								<RowMenu
+									name={object.slug}
+									href={detailsHref(object)}
+									onview={() => viewDialog?.open(object, variantLabelFor(object))}
+									ondelete={() => deleteDialog?.open(object, variantLabelFor(object))}
+								/>
 							</div>
 						</td>
 					</tr>

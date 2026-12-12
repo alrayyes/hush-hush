@@ -437,13 +437,25 @@ const variantCard = (
 	consumer: string,
 ) => cards(screen).filter({ hasText: consumer });
 
+// Picks an item from a card's More menu, which renders outside the card.
+const fromMenu = async (
+	screen: Awaited<ReturnType<typeof render>>,
+	card: ReturnType<typeof variantCard>,
+	item: string,
+) => {
+	await card.getByRole('button', { name: /^More actions for / }).click();
+	await screen.getByRole('menuitem', { name: item }).click();
+};
+
 test('View opens the variant it was clicked on and fetches that id', async () => {
 	api.getObjectValue.mockResolvedValue('c2VhbGVk');
 	const screen = await render(Overview, { data: variantData });
 
-	await variantCard(screen, 'consumer_d')
-		.getByRole('button', { name: 'View' })
-		.click();
+	await fromMenu(
+		screen,
+		variantCard(screen, 'consumer_d'),
+		'View sealed value',
+	);
 
 	const dialog = screen.getByRole('dialog', { name: 'release_token' });
 	await expect
@@ -483,9 +495,7 @@ test('Delete confirms the variant and removes that id, not its sibling', async (
 	api.deleteObject.mockResolvedValue(undefined);
 	const screen = await render(Overview, { data: variantData });
 
-	await variantCard(screen, 'consumer_d')
-		.getByRole('button', { name: 'Delete' })
-		.click();
+	await fromMenu(screen, variantCard(screen, 'consumer_d'), 'Delete…');
 
 	const dialog = screen.getByRole('alertdialog', {
 		name: 'Delete release_token?',
@@ -500,15 +510,36 @@ test('Delete confirms the variant and removes that id, not its sibling', async (
 	expect(api.deleteObject).toHaveBeenCalledTimes(1);
 });
 
-test("Inspect links to the variant's own page by id", async () => {
+test("the name links to the variant's own page by id", async () => {
 	const screen = await render(Overview, { data: variantData });
 
-	const inspect = variantCard(screen, 'consumer_d').getByRole('link', {
-		name: 'Inspect',
-	});
+	await expect
+		.element(
+			variantCard(screen, 'consumer_d').getByRole('link', {
+				name: 'release_token',
+			}),
+		)
+		.toHaveAttribute('href', `/secrets/release_token?id=${variantD.id}`);
+});
+
+// alrayyes/hush-hush#1244: Copy and Edit stay on the row, the rest is in a menu.
+test('a row offers Copy, Edit and a More menu, and no View, Inspect or Delete button', async () => {
+	const screen = await render(Overview, { data: variantData });
+	const card = variantCard(screen, 'consumer_d');
 
 	await expect
-		.element(inspect)
+		.element(card.getByRole('button', { name: 'Edit' }))
+		.toBeVisible();
+	for (const name of ['View', 'Delete', 'Inspect']) {
+		expect(card.getByRole('button', { name, exact: true }).query()).toBeNull();
+	}
+	expect(card.getByRole('link', { name: 'Inspect' }).query()).toBeNull();
+	expect(card.element().textContent).not.toContain('age-encrypted');
+
+	await card.getByRole('button', { name: /^More actions for / }).click();
+
+	await expect
+		.element(screen.getByRole('menuitem', { name: 'Open details' }))
 		.toHaveAttribute('href', `/secrets/release_token?id=${variantD.id}`);
 });
 
@@ -541,16 +572,13 @@ const described = {
 const searchBox = (screen: Awaited<ReturnType<typeof render>>) =>
 	screen.getByRole('searchbox', { name: 'Filter secrets' });
 
-test('a card shows the secret, its description and how it is encrypted', async () => {
+test('a card shows the secret and its description', async () => {
 	const screen = await render(Overview, { data: described });
 
 	const card = cards(screen).filter({ hasText: 'mattermost_deploy_webhook' });
 	await expect
 		.poll(() => card.element().textContent)
 		.toContain('prod deploy webhook for homelab/vps-docker');
-	await expect
-		.poll(() => card.element().textContent)
-		.toContain('age-encrypted (X25519)');
 });
 
 test('searching matches the id or the description', async () => {
@@ -585,10 +613,11 @@ test('a search that matches nothing says so, and clearing it brings the list bac
 test('Delete asks first, and Cancel deletes nothing', async () => {
 	const screen = await render(Overview, { data: described });
 
-	await cards(screen)
-		.filter({ hasText: 'mattermost_deploy_webhook' })
-		.getByRole('button', { name: 'Delete' })
-		.click();
+	await fromMenu(
+		screen,
+		cards(screen).filter({ hasText: 'mattermost_deploy_webhook' }),
+		'Delete…',
+	);
 
 	const dialog = screen.getByRole('alertdialog', {
 		name: 'Delete mattermost_deploy_webhook?',
@@ -869,7 +898,7 @@ const sortData = {
 	],
 };
 const rowIds = (screen: { container: Element }) =>
-	[...screen.container.querySelectorAll('tbody tr td:first-child span[title]')]
+	[...screen.container.querySelectorAll('tbody tr td:first-child a[title]')]
 		.map((cell) => cell.getAttribute('title'))
 		.filter((title) => title !== null);
 
@@ -1023,10 +1052,7 @@ test('the View dialog offers Try again after a failed fetch', async () => {
 		.mockResolvedValueOnce('c2VhbGVk');
 	const screen = await render(Overview, { data });
 
-	await screen
-		.getByRole('button', { name: 'View', exact: true })
-		.first()
-		.click();
+	await fromMenu(screen, cards(screen).first(), 'View sealed value');
 	await expect
 		.element(screen.getByText('Couldn’t load the sealed value.'))
 		.toBeVisible();
@@ -1176,9 +1202,7 @@ test('Delete on a filtered list still says it removes one variant', async () => 
 		},
 	});
 
-	await variantCard(screen, 'consumer_d')
-		.getByRole('button', { name: 'Delete' })
-		.click();
+	await fromMenu(screen, variantCard(screen, 'consumer_d'), 'Delete…');
 
 	await expect
 		.element(screen.getByRole('button', { name: 'Delete variant' }))

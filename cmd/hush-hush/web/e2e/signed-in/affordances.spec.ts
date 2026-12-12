@@ -1,5 +1,6 @@
 import { expect, type Locator, test } from '@playwright/test';
 import * as age from 'age-encryption';
+import { fromRowMenu } from '../row-menu.js';
 
 // alrayyes/hush-hush#1233, #1234, #1240: what the eye needs to tell where it
 // is and what it can click. Computed styles only a real browser has.
@@ -111,10 +112,12 @@ for (const theme of ['light', 'dark']) {
 			});
 
 			for (const action of ['Edit', 'Delete']) {
-				await page
-					.getByRole('row', { name: `divider_${theme}` })
-					.getByRole('button', { name: action, exact: true })
-					.click();
+				const row = page.getByRole('row', { name: `divider_${theme}` });
+				if (action === 'Delete') {
+					await fromRowMenu(page, row, 'Delete…');
+				} else {
+					await row.getByRole('button', { name: action, exact: true }).click();
+				}
 				const dialog = page.locator(
 					'[data-slot$=dialog-content], [role=dialog], [role=alertdialog]',
 				);
