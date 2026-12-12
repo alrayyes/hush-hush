@@ -510,11 +510,11 @@ $effect(() => {
 	<Tabs.Root bind:value={() => activeTab, selectTab}>
 		<Tabs.List bind:ref={tabList} aria-label="Settings sections">
 			{#each SETTINGS_TABS as tab (tab.id)}
-				<!-- Under 360px the three don't fit on a row as they are, so a label
-				takes a second line rather than the list scrolling (#1253). -->
+				<!-- Where the three don't fit on a row as they are, a label takes a
+				second line rather than the list scrolling (#1253). -->
 				<Tabs.Trigger
 					value={tab.id}
-					class="max-[359px]:shrink max-[359px]:whitespace-normal"
+					class="min-w-min shrink whitespace-normal"
 				>
 					{tab.label}
 				</Tabs.Trigger>

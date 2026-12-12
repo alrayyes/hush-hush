@@ -58,7 +58,7 @@ test('each Settings tab is in the address, survives a reload and passes axe', as
 });
 
 // alrayyes/hush-hush#1253: on a phone the tabs are one row. At 390px all three
-// fit; narrower than that the row scrolls, and opens on the current tab.
+// fit; narrower than that a label takes a second line.
 test('the Settings tabs stay on one row on a phone and open scrolled to the current one', async ({
 	page,
 }) => {
@@ -76,6 +76,18 @@ test('the Settings tabs stay on one row on a phone and open scrolled to the curr
 		await expect(
 			page.getByRole('tab', { name: 'Consumer tokens' }),
 		).toBeInViewport({ ratio: 0.99 }); // subpixel rounding
+	}
+
+	// No word spills out of its own tab, and nothing is left to scroll to,
+	// at the narrowest phones either side of the common 360px.
+	for (const width of [280, 320, 360, 362]) {
+		await page.setViewportSize({ width, height: 844 });
+		const spills = await tabs.evaluateAll((all) =>
+			[...all, all[0].parentElement as Element]
+				.filter((el) => el.scrollWidth > el.clientWidth)
+				.map((el) => el.textContent?.trim()),
+		);
+		expect(spills, `at ${String(width)}px`).toEqual([]);
 	}
 
 	for (const theme of ['light', 'dark']) {
