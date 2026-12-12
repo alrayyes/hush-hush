@@ -9,7 +9,7 @@ let { data }: { data: PageData } = $props();
 	<title>Licence - hush-hush</title>
 </svelte:head>
 
-<main class="mx-auto my-8 max-w-160 px-4">
+<main class="mx-auto my-8 max-w-180 px-4">
 	<h1>Licence</h1>
 	{#if data.license}
 		<Card>
