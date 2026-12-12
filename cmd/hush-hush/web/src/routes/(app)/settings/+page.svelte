@@ -26,6 +26,8 @@ import * as Tabs from '#lib/components/ui/tabs/index.js';
 import { countLabel } from '#lib/count.js';
 import { formatDate, formatTimestamp } from '#lib/datetime.js';
 import ExpiryCell from '#lib/ExpiryCell.svelte';
+import HelpButton from '#lib/help/HelpButton.svelte';
+import LearnMore from '#lib/help/LearnMore.svelte';
 import Pager from '#lib/Pager.svelte';
 import { slicePage } from '#lib/pageMath.js';
 import ResultCount from '#lib/ResultCount.svelte';
@@ -514,7 +516,10 @@ $effect(() => {
 </svelte:head>
 
 <main class="mx-auto my-8 max-w-280 px-4">
-	<h1>Settings</h1>
+	<header class="flex items-center gap-2">
+		<h1>Settings</h1>
+		<HelpButton />
+	</header>
 
 	<Tabs.Root bind:value={() => activeTab, selectTab}>
 		<Tabs.List bind:ref={tabList} aria-label="Settings sections">
@@ -585,6 +590,7 @@ $effect(() => {
 				<p class="m-0 text-text-muted">
 					If you lose every passkey and never saved the phrase, your account's writer identity can't
 					be recovered. Store the phrase offline.
+					<LearnMore article="recovery-phrase" term="the recovery phrase" />
 				</p>
 			</aside>
 
@@ -792,6 +798,11 @@ $effect(() => {
 				</Dialog.Root>
 			</header>
 
+			<p class="my-2 text-sm text-text-muted">
+				Bearer tokens change secrets; consumer tokens only read them.
+				<LearnMore article="tokens" term="bearer and consumer tokens" />
+			</p>
+
 			<ResultCount summary={countLabel(data.tokens.length, 'bearer token')} />
 
 			<ul aria-label="Bearer token list" class="m-0 list-none space-y-3 p-0 md:hidden">
@@ -996,6 +1007,11 @@ $effect(() => {
 					</Dialog.Content>
 				</Dialog.Root>
 			</header>
+
+			<p class="my-2 text-sm text-text-muted">
+				Bearer tokens change secrets; consumer tokens only read them.
+				<LearnMore article="tokens" term="bearer and consumer tokens" />
+			</p>
 
 			<ResultCount
 				summary={consumerFilter
