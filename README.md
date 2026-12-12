@@ -7,8 +7,8 @@
 [![licence](https://img.shields.io/badge/licence-GPL--3.0-blue)](LICENSE)
 
 A lightweight, standalone secrets object store: a writer only ever needs the
-service's public key to add or rotate a value, and a consumer only ever
-needs an object's slug to fetch it. Public-key encryption
+consumers' public keys to seal a value, and a consumer needs a read token and
+its own private key. Public-key encryption
 ([age](https://github.com/FiloSottile/age)) end to end - the server stores
 and serves sealed ciphertext and never computes or returns plaintext.
 

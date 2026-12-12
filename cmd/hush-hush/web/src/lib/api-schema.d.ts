@@ -307,7 +307,7 @@ export interface paths {
          * Query the audit log
          * @description Every create, read, update, and delete call is recorded here -
          *     this is what answers "did anyone fetch this ciphertext" during a
-         *     rotation or incident, since v1 has no pre-fetch access check.
+         *     rotation or incident.
          *     Filters combine with AND when more than one is given.
          */
         get: operations["queryAuditLog"];
