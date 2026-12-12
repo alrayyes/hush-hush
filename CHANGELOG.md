@@ -1,5 +1,13 @@
 # Changelog
 
+## [4.2.0](https://github.com/alrayyes/hush-hush/compare/v4.1.0...v4.2.0) (2026-12-12)
+
+
+### Features
+
+* name the consumers in the delete dialog ([#1299](https://github.com/alrayyes/hush-hush/issues/1299)) ([8e6137c](https://github.com/alrayyes/hush-hush/commit/8e6137c52d7f9975447a671bf7c374056d10dad0))
+* warn from 30 days before a token expires ([#1297](https://github.com/alrayyes/hush-hush/issues/1297)) ([aeeda02](https://github.com/alrayyes/hush-hush/commit/aeeda02e5d02ef3536ce7960f2e56220253160d5)), closes [#1251](https://github.com/alrayyes/hush-hush/issues/1251)
+
 ## [4.1.0](https://github.com/alrayyes/hush-hush/compare/v4.0.5...v4.1.0) (2026-12-12)
 
 
