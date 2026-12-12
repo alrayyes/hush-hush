@@ -304,7 +304,7 @@ async function confirmDelete() {
 							<code class="min-w-0 break-all font-mono text-xs">{truncateKey(publicKey)}</code>
 							<Button
 								variant="outline"
-								class="min-h-11 min-w-11"
+								class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9"
 								aria-label={copiedConsumer === consumer.name
 									? `Copied public key ${consumer.name}`
 									: `Copy public key ${consumer.name}`}
@@ -322,12 +322,12 @@ async function confirmDelete() {
 						<p class="m-0 text-sm text-text-muted">not registered</p>
 					{/if}
 					<div class="flex flex-wrap gap-2">
-						<Button variant="outline" class="min-h-11 min-w-11" onclick={() => openRename(consumer)}>
+						<Button variant="outline" class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9" onclick={() => openRename(consumer)}>
 							Rename
 						</Button>
 						<Button
 							variant="outline"
-							class="min-h-11 min-w-11"
+							class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9"
 							aria-label="{consumer.public_key ? 'Replace' : 'Set'} key for {consumer.name}"
 							onclick={() => openKey(consumer)}
 						>
@@ -335,7 +335,7 @@ async function confirmDelete() {
 						</Button>
 						<Button
 							variant="destructive"
-							class="min-h-11 min-w-11"
+							class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9"
 							onclick={() => openDelete(consumer)}
 						>
 							Delete

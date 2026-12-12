@@ -32,7 +32,7 @@ const labelId = `${uid}-rows-per-page`;
 	>
 		<Select.Trigger
 			aria-labelledby={labelId}
-			class="h-11 min-w-20 text-foreground sm:h-8 sm:min-w-16"
+			class="h-11 min-w-20 text-foreground compact:h-8 compact:min-w-16"
 		>
 			{size}
 		</Select.Trigger>

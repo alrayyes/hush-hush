@@ -66,7 +66,7 @@ onDestroy(copier.dispose);
 						<code class="font-mono text-xs break-all">{imageTag(release.version)}</code>
 						<Button
 							variant="outline"
-							class="min-h-11 min-w-11"
+							class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9"
 							aria-label={copiedVersion === release.version
 								? `Copied image tag for ${release.version}`
 								: `Copy image tag for ${release.version}`}
@@ -76,7 +76,7 @@ onDestroy(copier.dispose);
 						</Button>
 						<Button
 							variant="outline"
-							class="min-h-11 min-w-11"
+							class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9"
 							href={releaseUrl(release.version)}
 							rel="noopener noreferrer"
 							aria-label="Release page for {release.version}"

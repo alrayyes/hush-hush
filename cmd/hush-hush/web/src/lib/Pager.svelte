@@ -83,7 +83,7 @@ const dim = 'aria-disabled:pointer-events-none aria-disabled:opacity-50';
 			<div class="flex items-center justify-between gap-2 sm:justify-end">
 				<Button
 					variant="outline"
-					class="h-11 min-w-11 sm:h-8 sm:min-w-0 {dim}"
+					class="h-11 min-w-11 compact:h-8 compact:min-w-0 {dim}"
 					href={href(Math.max(1, current - 1))}
 					data-sveltekit-reset={keepScroll ? false : undefined}
 					disabled={loading || current <= 1}
@@ -117,7 +117,7 @@ const dim = 'aria-disabled:pointer-events-none aria-disabled:opacity-50';
 
 				<Button
 					variant="outline"
-					class="h-11 min-w-11 sm:h-8 sm:min-w-0 {dim}"
+					class="h-11 min-w-11 compact:h-8 compact:min-w-0 {dim}"
 					href={href(Math.min(pages, current + 1))}
 					data-sveltekit-reset={keepScroll ? false : undefined}
 					disabled={loading || current >= pages}

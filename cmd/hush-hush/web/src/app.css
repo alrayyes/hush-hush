@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+/* A mouse on a wide screen gets smaller buttons. Touch screens and phone
+   widths keep 44px (alrayyes/hush-hush#1241). */
+@custom-variant compact {
+	@media (min-width: 40rem) and (pointer: fine) {
+		@slot;
+	}
+}
+
 /* Design tokens - color, as CSS custom properties under Tailwind v4's own
    @theme (its naming convention, --color-*, is what turns each of these
    into a bg, text and border utility) - redefined under

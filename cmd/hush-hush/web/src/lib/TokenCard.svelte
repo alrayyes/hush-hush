@@ -89,13 +89,13 @@ const badgeClass = $derived(
 	</dl>
 	<div class="flex flex-wrap gap-3">
 		{#if token.allowed_actions?.includes('rotate')}
-			<Button variant="outline" class="min-h-11 min-w-11" onclick={onrotate}>Rotate</Button>
+			<Button variant="outline" class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9" onclick={onrotate}>Rotate</Button>
 		{/if}
 		{#if token.allowed_actions?.includes('revoke')}
-			<Button variant="destructive" class="min-h-11 min-w-11" onclick={onrevoke}>Revoke</Button>
+			<Button variant="destructive" class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9" onclick={onrevoke}>Revoke</Button>
 		{/if}
 		{#if token.allowed_actions?.includes('purge')}
-			<Button variant="destructive" class="min-h-11 min-w-11" onclick={onpurge}>
+			<Button variant="destructive" class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9" onclick={onpurge}>
 				Delete permanently
 			</Button>
 		{/if}

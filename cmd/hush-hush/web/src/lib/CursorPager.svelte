@@ -69,7 +69,7 @@ const bar = $derived(
 			<div class="flex items-center justify-between gap-2 sm:justify-end">
 				<Button
 					variant="outline"
-					class="h-11 min-w-11 sm:h-8 sm:min-w-0"
+					class="h-11 min-w-11 compact:h-8 compact:min-w-0"
 					onclick={onNewer}
 					disabled={loading || !canNewer}
 				>
@@ -81,7 +81,7 @@ const bar = $derived(
 				</Button>
 				<Button
 					variant="outline"
-					class="h-11 min-w-11 sm:h-8 sm:min-w-0"
+					class="h-11 min-w-11 compact:h-8 compact:min-w-0"
 					onclick={onOlder}
 					disabled={loading || !canOlder}
 				>
