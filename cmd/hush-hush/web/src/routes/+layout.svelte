@@ -82,8 +82,8 @@ const navLinks = [
 					variant="ghost"
 					aria-current={page.url.pathname === link.href ? 'page' : undefined}
 					class={page.url.pathname === link.href
-						? 'h-auto rounded-none border-b-2 border-accent px-1 py-1 font-bold no-underline'
-						: 'h-auto rounded-none border-b-2 border-transparent px-1 py-1 no-underline'}
+						? 'h-auto rounded-none border-0 border-b-2 border-b-accent px-1 py-1 font-bold no-underline'
+						: 'h-auto rounded-none border-0 border-b-2 border-transparent px-1 py-1 no-underline'}
 				>
 					{link.label}
 				</Button>

@@ -13,7 +13,7 @@ let {
 	bind:ref
 	data-slot="tabs-trigger"
 	class={cn(
-		'-mb-px min-h-11 min-w-11 border-b-2 border-transparent text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[state=active]:border-foreground data-[state=active]:font-semibold data-[state=active]:text-foreground',
+		'-mb-px min-h-11 min-w-11 border-b-2 border-transparent text-muted-foreground hover:border-border hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[state=active]:border-foreground data-[state=active]:font-semibold data-[state=active]:text-foreground',
 		className,
 	)}
 	{...restProps}
