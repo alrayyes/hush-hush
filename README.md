@@ -167,7 +167,9 @@ beside them views or copies the sealed value and deletes the secret.
 
 The age public keys that can read secrets. Register or replace a
 consumer's key here. On a wider screen, select the Consumer, Secrets or Tokens
-column header to sort by it, and again to reverse the order.
+column header to sort by it, and again to reverse the order. A consumer's
+secret count opens the secrets it uses, with a link back to the list as you left
+it.
 
 #### Audit log
 

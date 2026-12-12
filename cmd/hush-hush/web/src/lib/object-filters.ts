@@ -13,11 +13,19 @@ export type ObjectFilters = {
 	createdBy?: string;
 	createdSince?: string;
 	updatedSince?: string;
+	// Set when the list was opened from a consumer: the directory address to
+	// go back to (alrayyes/hush-hush#1256).
+	from?: string;
 };
+
+// Only the directory's own address, so ?from= can't send a reader elsewhere.
+const DIRECTORY = /^\/consumers($|\?)/;
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-export function parseObjectFilters(params: URLSearchParams): ObjectFilters {
+export function parseObjectFilters(
+	params: Pick<URLSearchParams, 'get' | 'getAll'>,
+): ObjectFilters {
 	const filters: ObjectFilters = {
 		usedBy: params.getAll('used_by').filter((name) => name !== ''),
 	};
@@ -25,6 +33,10 @@ export function parseObjectFilters(params: URLSearchParams): ObjectFilters {
 	const createdSince = params.get('created_since');
 	const updatedSince = params.get('updated_since');
 
+	const from = params.get('from');
+	if (filters.usedBy.length === 1 && from && DIRECTORY.test(from)) {
+		filters.from = from;
+	}
 	if (createdBy) filters.createdBy = createdBy;
 	if (createdSince && DAY.test(createdSince)) {
 		filters.createdSince = createdSince;
@@ -78,6 +90,9 @@ export function objectFiltersToSearch(
 	if (filters.createdBy) params.set('created_by', filters.createdBy);
 	if (filters.createdSince) params.set('created_since', filters.createdSince);
 	if (filters.updatedSince) params.set('updated_since', filters.updatedSince);
+	if (filters.from && filters.usedBy.length === 1) {
+		params.set('from', filters.from);
+	}
 
 	if (page > 1) params.set('page', String(page));
 	if (size !== SECRETS_SIZES[0]) params.set('size', String(size));

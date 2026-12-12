@@ -172,9 +172,15 @@ const creators = $derived(
 );
 const filtersActive = $derived(hasActiveFilters(data.filters));
 
-// The Filters panel starts open on an address that filters, and after that
-// opens and closes with its button.
-let filtersOpen = $derived(filtersActive);
+// Opened from the Consumers page: the heading names the consumer and links back
+// (alrayyes/hush-hush#1256).
+const viewing = $derived(
+	data.filters.from ? data.filters.usedBy[0] : undefined,
+);
+
+// The Filters panel starts open on an address that filters, except a consumer's
+// view, and after that opens and closes with its button.
+let filtersOpen = $derived(filtersActive && !viewing);
 let filterPanel: HTMLElement | undefined = $state();
 // What the button counts: each filter from the address, and the picked tag.
 const filterCount = $derived(
@@ -440,7 +446,14 @@ function openConsumers(object: ObjectMetadata) {
 
 <main class="mx-auto my-8 max-w-280 px-4">
 	<header class="flex flex-wrap items-center justify-between gap-2">
-		<h1>Secrets</h1>
+		{#if viewing}
+			<div class="w-full">
+				<a href={data.filters.from} class="inline-flex min-h-11 items-center text-sm underline compact:min-h-9">← Consumers</a>
+			</div>
+			<h1 class="min-w-0 break-words">Secrets for {viewing}</h1>
+		{:else}
+			<h1>Secrets</h1>
+		{/if}
 		<Dialog.Root bind:open={createOpen}>
 			<Dialog.Trigger class={buttonVariants({ variant: 'default' })}>
 				New secret

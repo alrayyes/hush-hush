@@ -68,6 +68,9 @@ function sortBy(column: ConsumerColumn) {
 	});
 }
 
+// Where a consumer's secrets link back to: this page, filter and sort.
+const here = $derived(consumersHref(data.page, data.q, data.sort));
+
 function orderOf(column: ConsumerColumn) {
 	return data.sort?.column === column ? data.sort.order : undefined;
 }
@@ -307,7 +310,7 @@ async function confirmDelete() {
 				{@const tokenCount = data.tokenCounts.get(consumer.name) ?? 0}
 				<li class="space-y-2 rounded-lg border border-border bg-background p-4">
 					<a
-						href={secretsOverviewHref(consumer.name)}
+						href={secretsOverviewHref(consumer.name, here)}
 						class="break-words font-mono font-semibold">{consumer.name}</a
 					>
 					<p class="m-0 text-sm">{plural(consumer.secret_count, 'secret')}</p>
@@ -380,7 +383,7 @@ async function confirmDelete() {
 					{@const tokenCount = data.tokenCounts.get(consumer.name) ?? 0}
 					<tr>
 						<td data-label="Consumer">
-							<a href={secretsOverviewHref(consumer.name)}>{consumer.name}</a>
+							<a href={secretsOverviewHref(consumer.name, here)}>{consumer.name}</a>
 						</td>
 						<td data-label="Secrets">{consumer.secret_count}</td>
 						<td data-label="Tokens">
