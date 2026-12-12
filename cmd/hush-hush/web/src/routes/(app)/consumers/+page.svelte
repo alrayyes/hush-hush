@@ -400,7 +400,7 @@ async function confirmDelete() {
 									<Button
 										variant="outline"
 										size="sm"
- class="min-h-11 compact:min-h-9"
+										class="min-h-11 compact:min-h-9"
 										aria-label={copiedConsumer === consumer.name
 											? `Copied public key ${consumer.name}`
 											: `Copy public key ${consumer.name}`}
@@ -421,20 +421,20 @@ async function confirmDelete() {
 						<td data-label="Actions" class="row-actions">
 							<div class="flex flex-wrap items-center justify-end gap-3 lg:flex-nowrap">
 								<Button variant="outline" size="sm"
- class="min-h-11 compact:min-h-9" onclick={() => openRename(consumer)}>
+								class="min-h-11 compact:min-h-9" onclick={() => openRename(consumer)}>
 									Rename
 								</Button>
 								<Button
 									variant="outline"
 									size="sm"
- class="min-h-11 compact:min-h-9"
+									class="min-h-11 compact:min-h-9"
 									aria-label="{consumer.public_key ? 'Replace' : 'Set'} key for {consumer.name}"
 									onclick={() => openKey(consumer)}
 								>
 									{consumer.public_key ? 'Replace key' : 'Set key'}
 								</Button>
 								<Button variant="destructive" size="sm"
- class="min-h-11 compact:min-h-9" onclick={() => openDelete(consumer)}>
+								class="min-h-11 compact:min-h-9" onclick={() => openDelete(consumer)}>
 									Delete
 								</Button>
 							</div>

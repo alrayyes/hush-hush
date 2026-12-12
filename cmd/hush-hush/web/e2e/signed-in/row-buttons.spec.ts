@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import {
 	type Browser,
 	type BrowserContext,
@@ -130,6 +131,7 @@ test('the Secrets and Consumers row buttons are sized the same way', async ({
 				{
 					slug: 'row_buttons',
 					value: btoa(String.fromCharCode(...sealed)),
+					used_by: ['row-buttons-a', 'row-buttons-b', 'row-buttons-c'],
 				},
 			],
 			['/consumers', { name: 'row-buttons', public_key: recipient }],
@@ -141,26 +143,39 @@ test('the Secrets and Consumers row buttons are sized the same way', async ({
 		const finger = await touch.newPage();
 		// Below these widths each list is cards instead of a table.
 		const lists = [
-			{ url: '/', from: 1024 },
-			{ url: '/consumers', from: 768 },
+			{ url: '/', widths: [1024, 1280] },
+			{ url: '/consumers', widths: [768, 1024, 1280] },
+		];
+		const inputs = [
+			{ name: 'mouse', on: page, min: 32, max: 36 },
+			{ name: 'touch', on: finger, min: 44, max: Infinity },
 		];
 
-		for (const { url, from } of lists) {
-			for (const { name, on, width, min, max } of [
-				{ name: 'mouse', on: page, width: from, min: 32, max: 36 },
-				{ name: 'mouse', on: page, width: 1280, min: 32, max: 36 },
-				{ name: 'touch', on: finger, width: from, min: 44, max: Infinity },
-				{ name: 'touch', on: finger, width: 1280, min: 44, max: Infinity },
-			]) {
-				const where = `${url}, ${name} ${String(width)}px`;
-				await on.setViewportSize({ width, height: 900 });
-				await on.goto(url);
-				const buttons = on.locator(
-					'main table tbody button, main table tbody a[data-slot=button]',
-				);
-				await expect(buttons.first(), where).toBeVisible();
-				await expectHeights(buttons, min, max, where);
-				expect(await on.evaluate(overflow), where).toBeLessThanOrEqual(0);
+		for (const { url, widths } of lists) {
+			for (const { name, on, min, max } of inputs) {
+				for (const width of widths) {
+					const where = `${url}, ${name} ${String(width)}px`;
+					await on.setViewportSize({ width, height: 900 });
+					await on.goto(url);
+					const buttons = on.locator(
+						'main table tbody button, main table tbody a[data-slot=button]',
+					);
+					await expect(buttons.first(), where).toBeVisible();
+					await expectHeights(buttons, min, max, where);
+					expect(await on.evaluate(overflow), where).toBeLessThanOrEqual(0);
+				}
+
+				for (const theme of ['light', 'dark']) {
+					await on.evaluate(
+						(t) => document.documentElement.setAttribute('data-theme', t),
+						theme,
+					);
+					await on.waitForFunction(() => document.getAnimations().length === 0);
+					const results = await new AxeBuilder({ page: on })
+						.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+						.analyze();
+					expect(results.violations, `${url} ${name} ${theme}`).toEqual([]);
+				}
 			}
 		}
 	} finally {
