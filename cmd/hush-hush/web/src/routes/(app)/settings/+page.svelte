@@ -1109,6 +1109,7 @@ $effect(() => {
 										<Button
 											variant="destructive"
 											size="sm"
+											class="min-h-11 compact:min-h-9"
 											onclick={() => openPurgeConsumerToken(token.id)}
 										>
 											Delete permanently

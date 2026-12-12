@@ -1466,6 +1466,13 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 			),
 		);
 		expect(spill, `table past its column at ${width}px`).toBe(0);
+		const button = await consumerTokenRow
+			.getByRole('button', { name: 'Delete permanently' })
+			.boundingBox();
+		expect(
+			button?.height,
+			`button height at ${width}px`,
+		).toBeGreaterThanOrEqual(36);
 	}
 	await consumerTokenRow
 		.getByRole('button', { name: 'Delete permanently' })
