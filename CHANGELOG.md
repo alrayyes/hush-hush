@@ -1,5 +1,17 @@
 # Changelog
 
+## [4.1.0](https://github.com/alrayyes/hush-hush/compare/v4.0.5...v4.1.0) (2026-12-12)
+
+
+### Features
+
+* give the secret page a title, details and actions ([#1290](https://github.com/alrayyes/hush-hush/issues/1290)) ([9ca72d9](https://github.com/alrayyes/hush-hush/commit/9ca72d9675d4592053b95f1f886b7012728558b9))
+
+
+### Bug Fixes
+
+* say Online in a neutral health pill ([#1294](https://github.com/alrayyes/hush-hush/issues/1294)) ([8b256f3](https://github.com/alrayyes/hush-hush/commit/8b256f331e55ad7c524517d94f4866bac4e96583))
+
 ## [4.0.5](https://github.com/alrayyes/hush-hush/compare/v4.0.4...v4.0.5) (2026-12-12)
 
 
