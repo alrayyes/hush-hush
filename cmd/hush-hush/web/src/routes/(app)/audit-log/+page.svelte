@@ -457,10 +457,10 @@ function exportCSV() {
 	{/if}
 
 	<div class="mb-4 flex gap-2">
-		<Button variant="outline" class="min-h-11 min-w-11" onclick={exportCSV}>
+		<Button variant="outline" class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9" onclick={exportCSV}>
 			Export CSV
 		</Button>
-		<Button variant="outline" class="min-h-11 min-w-11" onclick={exportJSON}>
+		<Button variant="outline" class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9" onclick={exportJSON}>
 			Export JSON
 		</Button>
 	</div>

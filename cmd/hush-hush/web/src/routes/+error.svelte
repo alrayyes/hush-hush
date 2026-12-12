@@ -42,8 +42,8 @@ onDestroy(copier.dispose);
 				connection, then try again.
 			</p>
 			<div class="mt-5 flex flex-wrap gap-2">
-				<Button class="min-h-11" onclick={() => refreshAll()}>Try again</Button>
-				<Button href="/" variant="outline" class="min-h-11">
+				<Button class="min-h-11 compact:min-h-9" onclick={() => refreshAll()}>Try again</Button>
+				<Button href="/" variant="outline" class="min-h-11 compact:min-h-9">
 					Go to Secrets
 				</Button>
 			</div>
@@ -71,7 +71,7 @@ onDestroy(copier.dispose);
 						? 'Pick up where you left off.'
 						: 'Sign in with your passkey to get to your secrets.'}
 				</p>
-				<Button href="/" variant="outline" class="mt-2 min-h-11">
+				<Button href="/" variant="outline" class="mt-2 min-h-11 compact:min-h-9">
 					{authenticated ? 'Open secrets' : 'Go to sign in'}
 				</Button>
 			</li>
@@ -81,7 +81,7 @@ onDestroy(copier.dispose);
 					<p class="m-0 text-sm text-text-muted">
 						See what was created, read or removed, and when.
 					</p>
-					<Button href="/audit-log" variant="outline" class="mt-2 min-h-11">
+					<Button href="/audit-log" variant="outline" class="mt-2 min-h-11 compact:min-h-9">
 						Open audit log
 					</Button>
 				</li>
@@ -95,7 +95,7 @@ onDestroy(copier.dispose);
 					<code class="min-w-0 break-all font-mono text-xs">{CLI_COMMAND}</code>
 					<Button
 						variant="outline"
-						class="min-h-11 min-w-11"
+						class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9"
 						aria-label={copied ? 'Copied CLI command' : 'Copy CLI command'}
 						onclick={() => copier.copy(true, CLI_COMMAND)}
 					>

@@ -685,7 +685,7 @@ async function confirmDelete() {
 	<div data-sticky-search class="sticky top-0 z-10 flex gap-2 bg-background py-2">
 		<Input
 			type="search"
-			class="h-11 min-w-0 flex-1"
+			class="h-11 min-w-0 flex-1 compact:h-9"
 			aria-label="Filter secrets"
 			placeholder="Filter by id or description"
 			bind:value={query}
@@ -693,7 +693,7 @@ async function confirmDelete() {
 		<Button
 			type="button"
 			variant="outline"
-			class="min-h-11"
+			class="min-h-11 compact:min-h-9"
 			aria-expanded={filtersOpen}
 			aria-controls="secret-filters"
 			onclick={toggleFilters}
@@ -713,7 +713,7 @@ async function confirmDelete() {
 				<Button
 					type="button"
 					size="sm"
-					class="min-h-11 rounded-full"
+					class="min-h-11 compact:min-h-9 rounded-full"
 					variant={activeTag === null ? 'default' : 'outline'}
 					aria-pressed={activeTag === null}
 					onclick={() => (selectedTag = null)}
@@ -725,7 +725,7 @@ async function confirmDelete() {
 					<Button
 						type="button"
 						size="sm"
-						class="min-h-11 rounded-full"
+						class="min-h-11 compact:min-h-9 rounded-full"
 						variant={pressed ? 'default' : 'outline'}
 						aria-pressed={pressed}
 						onclick={() => (selectedTag = pill.tag)}
@@ -766,8 +766,8 @@ async function confirmDelete() {
 					</div>
 				</div>
 				<div class="flex flex-wrap gap-2">
-					<Button type="submit" class="min-h-11">Apply filters</Button>
-					<Button type="button" variant="outline" class="min-h-11" onclick={clearFilters}>
+					<Button type="submit" class="min-h-11 compact:min-h-9">Apply filters</Button>
+					<Button type="button" variant="outline" class="min-h-11 compact:min-h-9" onclick={clearFilters}>
 						Clear filters
 					</Button>
 				</div>
@@ -782,7 +782,7 @@ async function confirmDelete() {
 			<p>
 				No secrets match{query ? ` “${query}”` : ' these filters'}.
 				{#if query || activeTag || filtersActive}
-					<Button type="button" variant="outline" class="ml-2 min-h-11" onclick={clearFilters}>
+					<Button type="button" variant="outline" class="ml-2 min-h-11 compact:min-h-9" onclick={clearFilters}>
 						Clear filters
 					</Button>
 				{/if}
@@ -796,7 +796,7 @@ async function confirmDelete() {
 						<span class="min-w-0 break-all font-mono text-sm font-semibold">{object.slug}</span>
 						<Button
 							variant="outline"
-							class="min-h-11 min-w-11"
+							class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9"
 							aria-label={copiedId === object.id
 								? `Copied ${object.slug}`
 								: `Copy slug ${object.slug}`}
@@ -847,22 +847,22 @@ async function confirmDelete() {
 						</p>
 					{/if}
 					<div class="flex flex-wrap gap-2">
-						<Button variant="outline" class="min-h-11 min-w-11" onclick={() => openView(object)}>
+						<Button variant="outline" class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9" onclick={() => openView(object)}>
 							View
 						</Button>
 						<Button
 							href={`/secrets/${encodeURIComponent(object.slug)}?id=${encodeURIComponent(object.id)}`}
 							variant="outline"
-							class="min-h-11 min-w-11"
+							class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9"
 						>
 							Inspect
 						</Button>
-						<Button variant="outline" class="min-h-11 min-w-11" onclick={() => openEdit(object)}>
+						<Button variant="outline" class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9" onclick={() => openEdit(object)}>
 							Edit
 						</Button>
 						<Button
 							variant="destructive"
-							class="min-h-11 min-w-11"
+							class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9"
 							onclick={() => openDelete(object)}
 						>
 							Delete
@@ -1003,7 +1003,7 @@ async function confirmDelete() {
 						<p class="m-0 font-bold">Couldn’t load the sealed value.</p>
 						<p class="m-0 text-sm text-text-muted">{viewError}</p>
 					</div>
-					<Button variant="outline" class="min-h-11" onclick={loadViewValue}>Try again</Button>
+					<Button variant="outline" class="min-h-11 compact:min-h-9" onclick={loadViewValue}>Try again</Button>
 				</div>
 			{:else}
 				<Textarea readonly rows={6} value={viewValue} aria-label="Ciphertext (base64)" />

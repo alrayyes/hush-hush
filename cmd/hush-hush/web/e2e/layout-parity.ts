@@ -236,9 +236,13 @@ export async function expectNavParity(page: Page) {
 // where it is drawn, so a utility class that shrinks one fails here.
 export async function expectTouchTargets(controls: Locator[]) {
 	for (const control of controls) {
-		const box = await control.boundingBox();
-		expect(box?.width).toBeGreaterThanOrEqual(44);
-		expect(box?.height).toBeGreaterThanOrEqual(44);
+		// Buttons animate their size, so right after a resize from a wide screen
+		// they are still growing back to 44px (#1241).
+		await expect(async () => {
+			const box = await control.boundingBox();
+			expect(box?.width).toBeGreaterThanOrEqual(44);
+			expect(box?.height).toBeGreaterThanOrEqual(44);
+		}).toPass();
 	}
 }
 
