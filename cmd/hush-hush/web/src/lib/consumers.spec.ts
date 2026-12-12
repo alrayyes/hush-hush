@@ -61,6 +61,12 @@ describe('secretsOverviewHref', () => {
 			'/?used_by=homelab%2Fvps-docker',
 		);
 	});
+
+	it('carries the directory address to go back to', () => {
+		expect(secretsOverviewHref('ci', '/consumers?q=c&sort=tokens')).toBe(
+			'/?used_by=ci&from=%2Fconsumers%3Fq%3Dc%26sort%3Dtokens',
+		);
+	});
 });
 
 describe('tokensHref', () => {

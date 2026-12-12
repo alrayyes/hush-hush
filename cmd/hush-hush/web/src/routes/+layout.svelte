@@ -11,6 +11,7 @@ import favicon from '#lib/assets/favicon.svg';
 import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
 import * as Dialog from '#lib/components/ui/dialog/index.js';
 import Footer from '#lib/Footer.svelte';
+import { parseObjectFilters } from '#lib/object-filters.js';
 import ThemeToggle from '#lib/ThemeToggle.svelte';
 import { goto, invalidate } from '$app/navigation';
 import type { LayoutData } from './$types';
@@ -40,6 +41,14 @@ const navLinks = [
 	{ href: '/audit-log', label: 'Audit log', icon: ScrollTextIcon },
 	{ href: '/settings', label: 'Settings', icon: SettingsIcon },
 ];
+
+// A consumer's secrets sit at / but belong to Consumers
+// (alrayyes/hush-hush#1256).
+const section = $derived(
+	page.url.pathname === '/' && parseObjectFilters(page.url.searchParams).from
+		? '/consumers'
+		: page.url.pathname,
+);
 </script>
 
 <svelte:head>
@@ -84,8 +93,8 @@ const navLinks = [
 				<Button
 					href={link.href}
 					variant="ghost"
-					aria-current={page.url.pathname === link.href ? 'page' : undefined}
-					class={page.url.pathname === link.href
+					aria-current={section === link.href ? 'page' : undefined}
+					class={section === link.href
 						? 'h-auto rounded-none border-0 border-b-2 border-b-accent px-1 py-1 font-bold no-underline'
 						: 'h-auto rounded-none border-0 border-b-2 border-transparent px-1 py-1 no-underline'}
 				>
@@ -146,7 +155,7 @@ const navLinks = [
 		class="fixed bottom-0 left-0 right-0 z-50 flex justify-around border-t border-border bg-surface pb-2 md:hidden"
 	>
 		{#each navLinks as link (link.href)}
-			{@const active = page.url.pathname === link.href}
+			{@const active = section === link.href}
 			<a
 				href={link.href}
 				aria-current={active ? 'page' : undefined}

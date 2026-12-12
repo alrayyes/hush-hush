@@ -163,3 +163,12 @@ test.each([
 	const dot = pill.element().querySelector('[aria-hidden="true"]');
 	expect(dot?.className.includes('border-2')).toBe(!healthy);
 });
+
+// alrayyes/hush-hush#1256: a consumer's secrets are part of Consumers.
+test('a consumer view keeps the nav on Consumers', async () => {
+	stub.url = new URL('http://localhost/?used_by=ci&from=%2Fconsumers');
+
+	await render(Layout, { data, children });
+
+	await expect.poll(() => current(navLinks('Primary'))).toEqual(['Consumers']);
+});
