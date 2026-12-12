@@ -1,7 +1,26 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import type { AuditLogEntry, ObjectMetadata } from '#lib/api.js';
+import { formatTimestamp } from '#lib/datetime.js';
+import '../../../../app.css';
 import SecretDetail from './+page.svelte';
+
+const { goto, invalidate } = vi.hoisted(() => ({
+	goto: vi.fn(),
+	invalidate: vi.fn(),
+}));
+vi.mock('$app/navigation', () => ({ goto, invalidate }));
+const { deleteObject, getObjectValue, patchObject } = vi.hoisted(() => ({
+	deleteObject: vi.fn(),
+	patchObject: vi.fn(),
+	getObjectValue: vi.fn(),
+}));
+vi.mock('#lib/api.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/api.js')>()),
+	deleteObject,
+	getObjectValue,
+	patchObject,
+}));
 
 // The page reads its origin from $app/state for the CLI snippet.
 vi.mock('$app/state', () => ({
@@ -28,18 +47,27 @@ const event = (id: number, action: AuditLogEntry['action']): AuditLogEntry => ({
 	actor_type: 'session',
 	actor_id: 'user-1',
 });
+const object: ObjectMetadata = {
+	id: '10000000-0000-4000-8000-000000000001',
+	slug: 'mattermost_deploy_webhook',
+	description: 'Posts deploy notices.',
+	used_by: ['homelab', 'ci'],
+	tags: ['deploy', 'prod'],
+	created_at: '2026-01-02T09:12:00Z',
+	updated_at: '2026-02-04T10:34:00Z',
+	created_by: { type: 'session', id: 'user-1' },
+	updated_by: { type: 'token', id: '7e5c3a18' },
+};
 const found = {
 	...layout,
-	slug: 'mattermost_deploy_webhook',
+	slug: object.slug,
 	notFound: false as const,
 	chooseVariant: false as const,
-	id: '10000000-0000-4000-8000-000000000001',
+	object,
+	variantCount: 1,
+	ownerPublicKey: KEY,
 	value: btoa('sealed-bytes'),
 	events: [event(3, 'read'), event(2, 'update'), event(1, 'create')],
-	consumers: [
-		{ name: 'homelab', publicKey: KEY },
-		{ name: 'ci', publicKey: undefined },
-	],
 };
 
 const writeText = vi.fn();
@@ -47,29 +75,120 @@ beforeEach(() => {
 	writeText.mockReset();
 	writeText.mockResolvedValue(undefined);
 	vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(writeText);
+	goto.mockReset();
+	invalidate.mockReset();
+	deleteObject.mockReset();
+	deleteObject.mockResolvedValue(undefined);
+	getObjectValue.mockReset();
+	getObjectValue.mockResolvedValue(found.value);
 });
 
-// alrayyes/hush-hush#480: the detail page Inspect opens.
-test('shows the sealed ciphertext, and Copy puts exactly that on the clipboard', async () => {
+// alrayyes/hush-hush#1243: a title, the details, and the actions.
+test('titles the page with the name, larger than its section headings', async () => {
 	const screen = await render(SecretDetail, { data: found });
 
+	const size = (level: number) =>
+		Number.parseFloat(
+			getComputedStyle(screen.getByRole('heading', { level }).first().element())
+				.fontSize,
+		);
 	await expect
-		.element(
-			screen.getByRole('textbox', { name: 'Sealed ciphertext (base64)' }),
-		)
-		.toHaveValue(found.value);
-	await screen.getByRole('button', { name: 'Copy sealed ciphertext' }).click();
+		.element(screen.getByRole('heading', { level: 1 }))
+		.toHaveTextContent(object.slug);
+	expect(size(1)).toBeGreaterThan(size(2));
+});
+
+test('shows the description, tags, consumers and both dates', async () => {
+	const screen = await render(SecretDetail, { data: found });
+
+	await expect.element(screen.getByText('Posts deploy notices.')).toBeVisible();
+	const details = screen.getByRole('group', { name: 'Details' });
+	const text = () => details.element().textContent?.replace(/\s+/g, ' ') ?? '';
+	await expect.poll(text).toContain('deploy');
+	expect(text()).toContain('prod');
+	expect(text()).toContain('homelab');
+	expect(text()).toContain('ci');
+	expect(text()).toContain(
+		`Created ${formatTimestamp('2026-01-02T09:12:00Z')} by admin`,
+	);
+	expect(text()).toContain(
+		`Updated ${formatTimestamp('2026-02-04T10:34:00Z')} by token:7e5c3a18`,
+	);
+});
+
+test('Copy name puts the name on the clipboard', async () => {
+	const screen = await render(SecretDetail, { data: found });
+
+	await screen.getByRole('button', { name: 'Copy name' }).click();
+
+	await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(object.slug));
+});
+
+test('the actions menu copies the sealed value, and only that', async () => {
+	const screen = await render(SecretDetail, { data: found });
+
+	await screen.getByRole('button', { name: 'More actions' }).click();
+	await screen.getByRole('menuitem', { name: 'Copy sealed value' }).click();
 
 	await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(found.value));
+});
+
+test('the actions menu shows the sealed value in a dialog', async () => {
+	const screen = await render(SecretDetail, { data: found });
+
+	await screen.getByRole('button', { name: 'More actions' }).click();
+	await screen.getByRole('menuitem', { name: 'View sealed value' }).click();
+
 	await expect
-		.element(screen.getByRole('button', { name: 'Copy sealed ciphertext' }))
-		.toHaveTextContent('Copied');
+		.element(screen.getByRole('textbox', { name: 'Ciphertext (base64)' }))
+		.toHaveValue(found.value);
+});
+
+test('Delete asks first, then goes back to the list', async () => {
+	const screen = await render(SecretDetail, { data: found });
+
+	await screen.getByRole('button', { name: 'More actions' }).click();
+	await screen.getByRole('menuitem', { name: 'Delete…' }).click();
+
+	const dialog = screen.getByRole('alertdialog');
+	await expect.element(dialog).toBeVisible();
+	expect(deleteObject).not.toHaveBeenCalled();
+	await dialog.getByRole('button', { name: 'Delete' }).click();
+
+	await vi.waitFor(() => expect(goto).toHaveBeenCalledWith('/'));
+	expect(deleteObject).toHaveBeenCalledWith(object.slug, object.id);
+});
+
+test('a rename moves the page to the new name', async () => {
+	patchObject.mockResolvedValue(undefined);
+	const screen = await render(SecretDetail, { data: found });
+
+	await screen.getByRole('button', { name: 'Edit', exact: true }).click();
+	const dialog = screen.getByRole('dialog');
+	await dialog.getByLabelText('Id', { exact: true }).fill('renamed');
+	await dialog.getByRole('button', { name: /save/i }).click();
+
+	await vi.waitFor(() =>
+		expect(goto).toHaveBeenCalledWith(`/secrets/renamed?id=${object.id}`, {
+			replace: true,
+		}),
+	);
+});
+
+test('Edit opens the dialog for this secret', async () => {
+	const screen = await render(SecretDetail, { data: found });
+
+	await screen.getByRole('button', { name: 'Edit', exact: true }).click();
+
+	await expect
+		.element(screen.getByRole('dialog', { name: `Edit ${object.slug}` }))
+		.toBeVisible();
 });
 
 test('the CLI snippet keeps the private key off the command line', async () => {
 	const screen = await render(SecretDetail, { data: found });
 
-	const snippet = screen.getByRole('group', { name: 'Fetch with the CLI' });
+	const snippet = screen.getByRole('group', { name: 'Fetch it with the CLI' });
 	await expect
 		.poll(() => snippet.element().textContent)
 		.toContain(
@@ -81,27 +200,31 @@ test('the CLI snippet keeps the private key off the command line', async () => {
 	);
 });
 
-test('lists each consumer with its key truncated, never whole', async () => {
+test('links each consumer it is sealed for', async () => {
 	const screen = await render(SecretDetail, { data: found });
 
-	const section = screen.getByRole('region', { name: 'Authorized consumers' });
-	const items = section.getByRole('listitem');
-	await expect.poll(() => items.elements().length).toBe(2);
-	const text = section.element().textContent ?? '';
-	expect(text).toContain(`${KEY.slice(0, 10)}…${KEY.slice(-6)}`);
-	expect(text).not.toContain(KEY);
-	expect(text).toContain('homelab');
-	expect(text).toContain('not registered');
+	await expect
+		.element(screen.getByRole('link', { name: 'homelab' }))
+		.toHaveAttribute('href', '/consumers?q=homelab');
 });
 
-test('lists the recent activity in the order the server gave it', async () => {
+test('tables the recent activity in the order the server gave it', async () => {
 	const screen = await render(SecretDetail, { data: found });
 
-	const rows = screen
-		.getByRole('region', { name: 'Recent activity' })
-		.getByRole('listitem');
-	await expect.poll(() => rows.elements().length).toBe(3);
-	expect(rows.elements().map((row) => row.textContent)).toEqual([
+	const table = screen.getByRole('table', { name: 'Recent activity' });
+	for (const name of ['When', 'Action', 'Actor']) {
+		await expect
+			.element(table.getByRole('columnheader', { name }))
+			.toBeVisible();
+	}
+	const rows = table.getByRole('row');
+	await expect.poll(() => rows.elements().length).toBe(4);
+	expect(
+		rows
+			.elements()
+			.slice(1)
+			.map((row) => row.textContent),
+	).toEqual([
 		expect.stringContaining('read'),
 		expect.stringContaining('update'),
 		expect.stringContaining('create'),
@@ -158,7 +281,7 @@ test('a name with several variants offers the choice, each linked by id', async 
 		);
 });
 
-test('a long consumer list says how many are shown and filters by name', async () => {
+test('a long consumer list shows two names and opens the rest in a dialog', async () => {
 	const names = [
 		...Array.from(
 			{ length: 97 },
@@ -169,22 +292,14 @@ test('a long consumer list says how many are shown and filters by name', async (
 		'dotfiles-work',
 	];
 	const screen = await render(SecretDetail, {
-		data: {
-			...found,
-			consumers: names.map((name) => ({ name, publicKey: undefined })),
-		},
+		data: { ...found, object: { ...object, used_by: names } },
 	});
 
-	const section = screen.getByRole('region', { name: 'Authorized consumers' });
-	await expect
-		.poll(() => section.getByRole('status').element().textContent?.trim())
-		.toBe('100 of 100 shown');
-	await section.getByLabelText('Filter consumers').fill('dotfiles');
+	await screen.getByRole('button', { name: /show all 100 consumers/ }).click();
+	const dialog = screen.getByRole('dialog');
+	await dialog.getByLabelText('Filter consumers').fill('dotfiles');
 
 	await expect
-		.poll(() => section.getByRole('status').element().textContent?.trim())
+		.poll(() => dialog.getByRole('status').element().textContent?.trim())
 		.toBe('3 of 100 shown');
-	await expect
-		.poll(() => section.getByRole('listitem').elements().length)
-		.toBe(3);
 });

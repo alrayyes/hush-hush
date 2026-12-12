@@ -185,7 +185,7 @@ async function submitEdit(event: SubmitEvent) {
 			await patchObject(editSlug, editId, changes);
 		}
 		editOpen = false;
-		await onsaved(editNewSlug, editId);
+		await onsaved(changes?.slug ?? editSlug, editId);
 	} catch (err) {
 		editError = apiErrorMessage(err, 'Failed to update the secret.');
 	}
