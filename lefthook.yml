@@ -94,10 +94,6 @@ pre-commit:
         - "Dockerfile.release"
       run: ./scripts/hook-tool.sh hadolint hadolint Dockerfile Dockerfile.release
 
-    # CI's `semgrep` job. It runs on every push, as that job does.
-    - name: semgrep
-      run: ./scripts/semgrep.sh
-
 commit-msg:
   jobs:
     # Resolved from node_modules rather than fetched by bunx: commitlint has to
@@ -160,6 +156,10 @@ commit-msg:
 pre-push:
   parallel: true
   jobs:
+    # CI's `semgrep` job. It runs on every push, as that job does.
+    - name: semgrep
+      run: ./scripts/semgrep.sh
+
     # go-lint.md: "gofmt -w (or golangci-lint fmt) is pre-commit's fixer;
     # golangci-lint run ./... is pre-push's check - never the reverse, and
     # never both in the same hook." `golangci-lint run --fix` was
