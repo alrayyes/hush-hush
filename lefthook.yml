@@ -371,17 +371,8 @@ pre-push:
         - ".vale.ini"
         - "CONTRIBUTING.md"
         - "cmd/hush-hush/web/playwright.config.ts"
-      run: bun run test:ci
-
-    # gitleaks.yml runs this on the runner, which has the Docker it needs.
-    - name: test-secret-scan-push
-      glob:
-        - "lefthook.yml"
-        - "scripts/hook-tool.sh"
-        - "scripts/secret-scan-push.sh"
-        - "scripts/test-secret-scan-push.sh"
-        - "docker/gitleaks/Dockerfile"
-      run: sh scripts/test-secret-scan-push.sh
+      # The second script is gitleaks.yml's step: it needs Docker.
+      run: bun run test:ci && sh scripts/test-secret-scan-push.sh
 
     # A strict superset of a bare `docker build`: testcontainers-go builds
     # the same Dockerfile, then actually starts the container and proves
