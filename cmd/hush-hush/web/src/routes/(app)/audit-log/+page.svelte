@@ -488,8 +488,6 @@ function exportCSV() {
 						<dt class="text-text-muted">Caller</dt>
 						<dd class="m-0 break-words">{entry.caller}</dd>
 					{/if}
-					<dt class="text-text-muted">IP</dt>
-					<dd class="m-0 break-words">{entry.ip}</dd>
 					<dt class="text-text-muted">Time</dt>
 					<dd class="m-0">
 						<time datetime={entry.timestamp} title={entry.timestamp}>
@@ -508,7 +506,6 @@ function exportCSV() {
 				<SortHeader label="Action" order={orderOf('action')} onsort={() => sortByColumn('action')} />
 				<SortHeader label="Actor" order={orderOf('actor')} onsort={() => sortByColumn('actor')} />
 				<th scope="col" class="px-3 py-3 xl:px-4">Caller</th>
-				<th scope="col" class="px-3 py-3 xl:px-4">IP</th>
 				<SortHeader label="Timestamp" order={columnSort ? undefined : order} onsort={sortByTime} />
 			</tr>
 		</thead>
@@ -519,7 +516,6 @@ function exportCSV() {
 					<td data-label="Action">{entry.action}</td>
 					<td data-label="Actor">{auditActorLabel(entry)}</td>
 					<td data-label="Caller">{entry.caller ?? ''}</td>
-					<td data-label="IP">{entry.ip}</td>
 					<td data-label="Timestamp">
 						<time datetime={entry.timestamp} title={entry.timestamp}>
 							{formatTimestamp(entry.timestamp)}

@@ -70,7 +70,6 @@ test('the audit log shows the real events and pages, flips and sizes through the
 			facts: {
 				object: { pattern: /audit_spec_secret/ },
 				actor: { pattern: /admin/ },
-				'caller address': { pattern: /127\.0\.0\.1/ },
 				time: { pattern: TIMESTAMP },
 			},
 		});
@@ -78,7 +77,8 @@ test('the audit log shows the real events and pages, flips and sizes through the
 		const rows = page.locator('tbody tr');
 
 		// alrayyes/hush-hush#483: below md the log becomes one card per event,
-		// with the action as a text-labelled pill, and 44px export buttons. Same events as the table, same order.
+		// with the action as a text-labelled pill, and 44px export buttons.
+		// Same events as the table, same order.
 		const tableRowCount = await rows.count();
 		await page.setViewportSize({ width: 390, height: 844 });
 		await expect(page.getByRole('table')).toBeHidden();

@@ -603,12 +603,22 @@ test('no note limits a column sort to the loaded rows', async () => {
 	expect(screen.container.textContent).not.toContain('rows loaded');
 });
 
-test('Caller and IP have no button', async () => {
+test('Caller has no button', async () => {
 	const screen = await render(AuditLog, { data });
 
-	for (const name of ['Caller', 'IP']) {
-		expect(column(screen, name).getByRole('button').query()).toBeNull();
-	}
+	expect(column(screen, 'Caller').getByRole('button').query()).toBeNull();
+});
+
+// alrayyes/hush-hush#1255: behind a proxy every row has the proxy's address,
+// so neither the table nor a phone card shows it. An export still carries it.
+test('neither the table nor a card shows the address the server saw', async () => {
+	const screen = await render(AuditLog, { data });
+
+	await expect.element(screen.getByRole('table')).toBeInTheDocument();
+	expect(screen.container.textContent).not.toContain('203.0.113.1');
+	await expect
+		.element(screen.getByRole('columnheader', { name: 'IP' }))
+		.not.toBeInTheDocument();
 });
 
 test('Timestamp over a column sort reads the time order again without flipping it', async () => {
