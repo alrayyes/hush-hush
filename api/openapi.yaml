@@ -165,6 +165,14 @@ paths:
         - bearerAuth: []
         - cookieAuth: []
       parameters:
+        - name: slug
+          in: query
+          required: false
+          description: |
+            Restrict to the objects with exactly this slug. A name can hold
+            several variants, and every one of them is returned.
+          schema:
+            $ref: "#/components/schemas/ObjectSlug"
         - name: used_by
           in: query
           required: false
