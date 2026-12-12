@@ -150,34 +150,22 @@ schemas come from a running server's own `tools/list` call, not the spec.
 
 Sign in with a passkey, or register the first one.
 
-![Login, light mode](docs/screenshots/login-light.png)
-![Login, dark mode](docs/screenshots/login-dark.png)
-
 #### Secrets
 
 Every secret, who last touched it and when. On a wider screen, where the list
 is a table, select a column header to sort by it, and again to reverse the
 order. A phone shows cards with no headers, in the order its address asks for.
 
-![Secrets, light mode](docs/screenshots/secrets-light.png)
-![Secrets, dark mode](docs/screenshots/secrets-dark.png)
-
 #### Secret detail
 
 The sealed ciphertext, the CLI command to fetch it, its authorised
 consumers and recent activity.
-
-![Secret detail, light mode](docs/screenshots/secret-light.png)
-![Secret detail, dark mode](docs/screenshots/secret-dark.png)
 
 #### Consumers
 
 The age public keys that can read secrets. Register or replace a
 consumer's key here. On a wider screen, select the Consumer, Secrets or Tokens
 column header to sort by it, and again to reverse the order.
-
-![Consumers, light mode](docs/screenshots/consumers-light.png)
-![Consumers, dark mode](docs/screenshots/consumers-dark.png)
 
 #### Audit log
 
@@ -186,17 +174,11 @@ select a column header to sort the whole log by it, and again to reverse the
 order. Select Timestamp to go back to time order. An export holds the page you
 are looking at.
 
-![Audit log, light mode](docs/screenshots/audit-log-light.png)
-![Audit log, dark mode](docs/screenshots/audit-log-dark.png)
-
 #### Settings
 
 Passkeys, bearer tokens, and consumer tokens, each on its own tab. On a wider
 screen, select a column header to sort a list by it, and again to reverse the
-order. The pictures show the passkeys tab.
-
-![Settings, light mode](docs/screenshots/settings-light.png)
-![Settings, dark mode](docs/screenshots/settings-dark.png)
+order.
 
 Set `PUBLIC_URL` (the URL you'll actually reach the server at - for
 example `https://hush-hush.example.com`, or `http://localhost:8080` for
