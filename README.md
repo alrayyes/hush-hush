@@ -6,9 +6,9 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/alrayyes/hush-hush.svg)](https://pkg.go.dev/github.com/alrayyes/hush-hush)
 [![licence](https://img.shields.io/badge/licence-GPL--3.0-blue)](LICENSE)
 
-A lightweight, standalone secrets object store: a writer only ever needs the
-consumers' public keys to seal a value, and a consumer needs a read token and
-its own private key. Public-key encryption
+A lightweight, standalone secrets object store: a writer needs a write token
+and the consumers' public keys to seal a value, and a consumer needs a read
+token and its own private key. Public-key encryption
 ([age](https://github.com/FiloSottile/age)) end to end - the server stores
 and serves sealed ciphertext and never computes or returns plaintext.
 
