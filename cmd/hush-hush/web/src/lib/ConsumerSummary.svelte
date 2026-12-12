@@ -8,13 +8,10 @@ let {
 	consumers,
 	name,
 	onmore,
-	touch = false,
 }: {
 	consumers: string[] | undefined;
 	name: string;
 	onmore: () => void;
-	// Phone cards use 44px targets; the table's buttons stay small.
-	touch?: boolean;
 } = $props();
 
 const summary = $derived(summariseConsumers(consumers));
@@ -31,7 +28,7 @@ const summary = $derived(summariseConsumers(consumers));
 			<Button
 				variant="outline"
 				size="sm"
-				class={touch ? 'min-h-11 compact:min-h-9 min-w-11 compact:min-w-9' : 'h-6 px-2 text-xs'}
+				class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9"
 				aria-label="+{summary.more} more: show all {summary.shown.length + summary.more} consumers of {name}"
 				onclick={onmore}
 			>
