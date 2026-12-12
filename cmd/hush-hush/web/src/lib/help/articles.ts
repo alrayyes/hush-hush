@@ -46,12 +46,13 @@ export const articles: Article[] = [
 			},
 			{ h: 'Change or replace it' },
 			{
-				p: 'Use **Edit** to change the name, description, tags or consumers, or open **Replace the value** to enter a new one.',
+				p: 'Use **Edit** to change the name, description or tags, and open **Replace the value** to enter a new value. To change who can read it, enter the value there too, unless you kept a readable copy for yourself.',
 			},
 			{ h: 'Delete it' },
 			{
 				warn: 'Deleting is permanent. Anything that still fetches the secret, a deploy job for example, will start failing.',
 			},
+			{ p: 'Open the secret’s menu and select **Delete…**.' },
 			{ h: 'Find a secret' },
 			{
 				p: 'Type in the filter box. Use **Filters** to narrow by tag and more.',
@@ -87,12 +88,12 @@ export const articles: Article[] = [
 			{
 				ol: [
 					'Make a key pair on the consumer with `age-keygen -o consumer.key`. Keep that file there.',
-					'Select **Add consumer**, give it a name and paste the public key.',
+					'Select **Add consumer**, give it a name and paste the public key that `age-keygen` printed.',
 				],
 			},
 			{ h: 'Replace a key' },
 			{
-				p: 'A new key applies to values sealed from then on. For each secret the consumer uses, select **Edit**, open **Replace the value** and enter it again, so the new key can open it.',
+				p: 'On **Consumers**, select **Replace key** beside the consumer and paste the new one. It applies to values sealed from then on. So for each secret the consumer uses, select **Edit**, open **Replace the value** and enter the value again.',
 			},
 			{ h: 'See what it reads' },
 			{ p: 'Select a consumer’s name to list its secrets.' },
@@ -106,7 +107,7 @@ export const articles: Article[] = [
 				p: 'A **bearer token** lets a tool add, change and delete secrets. A **consumer token** only lets one consumer read the secrets shared with it.',
 			},
 			{
-				p: 'Both are shown once, when created. Every token expires: **Rotate** gives it a new one under the same name, and **Revoke** stops it working.',
+				p: 'Both are shown once, when created. Every token expires. While it works, **Rotate** gives it a new one under the same name, and **Revoke** stops it. An expired or revoked token can only be deleted.',
 			},
 		],
 	},
@@ -118,7 +119,7 @@ export const articles: Article[] = [
 				p: 'A sealed value is the secret after your browser encrypted it to its consumers’ public keys. It’s unreadable without one of their private keys.',
 			},
 			{
-				p: 'You can view or copy it from a secret’s menu. It is not the secret itself.',
+				p: 'View it from a secret’s menu, or copy it from the menu on the secret’s own page. It is not the secret itself.',
 			},
 		],
 	},
@@ -127,7 +128,7 @@ export const articles: Article[] = [
 		title: 'Your recovery phrase',
 		blocks: [
 			{
-				p: 'When you registered your first passkey, you saw a recovery phrase once. It restores your own key if you lose every passkey.',
+				p: 'When you registered your first passkey, you saw a recovery phrase once. It holds your own key, the one that opens your readable copies. No screen here takes it, so it won’t sign you in if you lose every passkey.',
 			},
 			{
 				warn: 'The server keeps no copy. Store the phrase offline.',
@@ -142,7 +143,7 @@ export const articles: Article[] = [
 				p: 'The audit log lists every time a secret was created, read, changed or deleted, and by what.',
 			},
 			{
-				p: 'Filter it to find an event, and select a column header to sort. **Export CSV** and **Export JSON** save the page you’re looking at.',
+				p: 'Filter it to find an event. On a wide screen, select a column header to sort. **Export CSV** and **Export JSON** save the page you’re looking at.',
 			},
 		],
 	},
@@ -170,14 +171,16 @@ export const articles: Article[] = [
 			},
 			{ h: 'A fetch says you aren’t allowed' },
 			{
-				p: 'The token may have expired or been revoked. Rotate it or create a new one in **Settings**.',
+				p: 'The token may have expired or been revoked. Create a new one in **Settings**.',
 			},
 			{ h: 'The value won’t open' },
 			{
 				p: 'The private key doesn’t match the consumer’s public key. If the key was replaced, enter the secret’s value again with **Edit**.',
 			},
-			{ h: 'You can’t pick a consumer for a secret' },
-			{ p: 'It has no public key yet. Set one on **Consumers**.' },
+			{ h: 'A consumer shows “(no key)”' },
+			{
+				p: 'One marked “(no key)” can be picked, but the value isn’t sealed to it. Set its key on **Consumers**, then enter the value again.',
+			},
 		],
 	},
 ];
