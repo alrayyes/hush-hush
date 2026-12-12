@@ -260,7 +260,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	await page.waitForURL('/consumers');
 
 	// alrayyes/hush-hush#481: the phone top bar carries the brand, the
-	// instance label from /healthz, an ACTIVE pill, and an account menu that
+	// instance label from /healthz, an Online pill, and an account menu that
 	// holds Log out and the theme toggle (the design drops both).
 	const topBar = page.getByRole('banner');
 	await expect(topBar.getByRole('button', { name: 'Log out' })).toHaveCount(0);

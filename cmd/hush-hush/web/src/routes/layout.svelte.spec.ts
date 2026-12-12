@@ -58,29 +58,29 @@ const current = (links: HTMLAnchorElement[]) =>
 
 // alrayyes/hush-hush#481: the top bar names the app and the instance, and
 // says whether /healthz answered.
-test('the top bar carries the brand, the instance label and an ACTIVE pill', async () => {
+test('the top bar carries the brand, the instance label and an Online pill', async () => {
 	const screen = await render(Layout, { data, children });
 
 	const bar = screen.getByRole('banner');
 	await expect.poll(() => bar.element().textContent).toContain('HUSH-HUSH');
 	expect(bar.element().textContent).toContain('e2e / local');
-	expect(bar.element().textContent).toContain('ACTIVE');
-	expect(bar.element().textContent).not.toContain('OFFLINE');
+	expect(bar.element().textContent).toContain('Online');
+	expect(bar.element().textContent).not.toContain('Offline');
 	const brand = [...bar.element().querySelectorAll('span')].find(
 		(span) => span.textContent === 'HUSH-HUSH',
 	);
 	expect(brand?.parentElement?.children).toHaveLength(2);
 });
 
-test('a failed health check reads OFFLINE and claims neither ACTIVE nor an instance', async () => {
+test('a failed health check reads Offline and claims neither Online nor an instance', async () => {
 	const screen = await render(Layout, {
 		data: { ...data, healthy: false, environment: undefined },
 		children,
 	});
 
 	const bar = screen.getByRole('banner');
-	await expect.poll(() => bar.element().textContent).toContain('OFFLINE');
-	expect(bar.element().textContent).not.toContain('ACTIVE');
+	await expect.poll(() => bar.element().textContent).toContain('Offline');
+	expect(bar.element().textContent).not.toContain('Online');
 	expect(bar.element().textContent).not.toContain('e2e / local');
 	// No empty box stands where the label would be: the brand is alone.
 	const brand = [...bar.element().querySelectorAll('span')].find(
@@ -147,4 +147,19 @@ test('the account menu holds Log out and the theme toggle, and Log out leaves fo
 	await vi.waitFor(() => expect(stub.goto).toHaveBeenCalledWith('/login'));
 	expect(stub.logout).toHaveBeenCalledOnce();
 	expect(stub.invalidate).toHaveBeenCalledWith('app:auth');
+});
+
+// alrayyes/hush-hush#1254: health isn't a session or a selected page, so the
+// pill stays out of the accent colour, and Offline differs by shape as well.
+test.each([
+	[true, 'Online'],
+	[false, 'Offline'],
+])('healthy=%s reads %s in a neutral pill', async (healthy, word) => {
+	const screen = await render(Layout, { data: { ...data, healthy }, children });
+
+	const pill = screen.getByRole('banner').getByText(word, { exact: true });
+	await expect.element(pill).toBeVisible();
+	expect(pill.element().className).not.toContain('accent');
+	const dot = pill.element().querySelector('[aria-hidden="true"]');
+	expect(dot?.className.includes('border-2')).toBe(!healthy);
 });

@@ -26,7 +26,7 @@ test('at 320px the top bar stays within two rows and no page scrolls sideways', 
 	const topbarControls = [
 		page.getByRole('banner').getByText('HUSH-HUSH'),
 		page.getByRole('banner').getByText('e2e / local'),
-		page.getByRole('banner').getByText('ACTIVE', { exact: true }),
+		page.getByRole('banner').getByText('Online', { exact: true }),
 		page.getByRole('banner').getByRole('button', { name: 'Account menu' }),
 	];
 	const boxes = await Promise.all(

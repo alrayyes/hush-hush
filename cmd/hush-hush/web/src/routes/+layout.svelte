@@ -63,13 +63,17 @@ const navLinks = [
 		{/if}
 	</div>
 	<span
-		class={[
-			'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-semibold',
-			data.healthy ? 'border-accent text-accent' : 'border-error text-error',
-		]}
+		class="inline-flex items-center gap-1.5 rounded-full border border-border px-2 py-0.5 text-xs font-semibold text-text-muted"
 	>
-		<span aria-hidden="true" class="size-2 rounded-full bg-current"></span>
-		{data.healthy ? 'ACTIVE' : 'OFFLINE'}
+		<!-- A filled dot when up, a hollow ring when down: not colour alone. -->
+		<span
+			aria-hidden="true"
+			class={[
+				'size-2 rounded-full',
+				data.healthy ? 'bg-success' : 'border-2 border-error',
+			]}
+		></span>
+		{data.healthy ? 'Online' : 'Offline'}
 	</span>
 	{#if data.authenticated}
 		<nav
