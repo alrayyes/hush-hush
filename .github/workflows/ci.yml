@@ -128,6 +128,7 @@ jobs:
               - '.github/workflows/ci.yml'
             package-json:
               - 'package.json'
+              - 'cmd/hush-hush/web/package.json'
               - '.github/workflows/ci.yml'
             bun-lock:
               - 'package.json'
@@ -153,6 +154,8 @@ jobs:
               - '.commitlintrc*.json'
               - 'scripts/check-image-pins.sh'
               - 'scripts/test-check-image-pins.sh'
+              - 'scripts/secret-scan-push.sh'
+              - 'scripts/test-secret-scan-push.sh'
               - 'docker/*/Dockerfile'
               - 'Dockerfile*'
               - 'go.mod'

@@ -14,6 +14,10 @@ output:
 # commit should not fail over a quote style a tool can settle by itself.
 pre-commit:
   jobs:
+    # Every staged change: a secret can be in any file, so no glob.
+    - name: gitleaks
+      run: ./scripts/hook-tool.sh gitleaks git --staged --redact --no-banner .
+
     # gofumpt (a gofmt superset) is what .golangci.yml's formatters actually
     # run - calling plain gofmt here too would be two formatters arguing over
     # the same bytes, the exact thing rules/go-lint.md says not to do.
@@ -55,7 +59,9 @@ pre-commit:
     # everything else - Biome doesn't format JSON key order, only the
     # bytes.
     - name: sort-package-json
-      glob: "package.json"
+      glob:
+        - "package.json"
+        - "cmd/hush-hush/web/package.json"
       run: bunx sort-package-json {staged_files}
       stage_fixed: true
 
@@ -143,11 +149,6 @@ commit-msg:
 # - pact (provider verification) links a native Pact library at build time,
 #   behind the `pact` build tag, which needs `pact-go install` first. No other
 #   hook needs that download.
-# - goreleaser check needs the goreleaser binary, which no other hook installs.
-#   It only reads .goreleaser.yml, and CI runs it before a release can be cut,
-#   so a typo costs a red job, not a bad release.
-# - gitleaks scans the whole git history. CI checks out all of it and runs the
-#   scan on every push and pull request; a local clone may not have it.
 # - e2e and lighthouse: see web-check below.
 #
 # The Go toolchain and golangci-lint come from docker/golang and
@@ -156,6 +157,10 @@ commit-msg:
 pre-push:
   parallel: true
   jobs:
+    # The commits about to leave. No glob, as gitleaks.yml is never filtered.
+    - name: gitleaks
+      run: ./scripts/secret-scan-push.sh
+
     # go-lint.md: "gofmt -w (or golangci-lint fmt) is pre-commit's fixer;
     # golangci-lint run ./... is pre-push's check - never the reverse, and
     # never both in the same hook." `golangci-lint run --fix` was
@@ -323,9 +328,21 @@ pre-push:
     - name: sort-package-json
       glob: &package-json-files
         - "package.json"
+        - "cmd/hush-hush/web/package.json"
         - ".github/workflows/ci.yml"
         - "lefthook.yml"
       run: bun run lint:package-json
+
+    # Mirrors the `goreleaser` filter.
+    - name: goreleaser
+      glob:
+        - ".goreleaser.y*ml"
+        - "Dockerfile.release"
+        - "docker/goreleaser/**"
+        - "scripts/hook-tool.sh"
+        - ".github/workflows/ci.yml"
+        - "lefthook.yml"
+      run: ./scripts/hook-tool.sh goreleaser check
 
     # The pipeline's own wiring (scripts/test-ci.ts): CI runs it as `ci-config`.
     # Same files as that job's filter in ci.yml.
@@ -344,6 +361,8 @@ pre-push:
         - ".commitlintrc*.json"
         - "scripts/check-image-pins.sh"
         - "scripts/test-check-image-pins.sh"
+        - "scripts/secret-scan-push.sh"
+        - "scripts/test-secret-scan-push.sh"
         - "docker/*/Dockerfile"
         - "Dockerfile*"
         - "go.mod"
@@ -352,7 +371,8 @@ pre-push:
         - ".vale.ini"
         - "CONTRIBUTING.md"
         - "cmd/hush-hush/web/playwright.config.ts"
-      run: bun run test:ci
+      # The second script is gitleaks.yml's step: it needs Docker.
+      run: bun run test:ci && sh scripts/test-secret-scan-push.sh
 
     # A strict superset of a bare `docker build`: testcontainers-go builds
     # the same Dockerfile, then actually starts the container and proves
