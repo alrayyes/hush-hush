@@ -204,7 +204,7 @@ async function confirmDelete() {
 	<title>Consumers - hush-hush</title>
 </svelte:head>
 
-<main class="mx-auto my-8 max-w-240 px-4">
+<main class="mx-auto my-8 max-w-280 px-4">
 	<header class="flex flex-wrap items-center justify-between gap-2">
 		<h1>Consumers</h1>
 		<Dialog.Root

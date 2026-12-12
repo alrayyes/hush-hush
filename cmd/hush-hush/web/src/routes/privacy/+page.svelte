@@ -6,7 +6,7 @@ import { Card, CardContent } from '#lib/components/ui/card/index.js';
 	<title>Privacy - hush-hush</title>
 </svelte:head>
 
-<main class="mx-auto my-8 max-w-160 px-4">
+<main class="mx-auto my-8 max-w-180 px-4">
 	<h1>Privacy</h1>
 	<Card class="text-base">
 		<CardContent>
