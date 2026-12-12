@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.42.1](https://github.com/alrayyes/hush-hush/compare/v3.42.0...v3.42.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* bump github.com/modelcontextprotocol/go-sdk ([#1209](https://github.com/alrayyes/hush-hush/issues/1209)) ([8674fdc](https://github.com/alrayyes/hush-hush/commit/8674fdcb8eda0c5fd22f93ba714b3b121d83c020))
+* bump the minor-and-patch group across 1 directory with 6 updates ([#1210](https://github.com/alrayyes/hush-hush/issues/1210)) ([02f92fd](https://github.com/alrayyes/hush-hush/commit/02f92fd4d5f1cca8809a120a70493acf37cafabd))
+* bump the minor-and-patch group across 1 directory with 9 updates ([#1207](https://github.com/alrayyes/hush-hush/issues/1207)) ([4f12464](https://github.com/alrayyes/hush-hush/commit/4f12464921d1ce828760263a4cd288244b55ef27))
+
 ## [3.42.0](https://github.com/alrayyes/hush-hush/compare/v3.41.3...v3.42.0) (2026-12-04)
 
 
