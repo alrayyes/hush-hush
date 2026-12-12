@@ -2,10 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	checkSession,
 	deleteObject,
+	getHealth,
 	getObjectValue,
 	listConsumerDirectory,
 	listObjects,
 	listTokens,
+	NetworkError,
 	patchObject,
 	setConsumerPublicKey,
 	updateObject,
@@ -321,5 +323,22 @@ describe('patchObject', () => {
 			tags: [],
 			slug: 'b',
 		});
+	});
+});
+
+// alrayyes/hush-hush#1236: the error page tells a dropped connection from a 500
+// by the type of what's thrown.
+describe('a request that gets no response', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it('throws a NetworkError, not an ApiError', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn().mockRejectedValue(new TypeError('Failed to fetch')),
+		);
+
+		await expect(getHealth()).rejects.toBeInstanceOf(NetworkError);
 	});
 });
