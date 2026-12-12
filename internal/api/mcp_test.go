@@ -387,3 +387,22 @@ func TestMCPInjectFollowsTheNamingRule(t *testing.T) {
 	ok := callTool(t, mux, token, "inject", map[string]any{"slug": "CF_DNS_API_TOKEN_SECRET", "value": sealedFixture})
 	require.False(t, ok.IsError, "content: %+v", ok.Content)
 }
+
+func TestMCPListNarrowedBySlugReturnsNoOtherName(t *testing.T) {
+	t.Parallel()
+
+	mux, s := newTestMux(t)
+	token := issueToken(t, s)
+	seedObject(t, s, "mcp_slug_a")
+	seedObject(t, s, "mcp_slug_a_old")
+
+	result := callTool(t, mux, token, "list", map[string]any{"slug": "mcp_slug_a"})
+	require.False(t, result.IsError, "content: %+v", result.Content)
+
+	var out []struct {
+		Slug string `json:"slug"`
+	}
+	require.NoError(t, json.Unmarshal(result.StructuredContent, &out))
+	require.Len(t, out, 1)
+	require.Equal(t, "mcp_slug_a", out[0].Slug)
+}
