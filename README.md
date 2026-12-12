@@ -21,7 +21,7 @@ storage backend, and more), is in [`ARCHITECTURE.md`](ARCHITECTURE.md) and
 
 - **Go 1.27 or newer** to build from source, or **Docker** to run the
   published image instead - see [Docker](#docker) below.
-- **bun 1.3.x**, only to build from source - the embedded web UI's own
+- **bun 1.4.x**, only to build from source - the embedded web UI's own
   frontend toolchain, documented in
   [`cmd/hush-hush/web`'s own README](cmd/hush-hush/web/README.md).
   Docker builds it for you; a published image needs nothing extra.
