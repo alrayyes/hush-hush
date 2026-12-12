@@ -102,6 +102,10 @@ commit-msg:
     - name: commitlint
       run: bunx commitlint --edit {1}
 
+    # feat:, fix: and perf: cut a release, so they have to change what ships.
+    - name: release type
+      run: head -n 1 {1} | ./scripts/check-release-type.sh $(git diff --cached --name-only)
+
 # The pre-push globs below mirror the filters under `changes` in
 # .github/workflows/ci.yml, one list per filter, so a push runs the checks CI
 # would run for the same files and no others (rules/ci.md, "Run a check only
@@ -341,6 +345,8 @@ pre-push:
         - "scripts/test-hook-tool.sh"
         - "scripts/lint-commits.sh"
         - "scripts/test-lint-commits.sh"
+        - "scripts/check-release-type.sh"
+        - "scripts/test-check-release-type.sh"
         - ".commitlintrc*.json"
         - "scripts/check-image-pins.sh"
         - "scripts/test-check-image-pins.sh"

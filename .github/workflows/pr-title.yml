@@ -33,6 +33,9 @@ jobs:
     steps:
       - run: apk add --no-cache ca-certificates git nodejs
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: bun install --frozen-lockfile --ignore-scripts
       - name: commitlint the pull request title
         env:
@@ -42,3 +45,17 @@ jobs:
           # 100 characters. Its titles get the same config minus the length cap.
           CONFIG: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && '.commitlintrc.dependabot.json' || '.commitlintrc.json' }}
         run: echo "$PR_TITLE" | bunx commitlint --config "$CONFIG" --verbose
+
+      # The title becomes the squash commit, so its type has to match the whole
+      # pull request's files the way a commit's matches its own.
+      - name: Check the title's type against the changed files
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -f
+          files=$(git diff --name-only "$BASE...$HEAD")
+          # shellcheck disable=SC2086 # one path per word
+          printf '%s\n' "$PR_TITLE" | ./scripts/check-release-type.sh $files
