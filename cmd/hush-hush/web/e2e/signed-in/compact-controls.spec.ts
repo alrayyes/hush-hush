@@ -15,7 +15,18 @@ async function heights(page: Page) {
 		.first()
 		.boundingBox();
 
-	return { exportCSV: exportCSV?.height, copy: copy?.height };
+	await page.goto('/');
+	const filter = await page.getByLabel('Filter secrets').boundingBox();
+	const filters = await page
+		.getByRole('button', { name: 'Filters' })
+		.boundingBox();
+
+	return {
+		exportCSV: exportCSV?.height,
+		copy: copy?.height,
+		filter: filter?.height,
+		filters: filters?.height,
+	};
 }
 
 async function on(browser: Browser, width: number, touch: boolean) {
@@ -52,3 +63,17 @@ for (const [name, width, touch] of [
 		}
 	});
 }
+
+// No target is under 24px at any width: the "×" that drops a filter was 10px
+// wide.
+test('a filter chip can be removed with a 24px target', async ({ page }) => {
+	await page.goto('/audit-log');
+	await page.getByRole('combobox', { name: 'Actor' }).click();
+	await page.getByRole('option', { name: 'admin', exact: true }).click();
+
+	const box = await page
+		.getByRole('button', { name: 'Remove actor filter' })
+		.boundingBox();
+	expect(box?.width).toBeGreaterThanOrEqual(24);
+	expect(box?.height).toBeGreaterThanOrEqual(24);
+});

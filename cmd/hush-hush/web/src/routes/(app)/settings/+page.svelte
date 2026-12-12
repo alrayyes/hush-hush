@@ -993,7 +993,7 @@ $effect(() => {
 						<Button
 							variant="ghost"
 							size="icon-xs"
-							class="ml-1 h-auto w-auto p-0"
+							class="ml-1 p-0"
 							onclick={clearConsumerFilter}
 							aria-label="Remove consumer filter"
 						>

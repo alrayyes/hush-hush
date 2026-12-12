@@ -389,7 +389,7 @@ function exportCSV() {
 					<Button
 						variant="ghost"
 						size="icon-xs"
-						class="ml-1 h-auto w-auto p-0"
+						class="ml-1 p-0"
 						onclick={() => clearFilter('object')}
 						aria-label="Remove object filter"
 					>
@@ -403,7 +403,7 @@ function exportCSV() {
 					<Button
 						variant="ghost"
 						size="icon-xs"
-						class="ml-1 h-auto w-auto p-0"
+						class="ml-1 p-0"
 						onclick={() => clearFilter('actor')}
 						aria-label="Remove actor filter"
 					>
@@ -417,7 +417,7 @@ function exportCSV() {
 					<Button
 						variant="ghost"
 						size="icon-xs"
-						class="ml-1 h-auto w-auto p-0"
+						class="ml-1 p-0"
 						onclick={() => clearFilter('caller')}
 						aria-label="Remove caller filter"
 					>
@@ -431,7 +431,7 @@ function exportCSV() {
 					<Button
 						variant="ghost"
 						size="icon-xs"
-						class="ml-1 h-auto w-auto p-0"
+						class="ml-1 p-0"
 						onclick={() => clearFilter('from')}
 						aria-label="Remove from filter"
 					>
@@ -445,7 +445,7 @@ function exportCSV() {
 					<Button
 						variant="ghost"
 						size="icon-xs"
-						class="ml-1 h-auto w-auto p-0"
+						class="ml-1 p-0"
 						onclick={() => clearFilter('to')}
 						aria-label="Remove to filter"
 					>
