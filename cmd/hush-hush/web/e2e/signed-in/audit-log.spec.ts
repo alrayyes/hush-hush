@@ -86,7 +86,7 @@ test('the audit log shows the real events and pages, flips and sizes through the
 		const eventList = page.getByRole('list', { name: 'Audit events' });
 		const eventCards = eventList.getByRole('listitem');
 		await expect(eventCards).toHaveCount(tableRowCount);
-		// What a card says, and the action as a word are
+		// What a card says, and that the action is a word, are
 		// audit-log.svelte.spec.ts's. The real log has to give the same count.
 
 		await expectTouchTargets([
@@ -223,7 +223,7 @@ test('the audit log shows the real events and pages, flips and sizes through the
 			name: 'Rows per page',
 		});
 		await expect(auditSize).toHaveText('25');
-		// The options, the extra row asked for are
+		// The options and the extra row asked for are
 		// audit-log.svelte.spec.ts's. What this proves is that picking one really
 		// changes the address, and that the address is what a reload and a link
 		// read back.

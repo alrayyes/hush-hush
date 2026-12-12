@@ -480,8 +480,7 @@ test('oldest first, Newer reads onward after the last entry and Older has nowher
 });
 
 // alrayyes/hush-hush#483: below md the log is one card per event, in the
-// table's order, with the action as a labelled pill, with no curl
-// command under them.
+// table's order, with the action as a labelled pill.
 const actions: AuditLogEntry['action'][] = [
 	'create',
 	'read',
