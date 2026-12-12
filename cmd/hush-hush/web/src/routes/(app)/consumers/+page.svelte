@@ -27,6 +27,8 @@ import {
 	truncateKey,
 } from '#lib/consumers.js';
 import { countLabel } from '#lib/count.js';
+import HelpButton from '#lib/help/HelpButton.svelte';
+import LearnMore from '#lib/help/LearnMore.svelte';
 import Pager from '#lib/Pager.svelte';
 import ResultCount from '#lib/ResultCount.svelte';
 import SortHeader from '#lib/SortHeader.svelte';
@@ -217,7 +219,10 @@ async function confirmDelete() {
 
 <main class="mx-auto my-8 max-w-280 px-4">
 	<header class="flex flex-wrap items-center justify-between gap-2">
-		<h1>Consumers</h1>
+		<div class="flex items-center gap-2">
+			<h1>Consumers</h1>
+			<HelpButton />
+		</div>
 		<Dialog.Root
 			bind:open={addOpen}
 			onOpenChange={(open) => {
@@ -272,6 +277,11 @@ async function confirmDelete() {
 			</Dialog.Content>
 		</Dialog.Root>
 	</header>
+
+	<p class="mt-0 mb-4 text-sm text-text-muted">
+		Consumers are the machines and people that can read secrets.
+		<LearnMore article="consumers" term="consumers" />
+	</p>
 
 	<form
 		class="mb-4"

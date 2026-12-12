@@ -26,6 +26,7 @@ import { countLabel } from '#lib/count.js';
 import DeleteSecretDialog from '#lib/DeleteSecretDialog.svelte';
 import { formatTimestamp } from '#lib/datetime.js';
 import EditSecretDialog from '#lib/EditSecretDialog.svelte';
+import HelpButton from '#lib/help/HelpButton.svelte';
 import {
 	hasActiveFilters,
 	matchesFilters,
@@ -454,10 +455,15 @@ function openConsumers(object: ObjectMetadata) {
 			<div class="w-full">
 				<a href={data.filters.from} class="inline-flex min-h-11 items-center text-sm underline compact:min-h-9">← Consumers</a>
 			</div>
-			<h1 class="min-w-0 break-words">Secrets for {viewing}</h1>
-		{:else}
-			<h1>Secrets</h1>
 		{/if}
+		<div class="flex min-w-0 items-center gap-2">
+			{#if viewing}
+				<h1 class="min-w-0 break-words">Secrets for {viewing}</h1>
+			{:else}
+				<h1>Secrets</h1>
+			{/if}
+			<HelpButton />
+		</div>
 		<Dialog.Root bind:open={createOpen}>
 			<Dialog.Trigger class={buttonVariants({ variant: 'default' })}>
 				New secret
