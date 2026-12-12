@@ -17,7 +17,7 @@ import (
 func auditEntries(t *testing.T, f variantFixture) []hushhush.AuditLogEntry {
 	t.Helper()
 
-	rec := f.do(t, http.MethodGet, "/audit-log?object_id=release_token&limit=500", "", nil)
+	rec := f.do(t, http.MethodGet, "/audit-log?object_id=release_token&limit=500", issueToken(t, f.s), nil)
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 
 	var got []hushhush.AuditLogEntry

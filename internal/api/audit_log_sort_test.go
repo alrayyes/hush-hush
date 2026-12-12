@@ -30,9 +30,12 @@ func TestQueryAuditLogSortsByAColumnAndPagesWithACursor(t *testing.T) {
 	mux, s := newTestMux(t)
 	seedAuditObjects(t, "c", "a", "b", "a")(s)
 
+	token := issueToken(t, s)
 	ids := func(target string) []int64 {
 		rec := httptest.NewRecorder()
-		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
+		req := httptest.NewRequest(http.MethodGet, target, nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		mux.ServeHTTP(rec, req)
 		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 
 		var entries []hushhush.AuditLogEntry
@@ -59,6 +62,8 @@ func TestQueryAuditLogRefusesABadSortOrCursor(t *testing.T) {
 	mux, s := newTestMux(t)
 	seedAuditObjects(t, "a")(s)
 
+	token := issueToken(t, s)
+
 	for query, want := range map[string]string{
 		"sort=ip":                    "sort must be",
 		"cursor=0":                   "cursor must be",
@@ -67,7 +72,9 @@ func TestQueryAuditLogRefusesABadSortOrCursor(t *testing.T) {
 		"sort=object_id&cursor=9999": "cursor names no audit log entry",
 	} {
 		rec := httptest.NewRecorder()
-		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/audit-log?"+query, nil))
+		req := httptest.NewRequest(http.MethodGet, "/audit-log?"+query, nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		mux.ServeHTTP(rec, req)
 
 		require.Equal(t, http.StatusBadRequest, rec.Code, query)
 		require.Contains(t, rec.Body.String(), want, query)

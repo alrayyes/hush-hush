@@ -261,16 +261,16 @@ function actorLabel(value: string): string {
 }
 
 // The same query the table shows, as a copyable curl command. Built from
-// the applied filters only (undefined values dropped). GET /audit-log is
-// unauthenticated (api/openapi.yaml declares no security for it, inheriting
-// the document's `security: []`), so the command carries no auth header.
+// the applied filters only (undefined values dropped). GET /audit-log takes a
+// session or a write token, so the command reads the token from a variable
+// rather than ever holding one.
 const curlCommand = $derived.by(() => {
 	const params = new URLSearchParams();
 	for (const [key, value] of Object.entries(currentQuery(currentAfter))) {
 		if (value !== undefined) params.set(key, String(value));
 	}
 	const qs = params.toString();
-	return `curl -s "${page.url.origin}/audit-log${qs ? `?${qs}` : ''}" | jq`;
+	return `curl -s -H "Authorization: Bearer $HUSH_HUSH_TOKEN" "${page.url.origin}/audit-log${qs ? `?${qs}` : ''}" | jq`;
 });
 
 // Whether the curl copy button is showing its "Copied" state, and the

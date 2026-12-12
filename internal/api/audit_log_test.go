@@ -21,6 +21,7 @@ func TestQueryAuditLogReturnsAllEntriesOldestFirst(t *testing.T) {
 	require.NoError(t, s.RecordAuditLog(ctx, "b", "read", "", "203.0.113.2", "", ""))
 
 	req := httptest.NewRequest(http.MethodGet, "/audit-log", nil)
+	req.Header.Set("Authorization", "Bearer "+issueToken(t, s))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 
@@ -42,6 +43,7 @@ func TestQueryAuditLogFiltersByObjectID(t *testing.T) {
 	require.NoError(t, s.RecordAuditLog(ctx, "b", "create", "", "203.0.113.2", "", ""))
 
 	req := httptest.NewRequest(http.MethodGet, "/audit-log?object_id=a", nil)
+	req.Header.Set("Authorization", "Bearer "+issueToken(t, s))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 
@@ -54,9 +56,10 @@ func TestQueryAuditLogFiltersByObjectID(t *testing.T) {
 func TestQueryAuditLogMalformedFromIsRejected(t *testing.T) {
 	t.Parallel()
 
-	mux, _ := newTestMux(t)
+	mux, s := newTestMux(t)
 
 	req := httptest.NewRequest(http.MethodGet, "/audit-log?from=not-a-time", nil)
+	req.Header.Set("Authorization", "Bearer "+issueToken(t, s))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 
@@ -72,6 +75,7 @@ func TestQueryAuditLogLimitCapsResultCount(t *testing.T) {
 	require.NoError(t, s.RecordAuditLog(ctx, "b", "create", "", "203.0.113.2", "", ""))
 
 	req := httptest.NewRequest(http.MethodGet, "/audit-log?limit=1", nil)
+	req.Header.Set("Authorization", "Bearer "+issueToken(t, s))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 
@@ -90,6 +94,7 @@ func TestQueryAuditLogAfterAdvancesThePage(t *testing.T) {
 	require.NoError(t, s.RecordAuditLog(ctx, "b", "create", "", "203.0.113.2", "", ""))
 
 	first := httptest.NewRequest(http.MethodGet, "/audit-log?limit=1", nil)
+	first.Header.Set("Authorization", "Bearer "+issueToken(t, s))
 	firstRec := httptest.NewRecorder()
 	mux.ServeHTTP(firstRec, first)
 
@@ -98,6 +103,7 @@ func TestQueryAuditLogAfterAdvancesThePage(t *testing.T) {
 	require.Len(t, firstPage, 1)
 
 	second := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/audit-log?after=%d", firstPage[0].ID), nil)
+	second.Header.Set("Authorization", "Bearer "+issueToken(t, s))
 	secondRec := httptest.NewRecorder()
 	mux.ServeHTTP(secondRec, second)
 
@@ -117,6 +123,7 @@ func TestQueryAuditLogOrderDescReturnsTheNewestEntriesFirst(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/audit-log?object_id=x&order=desc&limit=3", nil)
+	req.Header.Set("Authorization", "Bearer "+issueToken(t, s))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 
@@ -139,6 +146,7 @@ func TestQueryAuditLogOrderAscIsTheDefaultSpelledOut(t *testing.T) {
 	require.NoError(t, s.RecordAuditLog(ctx, "b", "create", "", "203.0.113.2", "", ""))
 
 	req := httptest.NewRequest(http.MethodGet, "/audit-log?order=asc", nil)
+	req.Header.Set("Authorization", "Bearer "+issueToken(t, s))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 
@@ -150,9 +158,10 @@ func TestQueryAuditLogOrderAscIsTheDefaultSpelledOut(t *testing.T) {
 func TestQueryAuditLogInvalidOrderIsRejected(t *testing.T) {
 	t.Parallel()
 
-	mux, _ := newTestMux(t)
+	mux, s := newTestMux(t)
 
 	req := httptest.NewRequest(http.MethodGet, "/audit-log?order=sideways", nil)
+	req.Header.Set("Authorization", "Bearer "+issueToken(t, s))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 
@@ -162,9 +171,10 @@ func TestQueryAuditLogInvalidOrderIsRejected(t *testing.T) {
 func TestQueryAuditLogMalformedAfterIsRejected(t *testing.T) {
 	t.Parallel()
 
-	mux, _ := newTestMux(t)
+	mux, s := newTestMux(t)
 
 	req := httptest.NewRequest(http.MethodGet, "/audit-log?after=not-a-number", nil)
+	req.Header.Set("Authorization", "Bearer "+issueToken(t, s))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 
@@ -174,9 +184,10 @@ func TestQueryAuditLogMalformedAfterIsRejected(t *testing.T) {
 func TestQueryAuditLogLimitOutOfRangeIsRejected(t *testing.T) {
 	t.Parallel()
 
-	mux, _ := newTestMux(t)
+	mux, s := newTestMux(t)
 
 	req := httptest.NewRequest(http.MethodGet, "/audit-log?limit=501", nil)
+	req.Header.Set("Authorization", "Bearer "+issueToken(t, s))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 
@@ -192,6 +203,7 @@ func TestQueryAuditLogFilterOptionsReturnsDistinctValues(t *testing.T) {
 	require.NoError(t, s.RecordAuditLog(ctx, "a", "update", "homelab/vps-docker", "203.0.113.2", "session", "admin"))
 
 	req := httptest.NewRequest(http.MethodGet, "/audit-log/filter-options", nil)
+	req.Header.Set("Authorization", "Bearer "+issueToken(t, s))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 
@@ -210,9 +222,10 @@ func TestQueryAuditLogFilterOptionsReturnsDistinctValues(t *testing.T) {
 func TestQueryAuditLogFilterOptionsOnAFreshLogReturnsEmptyArrays(t *testing.T) {
 	t.Parallel()
 
-	mux, _ := newTestMux(t)
+	mux, s := newTestMux(t)
 
 	req := httptest.NewRequest(http.MethodGet, "/audit-log/filter-options", nil)
+	req.Header.Set("Authorization", "Bearer "+issueToken(t, s))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 
@@ -229,6 +242,7 @@ func TestQueryAuditLogWithActorNoneMatchesUnauthenticatedReads(t *testing.T) {
 	require.NoError(t, s.RecordAuditLog(ctx, "b", "create", "", "203.0.113.2", "session", "admin"))
 
 	req := httptest.NewRequest(http.MethodGet, "/audit-log?actor=none", nil)
+	req.Header.Set("Authorization", "Bearer "+issueToken(t, s))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 
@@ -247,9 +261,12 @@ func TestQueryAuditLogBeforePagesNewestFirstPastTheFirstPage(t *testing.T) {
 		require.NoError(t, s.RecordAuditLog(ctx, "x", "read", "", "203.0.113.1", "", ""))
 	}
 
+	token := issueToken(t, s)
 	ids := func(target string) []int64 {
 		rec := httptest.NewRecorder()
-		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
+		req := httptest.NewRequest(http.MethodGet, target, nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		mux.ServeHTTP(rec, req)
 		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 
 		var entries []hushhush.AuditLogEntry
@@ -272,10 +289,11 @@ func TestQueryAuditLogBeforePagesNewestFirstPastTheFirstPage(t *testing.T) {
 func TestQueryAuditLogMalformedBeforeIsRejected(t *testing.T) {
 	t.Parallel()
 
-	mux, _ := newTestMux(t)
+	mux, s := newTestMux(t)
 
 	for _, before := range []string{"0", "-1", "not-a-number"} {
 		req := httptest.NewRequest(http.MethodGet, "/audit-log?before="+before, nil)
+		req.Header.Set("Authorization", "Bearer "+issueToken(t, s))
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, req)
 
