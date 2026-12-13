@@ -14,6 +14,9 @@ describe('a page load whose sign-in check fails', () => {
 		const fetch = vi.fn();
 		vi.stubGlobal('fetch', fetch);
 		const signedOut = new Error('signed out');
+		// A tracked wait reruns the load when Log out rechecks the session.
+		let untracked = false;
+		let waitedUntracked: boolean | undefined;
 
 		await expect(
 			Promise.resolve(
@@ -23,12 +26,21 @@ describe('a page load whose sign-in check fails', () => {
 					params: { slug: 'x' },
 					url: new URL('http://localhost/'),
 					parent: async () => {
+						waitedUntracked = untracked;
 						throw signedOut;
 					},
-					untrack: <T>(fn: () => T) => fn(),
+					untrack: <T>(fn: () => T) => {
+						untracked = true;
+						try {
+							return fn();
+						} finally {
+							untracked = false;
+						}
+					},
 				} as never),
 			),
 		).rejects.toBe(signedOut);
 		expect(fetch).not.toHaveBeenCalled();
+		expect(waitedUntracked).toBe(true);
 	});
 });
