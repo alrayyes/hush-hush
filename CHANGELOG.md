@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.7.0](https://github.com/alrayyes/hush-hush/compare/v4.6.1...v4.7.0) (2026-12-13)
+
+
+### Features
+
+* **web:** apply secrets filters as they change ([#1323](https://github.com/alrayyes/hush-hush/issues/1323)) ([c76818b](https://github.com/alrayyes/hush-hush/commit/c76818ba811bb5bc22748029eec31cc9c0a83a0e))
+
 ## [4.6.1](https://github.com/alrayyes/hush-hush/compare/v4.6.0...v4.6.1) (2026-12-13)
 
 
