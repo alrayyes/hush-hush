@@ -8,11 +8,10 @@ import type { LayoutLoad } from './$types';
 // itself lives outside this group (a sibling of it, not a child), so it
 // never runs this check and can't redirect-loop against itself.
 //
-// Throwing redirect() here - rather than in each page's own load, or in
-// the page component after it mounts - is what stops a child page's load
-// (and its own fetch calls) from ever running at all: SvelteKit aborts
-// the whole navigation the moment an ancestor load throws one. That's
-// the mechanism "no secret or token data is fetched" actually relies on.
+// SvelteKit runs this load and the page's own side by side, so the redirect
+// alone doesn't stop the page's requests. Each page load under this group
+// starts with `await parent()`, which waits for this check and takes its
+// redirect, so "no secret or token data is fetched" holds (#1316).
 export const load: LayoutLoad = async () => {
 	const authenticated = await checkSession();
 
