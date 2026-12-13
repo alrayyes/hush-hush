@@ -110,7 +110,11 @@ test('loading page 2 shows the second page', async () => {
 		.toMatch(/Showing 21–21 of 21/);
 });
 
-test('searching from page 2 goes back to page 1, replacing the history entry', async () => {
+const replaced = { replace: true, reset: false };
+
+// alrayyes/hush-hush#1247: the text and tag filters live in the address too,
+// so a reload keeps them.
+test('searching from page 2 puts the text in the address, from page 1', async () => {
 	router.url = new URL('http://localhost/?page=2');
 	const screen = await render(Overview, { data });
 
@@ -119,27 +123,129 @@ test('searching from page 2 goes back to page 1, replacing the history entry', a
 		.fill('paging_');
 
 	await vi.waitFor(() =>
-		expect(router.goto).toHaveBeenCalledWith('/', {
-			replace: true,
-			reset: false,
-		}),
+		expect(router.goto).toHaveBeenLastCalledWith('/?q=paging_', replaced),
 	);
 });
 
-test('searching from page 1 goes nowhere', async () => {
+test('a text filter in the address is applied and shown', async () => {
+	router.url = new URL('http://localhost/?q=paging_03');
 	const screen = await render(Overview, { data });
-
-	await screen
-		.getByRole('searchbox', { name: 'Filter secrets' })
-		.fill('paging_');
 
 	await expect
 		.element(screen.getByRole('searchbox', { name: 'Filter secrets' }))
-		.toHaveValue('paging_');
+		.toHaveValue('paging_03');
+	expect(cards(screen).elements()).toHaveLength(1);
 	expect(router.goto).not.toHaveBeenCalled();
 });
 
-test('picking a tag from page 2 goes back to page 1', async () => {
+test('a tag in the address presses its pill and opens the filters', async () => {
+	router.url = new URL('http://localhost/?tag=backup');
+	const screen = await render(Overview, { data: tagData });
+
+	await expect
+		.element(pill(screen, 'backup (1)'))
+		.toHaveAttribute('aria-pressed', 'true');
+	await expect
+		.element(screen.getByRole('button', { name: /^Filters/ }))
+		.toHaveAttribute('aria-expanded', 'true');
+	expect(cards(screen).elements()).toHaveLength(1);
+});
+
+test('the pager and sort keep the text and tag', async () => {
+	router.url = new URL('http://localhost/?q=paging&tag=x');
+	const screen = await render(Overview, { data });
+
+	await expect
+		.element(screen.getByRole('link', { name: 'Page 2' }))
+		.toHaveAttribute('href', '/?q=paging&tag=x&page=2');
+	await screen
+		.getByRole('columnheader', { name: 'Id', exact: true })
+		.getByRole('button')
+		.click();
+	expect(router.goto).toHaveBeenLastCalledWith(
+		'/?q=paging&tag=x&sort=id',
+		replaced,
+	);
+});
+
+test('there is no Apply button', async () => {
+	const screen = await render(Overview, { data: tagData });
+	await screen.getByRole('button', { name: /^Filters/ }).click();
+
+	await expect.element(screen.getByLabelText('Updated since')).toBeVisible();
+	expect(
+		screen.getByRole('button', { name: 'Apply filters' }).query(),
+	).toBeNull();
+});
+
+test.each([
+	['Created since', '/?created_since=2025-01-02'],
+	['Updated since', '/?updated_since=2025-01-02'],
+])('choosing %s applies at once', async (label, href) => {
+	const screen = await render(Overview, { data: tagData });
+	await screen.getByRole('button', { name: /^Filters/ }).click();
+
+	await screen.getByLabelText(label).fill('2025-01-02');
+
+	await vi.waitFor(() =>
+		expect(router.goto).toHaveBeenLastCalledWith(href, replaced),
+	);
+});
+
+test('typing builds on a change that is still loading', async () => {
+	router.navigating.to = {
+		url: new URL('http://localhost/?used_by=ci&sort=id'),
+	};
+	const screen = await render(Overview, { data });
+
+	await screen.getByRole('searchbox', { name: 'Filter secrets' }).fill('x');
+
+	await vi.waitFor(() =>
+		expect(router.goto).toHaveBeenLastCalledWith(
+			'/?used_by=ci&q=x&sort=id',
+			replaced,
+		),
+	);
+});
+
+// Typing a year reports 0002, 0020 and 0202 on the way to 2025.
+test('a date with a half typed year waits', async () => {
+	const screen = await render(Overview, { data: tagData });
+	await screen.getByRole('button', { name: /^Filters/ }).click();
+
+	await screen.getByLabelText('Updated since').fill('0202-01-02');
+
+	expect(router.goto).not.toHaveBeenCalled();
+});
+
+test('choosing a creator applies at once', async () => {
+	const screen = await render(Overview, { data: tagData });
+	await screen.getByRole('button', { name: /^Filters/ }).click();
+
+	await screen.getByLabelText('Created by').selectOptions('admin');
+
+	await vi.waitFor(() =>
+		expect(router.goto).toHaveBeenLastCalledWith(
+			'/?created_by=admin',
+			replaced,
+		),
+	);
+});
+
+test('adding a consumer applies at once', async () => {
+	const screen = await render(Overview, { data: tagData });
+	await screen.getByRole('button', { name: /^Filters/ }).click();
+
+	const box = screen.getByRole('combobox', { name: 'Used by any of' });
+	await box.fill('acme');
+	await screen.getByRole('option', { name: 'Add "acme"' }).click();
+
+	await vi.waitFor(() =>
+		expect(router.goto).toHaveBeenLastCalledWith('/?used_by=acme', replaced),
+	);
+});
+
+test('picking a tag from page 2 puts it in the address, from page 1', async () => {
 	router.url = new URL('http://localhost/?page=2');
 	const tagged = {
 		...data,
@@ -153,7 +259,7 @@ test('picking a tag from page 2 goes back to page 1', async () => {
 		.click();
 
 	await vi.waitFor(() =>
-		expect(router.goto).toHaveBeenCalledWith('/', {
+		expect(router.goto).toHaveBeenCalledWith('/?tag=paging', {
 			replace: true,
 			reset: false,
 		}),
@@ -1018,18 +1124,18 @@ test('picking a page size keeps the order', async () => {
 	);
 });
 
-test.each([
-	['Apply filters', '/?used_by=ci&sort=id&order=desc'],
-	['Clear filters', '/?sort=id&order=desc'],
-])('%s keeps the order', async (button, href) => {
+test('Clear filters keeps the order', async () => {
 	router.url = new URL('http://localhost/?used_by=ci&sort=id&order=desc');
 	const screen = await render(Overview, {
 		data: { ...data, filters: { usedBy: ['ci'] } },
 	});
 
-	await screen.getByRole('button', { name: button }).first().click();
+	await screen.getByRole('button', { name: 'Clear filters' }).first().click();
 
-	expect(router.goto).toHaveBeenCalledWith(href, { reset: false });
+	expect(router.goto).toHaveBeenCalledWith('/?sort=id&order=desc', {
+		replace: true,
+		reset: false,
+	});
 });
 
 // Applying filters reads the list again, and the page keeps the old address
@@ -1146,7 +1252,10 @@ test('each filter is a chip beside the count, and Clear all resets every one', a
 	await screen.getByRole('button', { name: 'Clear all' }).click();
 
 	await expect.element(search).toHaveValue('');
-	expect(router.goto).toHaveBeenLastCalledWith('/', { reset: false });
+	expect(router.goto).toHaveBeenLastCalledWith('/', {
+		replace: true,
+		reset: false,
+	});
 });
 
 test('removing a chip takes only that filter off', async () => {
@@ -1162,7 +1271,7 @@ test('removing a chip takes only that filter off', async () => {
 
 	expect(router.goto).toHaveBeenLastCalledWith(
 		'/?used_by=b&created_since=2025-01-01',
-		{ reset: false },
+		{ replace: true, reset: false },
 	);
 });
 
@@ -1177,8 +1286,8 @@ test('the search field has its own clear button', async () => {
 	await expect.element(search).toHaveFocus();
 });
 
-// The text filter is local state, so clearing it from page 2 also resets the
-// page. That reset mustn't navigate back to the filters being cleared.
+// Clearing everything is one navigation: the emptied search box mustn't send a
+// second one carrying the filters being cleared.
 test('Clear all from page 2 drops the URL filters too', async () => {
 	router.url = new URL('http://localhost/?page=2&used_by=acme%2Fweb');
 	const screen = await render(Overview, {
@@ -1288,14 +1397,16 @@ test('a plain used_by address is still the Secrets page', async () => {
 		.toHaveAttribute('aria-expanded', 'true');
 });
 
-test('Apply keeps the consumer view while its consumer is the one filtered', async () => {
+test('changing a filter keeps the consumer view while its consumer is the one filtered', async () => {
 	const screen = await render(Overview, { data: consumerView });
-
 	await screen.getByRole('button', { name: /^Filters/ }).click();
-	await screen.getByRole('button', { name: 'Apply filters' }).click();
 
-	expect(router.goto.mock.calls.at(-1)?.[0]).toBe(
-		'/?used_by=acme%2Fweb&from=%2Fconsumers%3Fq%3Dacme%26sort%3Dtokens',
+	await screen.getByLabelText('Updated since').fill('2025-01-02');
+
+	await vi.waitFor(() =>
+		expect(router.goto.mock.calls.at(-1)?.[0]).toBe(
+			'/?used_by=acme%2Fweb&updated_since=2025-01-02&from=%2Fconsumers%3Fq%3Dacme%26sort%3Dtokens',
+		),
 	);
 });
 
