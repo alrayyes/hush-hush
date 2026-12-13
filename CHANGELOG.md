@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.6.1](https://github.com/alrayyes/hush-hush/compare/v4.6.0...v4.6.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **web:** ask for nothing until the sign-in check passes ([#1319](https://github.com/alrayyes/hush-hush/issues/1319)) ([822e469](https://github.com/alrayyes/hush-hush/commit/822e46958943c5fd877f9557404ce927372eb3a7))
+
 ## [4.6.0](https://github.com/alrayyes/hush-hush/compare/v4.5.0...v4.6.0) (2026-12-12)
 
 
