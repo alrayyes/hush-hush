@@ -192,6 +192,22 @@ test.each([
 	);
 });
 
+test('typing builds on a change that is still loading', async () => {
+	router.navigating.to = {
+		url: new URL('http://localhost/?used_by=ci&sort=id'),
+	};
+	const screen = await render(Overview, { data });
+
+	await screen.getByRole('searchbox', { name: 'Filter secrets' }).fill('x');
+
+	await vi.waitFor(() =>
+		expect(router.goto).toHaveBeenLastCalledWith(
+			'/?used_by=ci&q=x&sort=id',
+			replaced,
+		),
+	);
+});
+
 // Typing a year reports 0002, 0020 and 0202 on the way to 2025.
 test('a date with a half typed year waits', async () => {
 	const screen = await render(Overview, { data: tagData });
@@ -244,6 +260,8 @@ test('picking a tag from page 2 puts it in the address, from page 1', async () =
 
 	await vi.waitFor(() =>
 		expect(router.goto).toHaveBeenCalledWith('/?tag=paging', {
+			replace: true,
+			replace: true,
 			replace: true,
 			reset: false,
 		}),
@@ -1117,6 +1135,7 @@ test('Clear filters keeps the order', async () => {
 	await screen.getByRole('button', { name: 'Clear filters' }).first().click();
 
 	expect(router.goto).toHaveBeenCalledWith('/?sort=id&order=desc', {
+		replace: true,
 		reset: false,
 	});
 });
@@ -1235,7 +1254,10 @@ test('each filter is a chip beside the count, and Clear all resets every one', a
 	await screen.getByRole('button', { name: 'Clear all' }).click();
 
 	await expect.element(search).toHaveValue('');
-	expect(router.goto).toHaveBeenLastCalledWith('/', { reset: false });
+	expect(router.goto).toHaveBeenLastCalledWith('/', {
+		replace: true,
+		reset: false,
+	});
 });
 
 test('removing a chip takes only that filter off', async () => {
@@ -1251,7 +1273,7 @@ test('removing a chip takes only that filter off', async () => {
 
 	expect(router.goto).toHaveBeenLastCalledWith(
 		'/?used_by=b&created_since=2025-01-01',
-		{ reset: false },
+		{ replace: true, reset: false },
 	);
 });
 

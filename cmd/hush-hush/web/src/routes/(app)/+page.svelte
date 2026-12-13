@@ -266,7 +266,7 @@ function clearFilters() {
 	selectedTag = null;
 	const none = { query: '', tag: null };
 	const href = searchFor({ usedBy: [] }, 1, pageSize, sort, none);
-	void goto(href, { reset: false });
+	void goto(href, { replace: true, reset: false });
 }
 
 // The filters as chips beside the count, each removable on its own.
@@ -282,7 +282,7 @@ function removeFilter(change: (from: ObjectFilters) => Partial<ObjectFilters>) {
 	filterCreatedBy = next.createdBy ?? '';
 	filterCreatedSince = next.createdSince ?? '';
 	filterUpdatedSince = next.updatedSince ?? '';
-	void goto(searchFor(next, 1, pageSize), { reset: false });
+	void goto(searchFor(next, 1, pageSize), { replace: true, reset: false });
 }
 
 const chips = $derived.by(() => {

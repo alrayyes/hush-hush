@@ -807,8 +807,13 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	await page.waitForURL('/?q=mattermost');
 	await page.reload();
 	await expect(search).toHaveValue('mattermost');
-	await search.fill('');
+	// The box follows the address, not only what was typed into it.
+	await page
+		.getByRole('link', { name: 'Secrets', exact: true })
+		.first()
+		.click();
 	await page.waitForURL('/');
+	await expect(search).toHaveValue('');
 	if ((await filtersToggle.getAttribute('aria-expanded')) !== 'true') {
 		await filtersToggle.click();
 	}
