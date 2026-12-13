@@ -28,6 +28,7 @@ let {
 	id,
 	max,
 	showKeyStatus = true,
+	inputClass,
 }: {
 	value: string[];
 	entries?: ConsumerEntry[];
@@ -38,6 +39,8 @@ let {
 	// unrelated to encryption (the consumer-token create form, which
 	// only needs a consumer *name*, not its public key).
 	showKeyStatus?: boolean;
+	// Classes for the text field, to line it up with its neighbours.
+	inputClass?: string;
 } = $props();
 
 let query = $state('');
@@ -159,7 +162,7 @@ function onKeydown(event: KeyboardEvent) {
 			bind:ref={input}
 			{id}
 			type="text"
-			class="w-full"
+			class={['w-full', inputClass]}
 			role="combobox"
 			aria-expanded={open && options.length > 0}
 			aria-controls={listboxId}

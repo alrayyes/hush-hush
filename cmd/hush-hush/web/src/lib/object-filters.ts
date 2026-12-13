@@ -3,8 +3,10 @@ import { actorName } from './attribution';
 import { SECRETS_SIZES } from './pageSize';
 import { type Sort, type SortValue, withSort } from './table-sort';
 
-// The secrets overview's filters that live in the URL, so a filtered view
-// survives a reload and can be shared. Text and tag stay local state.
+// The secrets overview's filters live in the URL, so a filtered view survives
+// a reload and can be shared. These are the ones the list is read by; the text
+// and tag (Narrowing, below) only narrow what was read, and are parsed apart so
+// that typing doesn't fetch the list again.
 // usedBy asks the API (GET /objects?used_by=, one call per consumer, any of
 // them matches); the rest filter the loaded list, since GET /objects has no
 // query for them and returns every object.
@@ -48,6 +50,14 @@ export function parseObjectFilters(
 	return filters;
 }
 
+export type Narrowing = { query: string; tag: string | null };
+
+export function parseNarrowing(
+	params: Pick<URLSearchParams, 'get'>,
+): Narrowing {
+	return { query: params.get('q') ?? '', tag: params.get('tag') || null };
+}
+
 // parsePage reads ?page= from the URL. Anything that isn't a whole number from
 // 1 up is the first page; a page past the end is clamped where it is shown.
 export function parsePage(params: Pick<URLSearchParams, 'get'>): number {
@@ -83,6 +93,7 @@ export function objectFiltersToSearch(
 	page = 1,
 	size: number = SECRETS_SIZES[0],
 	sort?: Sort<ObjectColumn>,
+	narrowing?: Narrowing,
 ): string {
 	let params = new URLSearchParams();
 
@@ -93,6 +104,8 @@ export function objectFiltersToSearch(
 	if (filters.from && filters.usedBy.length === 1) {
 		params.set('from', filters.from);
 	}
+	if (narrowing?.query) params.set('q', narrowing.query);
+	if (narrowing?.tag) params.set('tag', narrowing.tag);
 
 	if (page > 1) params.set('page', String(page));
 	if (size !== SECRETS_SIZES[0]) params.set('size', String(size));

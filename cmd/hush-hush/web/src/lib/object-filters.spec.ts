@@ -4,6 +4,7 @@ import {
 	hasActiveFilters,
 	matchesFilters,
 	objectFiltersToSearch,
+	parseNarrowing,
 	parseObjectFilters,
 	parsePage,
 	unionObjects,
@@ -222,4 +223,22 @@ describe('the consumer view', () => {
 			expect(parseObjectFilters(params).from).toBeUndefined();
 		},
 	);
+});
+
+it('the text and tag filters ride in the address', () => {
+	const narrowing = { query: 'web hook', tag: 'prod' };
+	const search = objectFiltersToSearch(
+		{ usedBy: [] },
+		1,
+		20,
+		undefined,
+		narrowing,
+	);
+
+	expect(search).toBe('?q=web+hook&tag=prod');
+	expect(parseNarrowing(new URLSearchParams(search))).toEqual(narrowing);
+	expect(parseNarrowing(new URLSearchParams(''))).toEqual({
+		query: '',
+		tag: null,
+	});
 });

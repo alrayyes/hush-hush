@@ -784,10 +784,35 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		page.getByRole('cell', { name: /^mattermost_deploy_webhook/ }),
 	).toBeVisible();
 
-	// The form writes the same parameters, and survives a reload.
-	await page.getByText('Filters', { exact: true }).click();
+	// The form writes the same parameters as soon as it changes, and they
+	// survive a reload. Clearing may have left the panel open.
+	const filtersToggle = page.getByRole('button', { name: /^Filters/ });
+	if ((await filtersToggle.getAttribute('aria-expanded')) !== 'true') {
+		await filtersToggle.click();
+	}
+	const search = page.getByRole('searchbox', { name: 'Filter secrets' });
+	const height = async (control: Locator) =>
+		(await control.boundingBox())?.height;
+	for (const control of [
+		page.getByRole('combobox', { name: 'Used by any of' }),
+		page.getByLabel('Created by'),
+		page.getByLabel('Created since', { exact: true }),
+		page.getByLabel('Updated since', { exact: true }),
+		filtersToggle,
+		page.getByRole('button', { name: 'Clear filters' }).first(),
+	]) {
+		expect(await height(control)).toBe(await height(search));
+	}
+	await search.fill('mattermost');
+	await page.waitForURL('/?q=mattermost');
+	await page.reload();
+	await expect(search).toHaveValue('mattermost');
+	await search.fill('');
+	await page.waitForURL('/');
+	if ((await filtersToggle.getAttribute('aria-expanded')) !== 'true') {
+		await filtersToggle.click();
+	}
 	await page.getByLabel('Updated since', { exact: true }).fill('2999-01-01');
-	await page.getByRole('button', { name: 'Apply filters' }).click();
 	await page.waitForURL('/?updated_since=2999-01-01');
 	await expect(page.getByText('No secrets match these filters.')).toBeVisible();
 	const filtersResults = await new AxeBuilder({ page })

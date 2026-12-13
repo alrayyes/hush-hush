@@ -30,11 +30,13 @@ import HelpButton from '#lib/help/HelpButton.svelte';
 import {
 	hasActiveFilters,
 	matchesFilters,
+	type Narrowing,
 	OBJECT_COLUMNS,
 	OBJECT_SORT_VALUES,
 	type ObjectColumn,
 	type ObjectFilters,
 	objectFiltersToSearch,
+	parseNarrowing,
 	parseObjectFilters,
 	parsePage,
 } from '#lib/object-filters.js';
@@ -60,8 +62,10 @@ function apiErrorMessage(err: unknown, fallback: string): string {
 	return err instanceof ApiError ? err.message : fallback;
 }
 
-let query = $state('');
-let selectedTag: string | null = $state(null);
+// Writable: they take what the reader does at once, and follow the address
+// whenever it changes.
+let query = $derived(parseNarrowing(page.url.searchParams).query);
+let selectedTag = $derived(parseNarrowing(page.url.searchParams).tag);
 // A pressed pill is ticked and outlined, not filled like New secret (#1248).
 const pillClass =
 	'min-h-11 compact:min-h-9 rounded-full aria-pressed:border-accent aria-pressed:bg-border-subtle';
@@ -117,21 +121,36 @@ function searchFor(
 	n: number,
 	size: number,
 	order: Sort<ObjectColumn> | undefined = sort,
+	narrowing: Narrowing = { query, tag: selectedTag },
 ): string {
-	return `/${objectFiltersToSearch(filters, n, size, order)}`;
+	return `/${objectFiltersToSearch(filters, n, size, order, narrowing)}`;
 }
 
-// A new order starts at its first page, and replaces the history entry. Applying
-// filters reads the list again, so a press counts from the address that's on its
-// way, if it's still this page's.
-function sortBy(column: ObjectColumn) {
+// current is what the next address starts from: the one still loading, if it's
+// this page's, or what's on screen.
+function current() {
 	const to = navigating.to?.url;
 	const pending =
 		to?.pathname === page.url.pathname ? to.searchParams : undefined;
-	const filters = pending ? parseObjectFilters(pending) : data.filters;
-	const size = pending ? parsePageSize(pending, SECRETS_SIZES) : pageSize;
-	const from = pending ? parseSort(pending, OBJECT_COLUMNS) : sort;
-	const href = searchFor(filters, 1, size, nextSort(from, column));
+
+	return {
+		filters: pending ? parseObjectFilters(pending) : data.filters,
+		size: pending ? parsePageSize(pending, SECRETS_SIZES) : pageSize,
+		sort: pending ? parseSort(pending, OBJECT_COLUMNS) : sort,
+		narrowing: pending ? parseNarrowing(pending) : { query, tag: selectedTag },
+	};
+}
+
+// A new order starts at its first page, and replaces the history entry.
+function sortBy(column: ObjectColumn) {
+	const from = current();
+	const href = searchFor(
+		from.filters,
+		1,
+		from.size,
+		nextSort(from.sort, column),
+		from.narrowing,
+	);
 	void goto(href, { replace: true, reset: false });
 }
 
@@ -139,28 +158,23 @@ function pageHref(n: number): string {
 	return searchFor(data.filters, n, pageSize);
 }
 
-// The text and tag filters are local state, not URL: narrowing the list sends
-// the reader back to page 1, so they never land on a page that no longer
-// exists. The first run is the page loading, which must keep ?page=.
-let narrowed = untrack(() => ({ query, tag: activeTag }));
-$effect(() => {
-	const next = { query, tag: activeTag };
-	if (next.query === narrowed.query && next.tag === narrowed.tag) return;
-	narrowed = next;
-	untrack(() => {
-		if (currentPage > 1) {
-			void goto(pageHref(1), { replace: true, reset: false });
-		}
-	});
-});
+// A new text or tag filter starts at page 1, so the reader never lands on a
+// page that no longer exists.
+function narrow(change: Partial<Narrowing>) {
+	const from = current();
+	const next = { ...from.narrowing, ...change };
+	query = next.query;
+	selectedTag = next.tag;
+	const href = searchFor(from.filters, 1, from.size, from.sort, next);
+	void goto(href, { replace: true, reset: false });
+}
 
-// The filter form, seeded once from the URL's filters. Apply writes them
-// back to the URL, which reloads the list; the URL, not this state, is what
-// survives a reload.
-let filterUsedBy: string[] = $state(untrack(() => [...data.filters.usedBy]));
-let filterCreatedBy = $state(untrack(() => data.filters.createdBy ?? ''));
-let filterCreatedSince = $state(untrack(() => data.filters.createdSince ?? ''));
-let filterUpdatedSince = $state(untrack(() => data.filters.updatedSince ?? ''));
+// The filter form. Each change is written to the URL at once, which reads the
+// list again; the URL, not this state, is what survives a reload.
+let filterUsedBy: string[] = $derived([...data.filters.usedBy]);
+let filterCreatedBy = $derived(data.filters.createdBy ?? '');
+let filterCreatedSince = $derived(data.filters.createdSince ?? '');
+let filterUpdatedSince = $derived(data.filters.updatedSince ?? '');
 const creators = $derived(
 	[
 		...new Set([
@@ -180,8 +194,11 @@ const viewing = $derived(
 );
 
 // The Filters panel starts open on an address that filters, except a consumer's
-// view, and after that opens and closes with its button.
-let filtersOpen = $derived(filtersActive && !viewing);
+// view, and after that only its button moves it: a filter changed inside it
+// mustn't close it.
+let filtersOpen = $state(
+	untrack(() => (filtersActive || selectedTag !== null) && !viewing),
+);
 let filterPanel: HTMLElement | undefined = $state();
 // What the button counts: each filter from the address, and the picked tag.
 const filterCount = $derived(
@@ -212,8 +229,13 @@ async function toggleFilters() {
 	}
 }
 
-function applyFilters(event: SubmitEvent) {
-	event.preventDefault();
+// Typing a year reports each digit as a date of its own, 0002 before 2025:
+// those wait, so a reload can't overwrite what's still being typed.
+function applyDate(value: string) {
+	if (value === '' || value >= '1000') applyFilters();
+}
+
+function applyFilters() {
 	const next: ObjectFilters = { usedBy: filterUsedBy };
 	if (filterCreatedBy) next.createdBy = filterCreatedBy;
 	if (filterCreatedSince) next.createdSince = filterCreatedSince;
@@ -222,7 +244,9 @@ function applyFilters(event: SubmitEvent) {
 	if (data.filters.from && next.usedBy.join('\n') === viewing) {
 		next.from = data.filters.from;
 	}
-	void goto(searchFor(next, 1, pageSize), { reset: false });
+	const from = current();
+	const href = searchFor(next, 1, from.size, from.sort);
+	void goto(href, { replace: true, reset: false });
 }
 
 // A new size starts again at page 1, keeping the filters. It doesn't fetch the
@@ -240,10 +264,9 @@ function clearFilters() {
 	filterUpdatedSince = '';
 	query = '';
 	selectedTag = null;
-	// Already handled: this goes to page 1 itself, and the narrowing effect
-	// would send it back to the filters being cleared.
-	narrowed = { query: '', tag: null };
-	void goto(searchFor({ usedBy: [] }, 1, pageSize), { reset: false });
+	const none = { query: '', tag: null };
+	const href = searchFor({ usedBy: [] }, 1, pageSize, sort, none);
+	void goto(href, { reset: false });
 }
 
 // The filters as chips beside the count, each removable on its own.
@@ -293,12 +316,12 @@ const chips = $derived.by(() => {
 			removeFilter(() => ({ updatedSince: undefined })),
 		);
 	}
-	if (activeTag) add('tag', activeTag, () => (selectedTag = null));
+	if (activeTag) add('tag', activeTag, () => narrow({ tag: null }));
 	if (query) {
 		list.push({
 			label: `\u201c${query}\u201d`,
 			remove: 'Remove text filter',
-			onremove: () => (query = ''),
+			onremove: () => narrow({ query: '' }),
 		});
 	}
 
@@ -576,7 +599,7 @@ function openConsumers(object: ObjectMetadata) {
 			wrapperClass="min-w-0 flex-1"
 			aria-label="Filter secrets"
 			placeholder="Filter by id or description"
-			bind:value={query}
+			bind:value={() => query, (value) => narrow({ query: value })}
 		/>
 		<Button
 			type="button"
@@ -604,7 +627,7 @@ function openConsumers(object: ObjectMetadata) {
 					class={pillClass}
 					variant="outline"
 					aria-pressed={activeTag === null}
-					onclick={() => (selectedTag = null)}
+					onclick={() => narrow({ tag: null })}
 				>
 					{#if activeTag === null}<CheckIcon aria-hidden="true" data-testid="tag-tick" />{/if}
 					All ({data.objects.length})
@@ -617,7 +640,7 @@ function openConsumers(object: ObjectMetadata) {
 						class={pillClass}
 						variant="outline"
 						aria-pressed={pressed}
-						onclick={() => (selectedTag = pill.tag)}
+						onclick={() => narrow({ tag: pill.tag })}
 					>
 						{#if pressed}<CheckIcon aria-hidden="true" data-testid="tag-tick" />{/if}
 						<TagDot tag={pill.tag} />
@@ -628,18 +651,29 @@ function openConsumers(object: ObjectMetadata) {
 		{/if}
 
 		{#if filtersOpen}
-			<form class="mt-3 space-y-4 rounded-lg border border-border p-3" onsubmit={applyFilters}>
+			<div class="mt-3 space-y-4 rounded-lg border border-border p-3">
 				<div class="space-y-1">
 					<Label for="filter-used-by">Used by any of</Label>
-					<ConsumerCombobox id="filter-used-by" bind:value={filterUsedBy} />
+					<ConsumerCombobox
+						id="filter-used-by"
+						inputClass="h-11 compact:h-9"
+						bind:value={
+							() => filterUsedBy,
+							(names) => {
+								filterUsedBy = names;
+								applyFilters();
+							}
+						}
+					/>
 				</div>
 				<div class="grid gap-4 md:grid-cols-3">
 					<div class="space-y-1">
 						<Label for="filter-created-by">Created by</Label>
 						<select
 							id="filter-created-by"
-							class="h-9 w-full cursor-pointer rounded-md border border-input bg-background px-3 text-sm"
+							class="h-11 compact:h-9 w-full cursor-pointer rounded-lg border border-input bg-background px-3 text-sm"
 							bind:value={filterCreatedBy}
+							onchange={applyFilters}
 						>
 							<option value="">Anyone</option>
 							{#each creators as creator (creator)}
@@ -649,20 +683,19 @@ function openConsumers(object: ObjectMetadata) {
 					</div>
 					<div class="space-y-1">
 						<Label for="filter-created-since">Created since</Label>
-						<Input id="filter-created-since" type="date" class="w-full" bind:value={filterCreatedSince} />
+						<Input id="filter-created-since" type="date" class="h-11 compact:h-9 w-full" bind:value={filterCreatedSince} onchange={(event) => applyDate(event.currentTarget.value)} />
 					</div>
 					<div class="space-y-1">
 						<Label for="filter-updated-since">Updated since</Label>
-						<Input id="filter-updated-since" type="date" class="w-full" bind:value={filterUpdatedSince} />
+						<Input id="filter-updated-since" type="date" class="h-11 compact:h-9 w-full" bind:value={filterUpdatedSince} onchange={(event) => applyDate(event.currentTarget.value)} />
 					</div>
 				</div>
 				<div class="flex flex-wrap gap-2">
-					<Button type="submit" class="min-h-11 compact:min-h-9">Apply filters</Button>
 					<Button type="button" variant="outline" class="min-h-11 compact:min-h-9" onclick={clearFilters}>
 						Clear filters
 					</Button>
 				</div>
-			</form>
+			</div>
 		{/if}
 	</div>
 
