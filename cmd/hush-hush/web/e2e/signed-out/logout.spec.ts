@@ -6,12 +6,21 @@ test('Log out leaves for the login page, and a public page then has no nav', asy
 	page,
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 });
-	await page.goto('/');
+	// Settings has the most to ask for, and none of it may go out once the
+	// session is gone (#1316).
+	await page.goto('/settings');
+	await page.waitForLoadState('networkidle');
+	const refused: string[] = [];
+	page.on('response', (response) => {
+		if (response.status() === 401) refused.push(response.url());
+	});
 
 	// Log out lives in .topbar-actions, not <nav> - it's an account
 	// action, not a navigation link (#294).
 	await page.getByRole('button', { name: 'Log out' }).click();
 	await page.waitForURL('/login');
+	await page.waitForLoadState('networkidle');
+	expect(refused).toEqual([]);
 
 	await page.goto('/changelog');
 	await expect(page.locator('nav')).toHaveCount(0);
