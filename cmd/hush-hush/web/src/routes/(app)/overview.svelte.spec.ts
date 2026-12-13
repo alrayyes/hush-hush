@@ -261,8 +261,6 @@ test('picking a tag from page 2 puts it in the address, from page 1', async () =
 	await vi.waitFor(() =>
 		expect(router.goto).toHaveBeenCalledWith('/?tag=paging', {
 			replace: true,
-			replace: true,
-			replace: true,
 			reset: false,
 		}),
 	);
