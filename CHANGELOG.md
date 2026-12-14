@@ -1,5 +1,16 @@
 # Changelog
 
+## [5.0.0](https://github.com/alrayyes/hush-hush/compare/v4.7.0...v5.0.0) (2026-12-14)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** GET /objects/{slug}/used-by now answers 401 without a write token, a session or a consumer token.
+
+### Bug Fixes
+
+* **api:** require a credential on used-by ([#1326](https://github.com/alrayyes/hush-hush/issues/1326)) ([fd40339](https://github.com/alrayyes/hush-hush/commit/fd40339101c37599da79539be54e37b3c0e16723))
+
 ## [4.7.0](https://github.com/alrayyes/hush-hush/compare/v4.6.1...v4.7.0) (2026-12-13)
 
 
