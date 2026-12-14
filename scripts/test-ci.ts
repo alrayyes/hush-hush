@@ -411,10 +411,19 @@ const uploadAt = pageSteps.findIndex((s) =>
 const deployAt = pageSteps.findIndex((s) =>
 	s.uses?.startsWith("actions/deploy-pages@"),
 );
-const waitStep = pageSteps
-	.slice(uploadAt + 1, deployAt)
-	.find((s) => s.run?.includes("/artifacts"));
-if (!waitStep || waitStep.env?.ARTIFACT_NAME !== uploaded)
+const waitStep =
+	uploadAt < 0 || deployAt < 0
+		? undefined
+		: pageSteps
+				.slice(uploadAt + 1, deployAt)
+				.find((s) => s.run?.includes("/artifacts"));
+if (
+	!waitStep ||
+	waitStep.env?.ARTIFACT_NAME !== uploaded ||
+	!waitStep.env?.GH_TOKEN ||
+	!waitStep.run?.includes('"$ARTIFACT_NAME"') ||
+	!waitStep.run?.includes("exit 1")
+)
 	fail(
 		"ci.yml: pages must wait for its own artifact to be listed before deploy-pages",
 	);

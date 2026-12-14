@@ -515,7 +515,7 @@ jobs:
             fi
             sleep 5
           done
-          echo "::error::$ARTIFACT_NAME was never listed on this run"
+          echo "::error::$ARTIFACT_NAME was never listed on this run (or the listing call failed)"
           exit 1
       - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         id: deployment
