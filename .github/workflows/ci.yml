@@ -460,6 +460,8 @@ jobs:
     permissions:
       pages: write
       id-token: write
+      # Lists the run's artifacts in the wait step below.
+      actions: read
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -499,6 +501,22 @@ jobs:
           # the deploy refuses two with one name.
           name: github-pages-${{ github.run_attempt }}
           path: _site
+      - name: Wait for the artifact to be listed
+        # The deploy looks the artifact up once, and the run's artifact list
+        # can lag the upload by a few seconds (#1333). Poll until it shows.
+        env:
+          ARTIFACT_NAME: github-pages-${{ github.run_attempt }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 1 12); do
+            if gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" \
+              --jq ".artifacts[].name" | grep -qx "$ARTIFACT_NAME"; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::$ARTIFACT_NAME was never listed on this run"
+          exit 1
       - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         id: deployment
         with:
