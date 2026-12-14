@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted
+Accepted. Its "`used_by` is unauthenticated" premise no longer holds: [ADR
+41](0041-used-by-takes-a-credential.md) requires a credential there.
 
 ## Context
 

@@ -185,7 +185,10 @@ func contractCases() []contractCase {
 				t.Helper()
 				seedObject(t, s, "contract_used_by")
 
-				return httptest.NewRequest(http.MethodGet, "/objects/contract_used_by/used-by", nil)
+				req := httptest.NewRequest(http.MethodGet, "/objects/contract_used_by/used-by", nil)
+				req.Header.Set("Authorization", "Bearer "+issueToken(t, s))
+
+				return req
 			},
 		},
 		{

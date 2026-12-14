@@ -146,7 +146,7 @@ func NewMux(s objectStore, publicURL string, webBuild fs.FS, version string, opt
 	mux.HandleFunc("PATCH /consumers/{name...}", requireWriteAccess(s, true, handleUpdateConsumer(s)))
 	mux.HandleFunc("DELETE /consumers/{name...}", requireWriteAccess(s, true, handleDeleteConsumer(s)))
 	mux.HandleFunc("GET /objects/{slug}", requireReadAccess(s, handleGetObject(s)))
-	mux.HandleFunc("GET /objects/{slug}/used-by", handleGetObjectUsedBy(s))
+	mux.HandleFunc("GET /objects/{slug}/used-by", requireReadAccess(s, handleGetObjectUsedBy(s)))
 	mux.HandleFunc("PUT /objects/{slug}", requireWriteAccess(s, true, handleUpdateObject(s)))
 	mux.HandleFunc("PATCH /objects/{slug}", requireWriteAccess(s, true, handlePatchObject(s)))
 	mux.HandleFunc("DELETE /objects/{slug}", requireWriteAccess(s, true, handleDeleteObject(s)))
@@ -264,7 +264,7 @@ type consumerTokenAuth struct {
 	consumer string
 }
 
-// requireReadAccess authenticates GET /objects/{slug} against a write
+// requireReadAccess authenticates the reads of one object against a write
 // bearer token, an admin session, or a consumer read token, in that
 // order (openspec/changes/consumer-read-tokens/design.md's "authorizes
 // inside the handler, not via a boolean-flag middleware like

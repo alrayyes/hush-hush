@@ -32,7 +32,8 @@ UI, and everything - CLI, CI, and the browser - talks to the same API.
   read token scoped to that object's recorded consumers - confidentiality
   still comes from who holds a matching age private key, not from this
   check, but a credential is now required to even request the
-  ciphertext.
+  ciphertext, or to ask which consumers use an object
+  ([ADR 41](docs/adr/0041-used-by-takes-a-credential.md)).
 - **Tokens**: a write bearer token and a consumer read token each carry a
   lifetime, 90 days unless the request says otherwise and at most 365,
   enforced by the API and stated in the spec
