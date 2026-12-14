@@ -401,6 +401,35 @@ if (uploaded !== deployed)
 		`ci.yml: pages uploads ${uploaded ?? "github-pages"} but deploys ${deployed ?? "github-pages"}`,
 	);
 
+// The artifact listing can lag the upload, and the deploy fetches it once, so
+// a step between them has to wait until the list shows the artifact (#1333).
+// Listing a run's artifacts needs `actions: read`.
+const pageSteps = ci.jobs.pages?.steps ?? [];
+const uploadAt = pageSteps.findIndex((s) =>
+	s.uses?.startsWith("actions/upload-pages-artifact@"),
+);
+const deployAt = pageSteps.findIndex((s) =>
+	s.uses?.startsWith("actions/deploy-pages@"),
+);
+const waitStep =
+	uploadAt < 0 || deployAt < 0
+		? undefined
+		: pageSteps
+				.slice(uploadAt + 1, deployAt)
+				.find((s) => s.run?.includes("/artifacts"));
+if (
+	!waitStep ||
+	waitStep.env?.ARTIFACT_NAME !== uploaded ||
+	!waitStep.env?.GH_TOKEN ||
+	!waitStep.run?.includes('"$ARTIFACT_NAME"') ||
+	!waitStep.run?.includes("exit 1")
+)
+	fail(
+		"ci.yml: pages must wait for its own artifact to be listed before deploy-pages",
+	);
+if (ci.jobs.pages?.permissions?.actions !== "read")
+	fail("ci.yml: pages needs `actions: read` to list the run's artifacts");
+
 // The aggregator (when there is one) waits on every merge-gating job and may
 // only skip the filtered ones. `pages` is the deploy and `lighthouse` warns.
 const allGreen = ci.jobs["all-green"];
