@@ -65,6 +65,22 @@ func TestGetObjectUsedByWithConsumerTokenInScopeReturnsRecordedConsumers(t *test
 	mux.ServeHTTP(rec, usedByRequest("scoped", issueConsumerToken(t, s, "homelab")))
 
 	require.Equal(t, http.StatusOK, rec.Code)
+
+	var body hushhush.UsedBy
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	require.Equal(t, []string{"homelab"}, body.UsedBy)
+}
+
+func TestGetObjectUsedByWithInvalidTokenIsUnauthorized(t *testing.T) {
+	t.Parallel()
+
+	mux, s := newTestMux(t)
+	require.NoError(t, s.CreateObject(context.Background(), "known", []byte("v"), []string{"homelab"}, "", ""))
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, usedByRequest("known", "not-a-real-token"))
+
+	require.Equal(t, http.StatusUnauthorized, rec.Code)
 }
 
 func TestGetObjectUsedByWithConsumerTokenOutOfScopeIsNotFound(t *testing.T) {
