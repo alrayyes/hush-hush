@@ -172,7 +172,7 @@ type mcpListInput struct {
 // the same bearer-token-or-session gate requireWriteAccess already applies
 // to every other write route (docs/adr/0019-mcp-endpoint.md). Gating every
 // tool uniformly, including get and list, is stricter than those
-// operations' plain HTTP auth - get is unauthenticated by ADR 0002 - but
+// operations' plain HTTP auth - get also takes a consumer read token - but
 // the ticket's own framing is one authenticated MCP session doing all five
 // operations, not per-tool auth rules.
 //

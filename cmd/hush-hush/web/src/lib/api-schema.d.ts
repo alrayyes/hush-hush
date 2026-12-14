@@ -184,6 +184,9 @@ export interface paths {
          * @description Returns the recorded list of consumers (repos or hosts) for an
          *     object - the "what depends on this" mapping, kept queryable rather
          *     than left as an implied convention.
+         *
+         *     Takes the same credentials as fetching the object. A consumer token
+         *     outside the object's `used_by` gets the 404 an unknown slug would.
          */
         get: operations["getObjectUsedBy"];
         put?: never;
@@ -371,9 +374,8 @@ export interface paths {
          *     log (docs/adr/0019-mcp-endpoint.md).
          *
          *     Gated the same way every other write route is, applied uniformly
-         *     across every tool - including get and list, which are
-         *     unauthenticated (get) or write-token-or-session-gated (list) over
-         *     their plain HTTP equivalents. One authenticated MCP session
+         *     across every tool - including get and used_by, which also take a
+         *     consumer read token over their plain HTTP equivalents. One authenticated MCP session
          *     performs every operation, rather than each tool reproducing
          *     its HTTP twin's own auth shape.
          *
@@ -2058,6 +2060,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["VariantConflict"];
             422: components["responses"]["UnprocessableEntity"];

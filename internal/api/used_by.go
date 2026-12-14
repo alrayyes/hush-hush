@@ -2,6 +2,9 @@ package api
 
 import (
 	"net/http"
+	"slices"
+
+	"github.com/alrayyes/hush-hush/internal/store"
 )
 
 // UsedBy is the used-by-query response. Matches components.schemas.UsedBy
@@ -12,13 +15,19 @@ type UsedBy struct {
 	UsedBy []string `json:"used_by"`
 }
 
-// handleGetObjectUsedBy returns an object's recorded used_by lineage -
-// unauthenticated, same as the get endpoint it shares a store call with.
+// handleGetObjectUsedBy returns an object's recorded used_by lineage to a
+// caller requireReadAccess has authenticated, scoped as handleGetObject is:
+// a consumer token outside the object's used_by reads it as unknown.
 func handleGetObjectUsedBy(s objectStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		opts, ok := selectorFrom(w, r)
 		if !ok {
 			return
+		}
+
+		auth, scoped := r.Context().Value(consumerTokenContextKey{}).(consumerTokenAuth)
+		if scoped {
+			opts = append(opts, store.ForConsumer(auth.consumer))
 		}
 
 		obj, err := s.GetObject(r.Context(), r.PathValue("slug"), opts...)
@@ -28,6 +37,12 @@ func handleGetObjectUsedBy(s objectStore) http.HandlerFunc {
 
 		if err != nil {
 			writeInternalError(w, r, err)
+
+			return
+		}
+
+		if scoped && !slices.Contains(obj.UsedBy, auth.consumer) {
+			writeError(w, r, http.StatusNotFound, "unknown object")
 
 			return
 		}
