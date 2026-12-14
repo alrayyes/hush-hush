@@ -17,7 +17,7 @@ func TestGetObjectUsedByReturnsRecordedConsumers(t *testing.T) {
 	mux, s := newTestMux(t)
 	require.NoError(t, s.CreateObject(context.Background(), "mattermost_deploy_webhook", []byte("v"), []string{"homelab/vps-docker"}, "", ""))
 
-	req := httptest.NewRequest(http.MethodGet, "/objects/mattermost_deploy_webhook/used-by", nil)
+	req := usedByRequest("mattermost_deploy_webhook", issueToken(t, s))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 
@@ -31,11 +31,59 @@ func TestGetObjectUsedByReturnsRecordedConsumers(t *testing.T) {
 func TestGetObjectUsedByUnknownIDReturnsNotFound(t *testing.T) {
 	t.Parallel()
 
-	mux, _ := newTestMux(t)
+	mux, s := newTestMux(t)
 
-	req := httptest.NewRequest(http.MethodGet, "/objects/nope/used-by", nil)
+	req := usedByRequest("nope", issueToken(t, s))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 
 	require.Equal(t, http.StatusNotFound, rec.Code)
+}
+
+// A known name and an unknown one answer alike, so neither can be probed for.
+func TestGetObjectUsedByWithNoCredentialIsUnauthorized(t *testing.T) {
+	t.Parallel()
+
+	mux, s := newTestMux(t)
+	require.NoError(t, s.CreateObject(context.Background(), "known", []byte("v"), []string{"homelab"}, "", ""))
+
+	for _, slug := range []string{"known", "nope"} {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, usedByRequest(slug, ""))
+
+		require.Equal(t, http.StatusUnauthorized, rec.Code, slug)
+	}
+}
+
+func TestGetObjectUsedByWithConsumerTokenInScopeReturnsRecordedConsumers(t *testing.T) {
+	t.Parallel()
+
+	mux, s := newTestMux(t)
+	require.NoError(t, s.CreateObject(context.Background(), "scoped", []byte("v"), []string{"homelab"}, "", ""))
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, usedByRequest("scoped", issueConsumerToken(t, s, "homelab")))
+
+	require.Equal(t, http.StatusOK, rec.Code)
+}
+
+func TestGetObjectUsedByWithConsumerTokenOutOfScopeIsNotFound(t *testing.T) {
+	t.Parallel()
+
+	mux, s := newTestMux(t)
+	require.NoError(t, s.CreateObject(context.Background(), "scoped", []byte("v"), []string{"homelab"}, "", ""))
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, usedByRequest("scoped", issueConsumerToken(t, s, "vps-docker")))
+
+	require.Equal(t, http.StatusNotFound, rec.Code)
+}
+
+func usedByRequest(slug, token string) *http.Request {
+	req := httptest.NewRequest(http.MethodGet, "/objects/"+slug+"/used-by", nil)
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+
+	return req
 }
