@@ -101,3 +101,19 @@ test('the dialog cannot be dismissed while the replacement is in flight', async 
 		.toBeVisible();
 	expect(screen.getByRole('button', { name: 'Close' }).query()).toBeNull();
 });
+
+test('a failed status refresh after a replacement still shows the phrase', async () => {
+	stub.getRecoveryStatus
+		.mockResolvedValueOnce({ hasIdentity: true })
+		.mockRejectedValueOnce(new Error('offline'));
+	stub.replaceRecoveryPhrase.mockResolvedValue('one two three');
+	const screen = await render(RecoveryPhrase);
+
+	await screen.getByRole('button', { name: 'Create a new phrase' }).click();
+	await screen.getByRole('button', { name: 'Confirm with passkey' }).click();
+
+	await expect
+		.element(screen.getByLabelText('New recovery phrase words'))
+		.toHaveValue('one two three');
+	expect(screen.getByRole('alert').query()).toBeNull();
+});
