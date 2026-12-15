@@ -77,6 +77,10 @@ that long from now, keeping its secret, and prints the new `expires_at`. It
 stops at the 365-day limit below and names the limit if you ask for more.
 Consumer tokens are extended from the web UI only.
 
+`hush-hush token purge <id>` deletes a revoked or expired bearer token for
+good and refuses one that is still live. Consumer tokens are purged from the
+web UI only.
+
 Over HTTP the owner can also extend a token's expiry in a session, keeping its
 secret, up to 365 days after that secret was issued (`extendable_until` on the
 token); rotating restarts the count. The same limit holds over HTTP, where a

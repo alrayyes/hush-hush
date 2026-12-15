@@ -285,3 +285,43 @@ func TestTokenHelpListsExtend(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, out, "extend")
 }
+
+// alrayyes/hush-hush#1350: purge removes a dead token and refuses a live one.
+func TestTokenPurgeRemovesARevokedToken(t *testing.T) {
+	id := seedToken(t)
+	_, err := runTokenCmd(t, "token", "revoke", id)
+	require.NoError(t, err)
+
+	_, err = runTokenCmd(t, "token", "purge", id)
+	require.NoError(t, err)
+
+	out, err := runTokenCmd(t, "token", "list")
+	require.NoError(t, err)
+	require.NotContains(t, out, id)
+}
+
+func TestTokenPurgeAnActiveTokenFailsAndKeepsIt(t *testing.T) {
+	id := seedToken(t)
+
+	_, err := runTokenCmd(t, "token", "purge", id)
+	require.ErrorIs(t, err, store.ErrTokenStillActive)
+
+	out, err := runTokenCmd(t, "token", "list")
+	require.NoError(t, err)
+	require.Contains(t, out, id)
+}
+
+func TestTokenPurgeUnknownIDSaysNotFound(t *testing.T) {
+	seedToken(t)
+
+	_, err := runTokenCmd(t, "token", "purge", "nope")
+	require.ErrorIs(t, err, store.ErrTokenNotFound)
+}
+
+func TestTokenHelpListsPurge(t *testing.T) {
+	dbPath(t)
+
+	out, err := runTokenCmd(t, "token", "--help")
+	require.NoError(t, err)
+	require.Contains(t, out, "purge")
+}
