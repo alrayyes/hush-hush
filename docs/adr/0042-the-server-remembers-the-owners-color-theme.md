@@ -20,16 +20,21 @@ the owner never chose.
 
 The web UI resolves the theme in this order: the server's value, then
 `localStorage`, then `prefers-color-scheme`. The inline script in `app.html`
-still sets `data-theme` from `localStorage` before first paint, so there is no
-flash. After sign-in the UI fetches the preference. A saved value wins and is
-written back to `localStorage`. With none saved, the browser's current choice
-is sent up once. A toggle click saves in the background.
+still sets `data-theme` from `localStorage` before first paint, so a browser
+that already holds the choice shows no flash. After sign-in the UI fetches the
+preference. A saved value wins and is written back to `localStorage`. With
+none saved, the browser's current choice is sent up once. A toggle click saves
+in the background.
 
 Both operations carry `x-mcp-excluded`: it is a display setting of the web UI,
 not something an agent needs.
 
 ## Consequences
 
+- A browser with nothing in `localStorage` paints the system theme first and
+  switches once the preference arrives, a short flash. A theme cookie read by
+  the server would remove it; that is left for a ticket if it bothers.
+- A toggle click made before the preference arrives wins over it.
 - A failed save leaves the local choice in place, and the next sign-in
   reconciles it.
 - Before sign-in the theme still comes from the browser alone, since the
