@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.9.0](https://github.com/alrayyes/hush-hush/compare/v5.8.1...v5.9.0) (2026-12-15)
+
+
+### Features
+
+* **api:** store a recovery verifier with the first registration ([#1384](https://github.com/alrayyes/hush-hush/issues/1384)) ([82cb805](https://github.com/alrayyes/hush-hush/commit/82cb80580df341d6736cbc110768c1a59bf9e94f))
+
 ## [5.8.1](https://github.com/alrayyes/hush-hush/compare/v5.8.0...v5.8.1) (2026-12-15)
 
 
