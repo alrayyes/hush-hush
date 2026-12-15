@@ -1,4 +1,5 @@
 <script lang="ts">
+import BackLink from '#lib/BackLink.svelte';
 import { Card, CardContent } from '#lib/components/ui/card/index.js';
 </script>
 
@@ -7,6 +8,7 @@ import { Card, CardContent } from '#lib/components/ui/card/index.js';
 </svelte:head>
 
 <main class="mx-auto my-8 max-w-180 px-4">
+	<BackLink />
 	<h1>Privacy</h1>
 	<Card class="text-base">
 		<CardContent>
