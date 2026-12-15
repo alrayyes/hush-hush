@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
-// alrayyes/hush-hush#485: the changelog is one card per release, not one
-// long document. /changelog is a public page, so unlike the authenticated
+// alrayyes/hush-hush#1338: the changelog is one list grouped by day, 20
+// releases at a time. It replaces the card per release of #485. /changelog is a public page, so unlike the authenticated
 // journey this needs no passkey registration and can run on its own.
 const changelog = readFileSync(
 	new URL('../../../../CHANGELOG.md', import.meta.url),
@@ -16,7 +16,7 @@ const newest = releaseHeadings[0];
 
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
 
-test('the changelog shows a card per release, newest first', async ({
+test('the changelog shows 20 releases, newest first, under a date', async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
@@ -24,13 +24,16 @@ test('the changelog shows a card per release, newest first', async ({
 
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Changelog');
 	const cards = page.getByRole('article');
-	await expect(cards).toHaveCount(releaseHeadings.length);
+	await expect(cards).toHaveCount(Math.min(20, releaseHeadings.length));
+	await expect(page.getByRole('status')).toHaveText(
+		`Showing ${Math.min(20, releaseHeadings.length)} of ${releaseHeadings.length} releases`,
+	);
 
 	const first = cards.first();
-	await expect(first.getByRole('heading', { level: 2 })).toHaveText(
+	await expect(first.getByRole('heading', { level: 3 })).toHaveText(
 		`v${newest}`,
 	);
-	await expect(first.locator('time')).toBeVisible();
+	await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
 
 	// Every entry carries its category as a word, never colour alone.
 	const badges = first.getByTestId('entry-badge');
@@ -40,7 +43,7 @@ test('the changelog shows a card per release, newest first', async ({
 	}
 });
 
-test('a release card copies its image tag and links its release page', async ({
+test('a release copies its image tag and links its release page', async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
@@ -50,10 +53,13 @@ test('a release card copies its image tag and links its release page', async ({
 	const copy = first.getByRole('button', {
 		name: `Copy image tag for ${newest}`,
 	});
-	await expect(first).toContainText(`ghcr.io/alrayyes/hush-hush:${newest}`);
+	await expect(copy).toHaveAttribute(
+		'title',
+		`ghcr.io/alrayyes/hush-hush:${newest}`,
+	);
 
 	const release = first.getByRole('link', {
-		name: `Release page for ${newest}`,
+		name: `v${newest}, release page on GitHub`,
 	});
 	await expect(release).toHaveAttribute(
 		'href',
@@ -97,15 +103,6 @@ test('at 390px links stay inline and dependency updates open', async ({
 }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto('/changelog');
-
-	const first = page.getByRole('article').first();
-	const heading = await first.getByRole('heading', { level: 2 }).boundingBox();
-	const release = await first
-		.getByRole('link', { name: `Release page for ${newest}` })
-		.boundingBox();
-	const middle = (box: { y: number; height: number } | null) =>
-		box ? box.y + box.height / 2 : Number.NaN;
-	expect(Math.abs(middle(heading) - middle(release))).toBeLessThan(12);
 
 	// A flex row gives a long sentence the whole line and pushes its issue link
 	// onto the next one, so the entry has to flow as text.
