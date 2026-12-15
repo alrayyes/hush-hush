@@ -41,7 +41,7 @@ test('a hard navigation to /audit-log renders the app, not the raw API JSON', as
 	// booted rather than the browser just displaying a JSON array as text
 	// (which would never run any client JS to redirect anywhere).
 	await page.waitForURL('/login');
-	await expect(page).toHaveTitle('Log in - hush-hush');
+	await expect(page).toHaveTitle('Sign in - hush-hush');
 	await expect(page.locator('nav')).toHaveCount(0);
 });
 
@@ -56,7 +56,7 @@ test('a hard navigation to /consumers renders the app, not the raw API JSON', as
 	expect(response?.headers()['content-type']).toContain('text/html');
 
 	await page.waitForURL('/login');
-	await expect(page).toHaveTitle('Log in - hush-hush');
+	await expect(page).toHaveTitle('Sign in - hush-hush');
 	await expect(page.locator('nav')).toHaveCount(0);
 });
 
@@ -150,7 +150,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	});
 
 	await page.goto('/login');
-	await page.getByRole('button', { name: 'Register passkey' }).click();
+	await page.getByRole('button', { name: 'Create a passkey' }).click();
 
 	// tasks.md group 3.2: a first-ever registration shows the escrowed
 	// identity's break-glass recovery phrase exactly once, before the
@@ -262,9 +262,9 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 
 	// alrayyes/hush-hush#481: the phone top bar carries the brand, the
 	// instance label from /healthz, an Online pill, and an account menu that
-	// holds Log out and the theme toggle (the design drops both).
+	// holds Sign out and the theme toggle (the design drops both).
 	const topBar = page.getByRole('banner');
-	await expect(topBar.getByRole('button', { name: 'Log out' })).toHaveCount(0);
+	await expect(topBar.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
 
 	const accountMenu = topBar.getByRole('button', { name: 'Account menu' });
 	const accountBox = await accountMenu.boundingBox();
@@ -288,10 +288,10 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	await page.setViewportSize({ width: 1280, height: 720 });
 	await page.goto('/');
 	await expect(tabBar).toBeHidden();
-	// At desktop width Log out sits in the bar itself, and the account menu
+	// At desktop width Sign out sits in the bar itself, and the account menu
 	// button isn't offered.
 	await expect(topBar.getByText('e2e / local')).toBeVisible();
-	await expect(topBar.getByRole('button', { name: 'Log out' })).toBeVisible();
+	await expect(topBar.getByRole('button', { name: 'Sign out' })).toBeVisible();
 	await expect(
 		topBar.getByRole('button', { name: 'Account menu' }),
 	).toBeHidden();

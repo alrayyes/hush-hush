@@ -237,7 +237,7 @@ async function main() {
 						isUserVerified: true,
 					},
 				});
-				await page.getByRole('button', { name: 'Register passkey' }).click();
+				await page.getByRole('button', { name: 'Create a passkey' }).click();
 				await page
 					.getByRole('button', { name: "I've saved it" })
 					.click({ timeout: 10_000 });

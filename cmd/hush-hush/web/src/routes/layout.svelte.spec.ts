@@ -5,7 +5,7 @@ import Layout from './+layout.svelte';
 
 // The chrome reads the address through $app/state and logs out through
 // #lib/api.js and $app/navigation. All are stood in for, so a test sets the
-// path it loads at and sees what Log out calls.
+// path it loads at and sees what Sign out calls.
 const stub = vi.hoisted(() => ({
 	url: new URL('http://localhost/'),
 	logout: vi.fn(),
@@ -160,8 +160,8 @@ test('signed out, there is no nav, no tab bar and no account menu', async () => 
 	).toBeNull();
 });
 
-// #481: below md Log out and the theme toggle sit behind the account menu.
-test('the account menu holds Log out and the theme toggle, and Log out leaves for /login', async () => {
+// #481: below md Sign out and the theme toggle sit behind the account menu.
+test('the account menu holds Sign out and the theme toggle, and Sign out leaves for /login', async () => {
 	stub.logout.mockResolvedValue(undefined);
 	stub.invalidate.mockResolvedValue(undefined);
 	const screen = await render(Layout, { data, children });
@@ -174,7 +174,7 @@ test('the account menu holds Log out and the theme toggle, and Log out leaves fo
 			dialog.getByRole('button', { name: /switch to (dark|light) mode/i }),
 		)
 		.toBeVisible();
-	await dialog.getByRole('button', { name: 'Log out' }).click();
+	await dialog.getByRole('button', { name: 'Sign out' }).click();
 	await vi.waitFor(() => expect(stub.goto).toHaveBeenCalledWith('/login'));
 	expect(stub.logout).toHaveBeenCalledOnce();
 	expect(stub.invalidate).toHaveBeenCalledWith('app:auth');

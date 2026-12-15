@@ -1178,7 +1178,7 @@ $effect(() => {
 		<AlertDialog.Header>
 			<AlertDialog.Title>Delete this passkey?</AlertDialog.Title>
 			<AlertDialog.Description>
-				You won't be able to log in with it any more.
+				You won't be able to sign in with it any more.
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		{#if deleteCredentialError}

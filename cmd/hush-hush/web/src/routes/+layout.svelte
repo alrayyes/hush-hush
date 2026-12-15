@@ -110,7 +110,7 @@ const section = $derived(
 
 <!-- #481: one banner at every width. Brand, optional instance label and
      status pill sit on the left; below md the account actions (theme toggle,
-     Log out) collapse behind one account button so the bar stays on one or
+     Sign out) collapse behind one account button so the bar stays on one or
      two rows at 320px. md+ keeps the nav and the actions inline. -->
 <header
 	class="topbar flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-3"
@@ -160,7 +160,7 @@ const section = $derived(
 	<div class="topbar-actions ml-auto hidden items-center gap-2 md:flex">
 		<ThemeToggle onchange={toggled} />
 		{#if data.authenticated}
-			<Button variant="outline" onclick={handleLogout}>Log out</Button>
+			<Button variant="outline" onclick={handleLogout}>Sign out</Button>
 		{/if}
 	</div>
 	<div class="topbar-actions ml-auto flex items-center gap-2 md:hidden">
@@ -185,7 +185,7 @@ const section = $derived(
 							onclick={async () => {
 								accountOpen = false;
 								await handleLogout();
-							}}>Log out</Button
+							}}>Sign out</Button
 						>
 					</div>
 				</Dialog.Content>
