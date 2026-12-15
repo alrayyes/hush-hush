@@ -7,6 +7,7 @@ import {
 import {
 	countExpiring,
 	expiryWarning,
+	extendChoice,
 	findDuplicateToken,
 	TTL_DAYS,
 	tokenRemaining,
@@ -200,5 +201,30 @@ describe('expiryWarning', () => {
 
 		expect(countExpiring([at(day), at(40 * day), at(2 * day)], now)).toBe(2);
 		expect(countExpiring([], now)).toBe(0);
+	});
+});
+
+describe('extendChoice', () => {
+	const now = new Date('2026-01-01T00:00:00Z');
+	const at = (days: number) =>
+		new Date(now.getTime() + days * 86_400_000).toISOString();
+
+	it('offers 90 days when 90 or fewer remain', () => {
+		expect(
+			extendChoice({ expires_at: at(10), extendable_until: at(365) }, now).days,
+		).toBe(90);
+	});
+
+	it('adds 90 to what is left when more remain', () => {
+		expect(
+			extendChoice({ expires_at: at(120), extendable_until: at(365) }, now)
+				.days,
+		).toBe(210);
+	});
+
+	it('holds the choice to the limit the server gave', () => {
+		expect(
+			extendChoice({ expires_at: at(120), extendable_until: at(150) }, now),
+		).toEqual({ days: 150, maxDays: 150 });
 	});
 });

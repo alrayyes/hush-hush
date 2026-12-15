@@ -1,9 +1,14 @@
 <script lang="ts">
 import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 import type { TokenAction, TokenStatus } from '#lib/api.js';
-import { Button } from '#lib/components/ui/button/index.js';
 import { formatDate, formatTimestamp } from '#lib/datetime.js';
-import { expiryWarning, tokenIsDead, tokenRemaining } from '#lib/tokens.js';
+import TokenActions from '#lib/TokenActions.svelte';
+import {
+	atLimit,
+	expiryWarning,
+	tokenIsDead,
+	tokenRemaining,
+} from '#lib/tokens.js';
 
 // One token as a card, for the below-md list on the Settings page
 // (alrayyes/hush-hush#484). Bearer and consumer tokens share the shape
@@ -13,6 +18,7 @@ let {
 	token,
 	subtitle,
 	showId = false,
+	onextend,
 	onrotate,
 	onrevoke,
 	onpurge,
@@ -31,6 +37,7 @@ let {
 	// Consumer tokens show their id: two for one consumer and description
 	// differ in nothing else a reader can see.
 	showId?: boolean;
+	onextend: () => void;
 	onrotate: () => void;
 	onrevoke: () => void;
 	onpurge: () => void;
@@ -92,17 +99,12 @@ const badgeClass = $derived(
 			{/if}
 		</dd>
 	</dl>
+	{#if atLimit(token)}
+		<p data-testid="at-limit" class="m-0 text-sm font-semibold text-warning">
+			At its limit. Rotate it before {formatDate(token.expires_at)}.
+		</p>
+	{/if}
 	<div class="flex flex-wrap gap-3">
-		{#if token.allowed_actions?.includes('rotate')}
-			<Button variant="outline" class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9" onclick={onrotate}>Rotate</Button>
-		{/if}
-		{#if token.allowed_actions?.includes('revoke')}
-			<Button variant="destructive" class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9" onclick={onrevoke}>Revoke</Button>
-		{/if}
-		{#if token.allowed_actions?.includes('purge')}
-			<Button variant="destructive" class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9" onclick={onpurge}>
-				Delete permanently
-			</Button>
-		{/if}
+		<TokenActions {token} {onextend} {onrotate} {onrevoke} {onpurge} />
 	</div>
 </li>

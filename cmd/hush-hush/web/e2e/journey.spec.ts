@@ -1338,7 +1338,8 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	// That a token's status and buttons are the server's answer, not the browser
 	// clock's (#536), is settings.svelte.spec.ts's, for both token tables.
 	// alrayyes/hush-hush#484: below md each token is a card with a
-	// time-left badge and Rotate / Revoke as separate 44px targets. The
+	// time-left badge, an Extend button and a "..." menu as separate 44px
+	// targets (#1353 moved Rotate and Revoke into the menu). The
 	// consumer token above was created with a 30-day TTL.
 	await page.setViewportSize({ width: 390, height: 844 });
 	await expect(consumerTokenRow).toHaveCount(0);
@@ -1352,10 +1353,10 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		/Expires in (29|30) days$/,
 	);
 	const rotateBox = await consumerTokenCard
-		.getByRole('button', { name: 'Rotate' })
+		.getByRole('button', { name: /^Extend / })
 		.boundingBox();
 	const revokeBox = await consumerTokenCard
-		.getByRole('button', { name: 'Revoke' })
+		.getByRole('button', { name: /^More actions for / })
 		.boundingBox();
 	for (const box of [rotateBox, revokeBox]) {
 		expect(box?.width).toBeGreaterThanOrEqual(44);
@@ -1374,7 +1375,10 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	expect(settingsCardResults.violations).toEqual([]);
 	await page.setViewportSize({ width: 1280, height: 720 });
 
-	await consumerTokenRow.getByRole('button', { name: 'Rotate' }).click();
+	await consumerTokenRow
+		.getByRole('button', { name: /^More actions for / })
+		.click();
+	await page.getByRole('menuitem', { name: 'Rotate' }).click();
 	const rotateConsumerTokenDialog = page.getByRole('dialog', {
 		name: 'Rotate this token?',
 	});
@@ -1393,7 +1397,10 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		.getByRole('button', { name: 'Done' })
 		.click();
 
-	await consumerTokenRow.getByRole('button', { name: 'Revoke' }).click();
+	await consumerTokenRow
+		.getByRole('button', { name: /^More actions for / })
+		.click();
+	await page.getByRole('menuitem', { name: 'Revoke' }).click();
 	await page
 		.getByRole('alertdialog', { name: 'Revoke this token?' })
 		.getByRole('button', { name: 'Revoke', exact: true })
@@ -1402,10 +1409,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		'Revoked',
 	);
 	await expect(
-		consumerTokenRow.getByRole('button', { name: 'Rotate' }),
-	).toHaveCount(0);
-	await expect(
-		consumerTokenRow.getByRole('button', { name: 'Revoke' }),
+		consumerTokenRow.getByRole('button', { name: /^(Extend|More actions) / }),
 	).toHaveCount(0);
 
 	// Consumers directory: Tokens count column, linking to a filtered
