@@ -1,5 +1,18 @@
 # Changelog
 
+## [5.2.0](https://github.com/alrayyes/hush-hush/compare/v5.1.0...v5.2.0) (2026-12-15)
+
+
+### Features
+
+* extend a token's expiry up to a limit ([#1359](https://github.com/alrayyes/hush-hush/issues/1359)) ([390ddb1](https://github.com/alrayyes/hush-hush/commit/390ddb12a300d01d0c8087cb1729e1978b8733a2))
+* **web:** add a back link to the changelog, Disclaimer and Privacy pages ([#1349](https://github.com/alrayyes/hush-hush/issues/1349)) ([feddc67](https://github.com/alrayyes/hush-hush/commit/feddc6703995dcad369dbc3d09354c210c788b1b))
+
+
+### Bug Fixes
+
+* **api:** let the Go SDK generate Preferences.theme ([#1358](https://github.com/alrayyes/hush-hush/issues/1358)) ([6673254](https://github.com/alrayyes/hush-hush/commit/6673254c4f9b0511d9c4b2468c8b338888d0dc2b))
+
 ## [5.1.0](https://github.com/alrayyes/hush-hush/compare/v5.0.1...v5.1.0) (2026-12-15)
 
 
