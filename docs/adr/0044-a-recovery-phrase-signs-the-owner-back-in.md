@@ -2,8 +2,8 @@
 
 ## Status
 
-Proposed. Extends [ADR 21](0021-escrowed-identity-prf-wrapping.md) and
-keeps to [ADR 30](0030-rate-limiting-is-the-reverse-proxys-job.md).
+Proposed. Extends [ADR 21](0021-escrowed-identity-prf-wrapping.md) and keeps to
+[ADR 30](0030-rate-limiting-is-the-reverse-proxys-job.md).
 
 ## Context
 
@@ -23,99 +23,149 @@ before a screen exists.
 
 ### The server checks a public verifier
 
-The browser derives a second secret from the phrase's seed with HKDF-SHA-256
-and its own `info` string, `hush-hush/escrowed-identity/recovery-sign-v1`. The
-wrap key already uses `recovery-wrap-v1`, so the two keys stay separate: the
-server's verifier can't help open the blob. That secret is the seed of an
-Ed25519 key pair. The server stores only the public key, in a new
-`users.recovery_verifier` column. It never sees the phrase, the seed or the
-private key.
+The browser derives a second secret from the phrase's seed with HKDF-SHA-256,
+an empty salt (the seed is 512 bits) and its own `info` string,
+`hush-hush/escrowed-identity/recovery-sign-v1`. The wrap key already uses
+`recovery-wrap-v1`, so the two keys stay separate: the server's verifier can't
+help open the blob. That secret is the seed of an Ed25519 key pair. The server
+stores only the public key, in a new `users.recovery_verifier` column, and
+checks signatures with Go's `crypto/ed25519`. It never sees the phrase, the
+seed or the private key.
 
-Setting a phrase sends the wrapped blob and the verifier together, and the
-server writes both in one statement.
+The browser signs with `@noble/curves`, which becomes a direct, exactly pinned
+dependency (age-encryption pulls it in today, which isn't a pin of ours).
+`WebCrypto`'s Ed25519 can't import a seed, so it isn't used.
 
-### Recovery is three calls and one transaction
+Every signature covers a domain-separated message,
+`hush-hush/recover-v1 || id || challenge`, never a bare challenge.
 
-1. `POST /auth/recover/begin` returns a random 32-byte challenge and its id.
-2. `POST /auth/recover/prove` takes the id and the signature over the
-   challenge. If it verifies, the server returns WebAuthn creation options for
-   a new passkey, bound to that id.
-3. `POST /auth/recover/complete` takes the new passkey's attestation, the
-   identity wrapped under the new passkey, and a fresh recovery blob with its
-   verifier. One transaction then does all of this: stores the new passkey,
-   deletes every old passkey, every session and the old phrase, writes the new
-   blob, verifier and `recovery_created_at`, and starts a session. Secrets,
-   consumers and tokens stay as they are.
+### Recovery is three calls
 
-Challenges live in a small table with a two-minute life and are deleted when
-read, so each one works once. The identity key doesn't change, so every secret
-sealed to it still opens.
+1. `POST /auth/recover/begin` returns an id and a challenge. It keeps no state
+   and never reads `users`. The id is `expiry || nonce || HMAC`, with the
+   `HMAC` taken under a key the server holds, and the challenge is a `HMAC` of
+   the id under the same key. A begin flood therefore grows nothing.
+2. `POST /auth/recover/prove` takes the id and a signature. The server checks
+   the `HMAC`, the expiry (two minutes) and the signature. Only on success does
+   it write a row to `recovery_ceremonies`, keyed by the begin nonce, so a
+   nonce proves once. The row holds the WebAuthn session data for a new
+   passkey and expires after two minutes. The response carries the creation
+   options and sets a `HttpOnly`, `SameSite=Strict` cookie naming the row,
+   following `saveCeremonyAndSetCookie`. Only someone who holds the phrase can
+   add a row.
+3. `POST /auth/recover/complete` needs that cookie. It takes the new passkey's
+   attestation, the identity wrapped under the new passkey, a new recovery
+   blob, the new verifier, and a signature by that verifier over the ceremony
+   id (proof the client holds the key). The id alone is not enough: no row,
+   no `complete`. One transaction then consumes the row, stores the new
+   passkey, deletes every old passkey, every session and the old phrase,
+   writes the new blob, verifier and `recovery_created_at`, and starts a
+   session. It never changes `public_key`, and it rejects an empty blob or
+   verifier. Secrets, consumers and tokens stay. A rolled-back transaction
+   leaves the row, and two concurrent completes can't both win, because the
+   row is consumed inside the transaction.
+
+The identity key doesn't change, so every secret sealed to it still opens.
 
 ### A wrong phrase, no phrase and a stale challenge look the same
 
-`begin` always answers 200 with a challenge, whether or not the account has a
-verifier. `prove` and `complete` answer one 401 with one body for a bad
-signature, no verifier, an expired id, a used id and an unknown id, and do the
-same work on each path. The caller learns nothing about which it was.
+`begin` never reads `users`, so it answers alike for every account state.
+`prove` and `complete` answer one 401 with one body and no varying headers for
+a bad MAC, an expired id, a used nonce, a bad signature, no verifier, a missing
+cookie and a failed attestation. With no verifier, `prove` still runs one
+Ed25519 verification, against a fixed dummy key, so "no phrase" and "wrong
+phrase" cost the same.
 
 ### No lockout, so a stranger can't lock the owner out
 
-The server keeps no failure counter, per account or otherwise. A counter on
-one owner would let anyone who can reach the server block recovery. A failed
-attempt changes no state except spending its own challenge, and challenges
-don't interact. The table is capped (the oldest rows go first once it holds
-1000) so a flood can't grow it without bound.
+The server keeps no failure counter and no table a caller without the phrase
+can fill. A failed attempt changes no state. An attacker can't evict the
+owner's challenge, because a challenge isn't stored.
 
-Throttling stays the reverse proxy's job, as ADR 30 says. The README names
-`/auth/recover/` as a route the proxy should limit. With 128 bits, online
-guessing isn't the threat the limit is for; it keeps noise and load down.
+Throttling stays the reverse proxy's job, as ADR 30 says, and the README names
+`/auth/recover/` as a route to limit. Without a proxy there is no throttle.
+That is acceptable only because the phrase has 128 bits; the limit keeps noise
+and load down and isn't what protects the account.
+
+### Replacing the phrase while signed in
+
+Replacement gets its own operation, `PUT /auth/recovery-phrase`. It doesn't
+loosen `Register` or `requireSameEscrow`, and `public_key` stays write-once. It
+needs a session, the CSRF token, a fresh user-verified WebAuthn assertion (so
+a stolen session cookie alone can't plant a new verifier), and a signature by
+the new verifier over the assertion's challenge. It writes
+`recovery_phrase_replaced` to the audit log.
+
+Making a phrase needs the browser to hold the identity: it unwraps with a PRF
+passkey, or the owner types the old phrase. A session that has neither can't
+make one, and says so.
+
+### A phrase is confirmed before it is stored
+
+The new phrase is generated in the browser, shown, and confirmed by the owner
+(typing back words the page picks) before the upload, for recovery and for
+replacement. Once `complete` commits, the old phrase is gone, and a tab that
+died before the new one was shown would leave the identity recoverable from
+nowhere if the new passkey had no PRF wrap. Before upload the client also
+derives the verifier from the phrase, opens its own blob and compares, so a
+phrase that wouldn't sign in is caught at once. An authenticator credential
+left behind by a failed `complete` is harmless.
 
 ### A phrase has a date
 
 `users.recovery_created_at` records when the current phrase was made, and
 Settings shows it. A phrase made before this column and its verifier existed
 has neither, so it can't be used to sign in. Those accounts see "no usable
-phrase" and set a new one while signed in. Replacing a phrase is allowed: the
-write-once rule on the escrow columns changes for the phrase and the verifier
-only, and the public key stays write-once.
+phrase" and set a new one while signed in.
 
 ### An account with no escrowed identity
 
 It has no phrase to make: `CurrentUserPublicKey` is empty and the owner
 recipient isn't offered. Setting up a phrase there is a registration with an
 identity attached, which `requireSameEscrow` already allows while `public_key`
-is NULL. Nothing was ever sealed to a key the owner doesn't have, since the
-owner recipient is only offered once a key exists.
+is NULL. No secret was sealed to a key the owner lacks, since the owner
+recipient is only offered once a key exists. A secret sealed to the owner's key
+after the identity is lost with no phrase is the unrecoverable case ADR 21
+already names.
 
 ### The owner is told in the audit log
 
 hush-hush has no email. Recovery and replacing the phrase each write an audit
 entry (`recovery_used`, `recovery_phrase_replaced`), and Settings shows the
-date of the last recovery. A recovery also ends every session, so anyone
-holding an old one is signed out.
+date of the last recovery. A recovery also ends every session, and the
+owner's old passkeys stop working. For an owner who never looks, that is the
+signal.
 
 ## Departures from NIST guidance on recovery codes
 
-The NIST digital identity guidelines on [saved recovery codes](https://pages.nist.gov/800-63-4/sp800-63b/events/)
-asks for 64 random bits or more, throttling, hashed storage, replacement after
-use, and a notification on replacement and recovery.
+The NIST digital identity guidelines on
+[saved recovery codes](https://pages.nist.gov/800-63-4/sp800-63b/events/) ask
+for 64 random bits or more, throttling, hashed storage, replacement after use,
+and a notification on replacement and recovery.
 
+- **Phishing resistance is lost for this route.** A passkey is bound to the
+  origin. A typed phrase can be harvested by a lookalike page or by script in
+  the page, and it gives full account takeover. ADR 32's content security
+  policy limits the script case. The phrase is a break-glass credential, and
+  the UI should say so.
 - **A public verifier instead of a hash.** Both stop the server from learning
   the phrase. With 128 random bits a stolen verifier can't be ground back to
-  the phrase, which is the case a hash exists for.
-- **Throttling at the proxy.** ADR 30 already decided this. The server has no
-  per-address view behind a proxy.
-- **Notification in the app only.** There is no email or phone to notify. The
-  audit log and Settings carry it, and an owner who never looks sees nothing.
-  This doesn't meet the rule's letter.
+  the phrase, and the encrypted blob is an equal offline oracle anyway.
+- **Throttling at the proxy.** ADR 30 already decided this. It depends on a
+  proxy being there, and 128 bits is what makes that acceptable.
+- **Notification in the app only.** There is no email or phone to notify. This
+  doesn't meet the rule's letter.
+- **Replacement after use is met.** A recovery replaces the phrase.
 
 ## Consequences
 
 - Two new columns, `recovery_verifier` and `recovery_created_at`, added with
-  `addColumnIfMissing`, and a `recovery_challenges` table.
-- Three new operations in `api/openapi.yaml`. They carry `x-mcp-excluded`
-  (a browser ceremony an agent can't perform) and `x-cli-excluded`, with the
+  `addColumnIfMissing`, and a `recovery_ceremonies` table.
+- Four new operations in `api/openapi.yaml`. They carry `x-mcp-excluded` (a
+  browser ceremony an agent can't perform) and `x-cli-excluded`, with the
   reason that the phrase never leaves the browser.
+- The server holds a `HMAC` key for challenges, kept the way its other
+  secrets are.
 - An owner who has lost the phrase and every passkey is still locked out. That
   case stays the README's "Starting over without a passkey".
 - Anyone holding the phrase is the owner. It has the same weight as a passkey
