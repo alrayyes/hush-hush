@@ -225,6 +225,6 @@ describe('extendChoice', () => {
 	it('holds the choice to the limit the server gave', () => {
 		expect(
 			extendChoice({ expires_at: at(120), extendable_until: at(150) }, now),
-		).toEqual({ days: 150, maxDays: 150 });
+		).toEqual({ days: 150, minDays: 121, maxDays: 150 });
 	});
 });

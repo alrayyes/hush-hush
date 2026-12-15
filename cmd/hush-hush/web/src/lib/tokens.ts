@@ -133,7 +133,7 @@ export function atLimit(token: {
 export function extendChoice(
 	token: { expires_at: string; extendable_until?: string },
 	now: Date = new Date(),
-): { days: number; maxDays: number } {
+): { days: number; minDays: number; maxDays: number } {
 	const dayMs = SECONDS_PER_DAY * 1000;
 	const left = Math.max(
 		0,
@@ -148,6 +148,13 @@ export function extendChoice(
 			)
 		: TTL_DAYS.max;
 	const wanted = left <= 90 ? 90 : left + 90;
+	// A day past what is left: anything shorter isn't an extension, and the
+	// server answers it with a 409.
+	const minDays = left + 1;
 
-	return { days: Math.min(wanted, maxDays), maxDays };
+	return {
+		days: Math.max(Math.min(wanted, maxDays), Math.min(minDays, maxDays)),
+		minDays,
+		maxDays,
+	};
 }

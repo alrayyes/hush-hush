@@ -105,6 +105,8 @@ const badgeClass = $derived(
 		</p>
 	{/if}
 	<div class="flex flex-wrap gap-3">
-		<TokenActions {token} {onextend} {onrotate} {onrevoke} {onpurge} />
+		<TokenActions
+			token={{ ...token, consumer: showId ? subtitle : undefined }}
+			{onextend} {onrotate} {onrevoke} {onpurge} />
 	</div>
 </li>

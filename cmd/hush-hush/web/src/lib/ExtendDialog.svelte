@@ -59,9 +59,12 @@ async function submit(event: SubmitEvent) {
 		newExpiry = done.expires_at;
 		onextended();
 	} catch (err) {
-		// A 409 is the server saying the token is no longer active.
+		// A 409 is the server saying it can't be extended: it expired, was
+		// revoked, or already lasts that long. Refresh the list so the row
+		// stops offering Extend.
 		if (err instanceof ApiError && err.status === 409) {
 			expired = true;
+			onextended();
 		} else {
 			error =
 				err instanceof ApiError ? err.message : 'Failed to extend the token.';
@@ -82,9 +85,9 @@ async function submit(event: SubmitEvent) {
 			</Dialog.Footer>
 		{:else if expired}
 			<Dialog.Header>
-				<Dialog.Title>This token has expired</Dialog.Title>
+				<Dialog.Title>This token can't be extended</Dialog.Title>
 			</Dialog.Header>
-			<p>It can't be extended any more. Make a new token instead.</p>
+			<p>It has expired, been revoked, or already lasts that long. Make a new token instead.</p>
 			<Dialog.Footer>
 				<Dialog.Close class={buttonVariants({ variant: 'outline' })}>Close</Dialog.Close>
 				<Button onclick={() => { open = false; oncreate(); }}>Create a new token</Button>
@@ -109,7 +112,7 @@ async function submit(event: SubmitEvent) {
 							id="extend-days"
 							class="w-full"
 							type="number"
-							min={1}
+							min={choice.minDays}
 							max={choice.maxDays}
 							bind:value={days}
 							required

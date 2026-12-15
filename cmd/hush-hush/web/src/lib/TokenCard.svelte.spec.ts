@@ -155,3 +155,31 @@ test.each([
 	// The icon goes with the words, never colour alone (WCAG 1.4.1).
 	expect(badge.element().querySelector('svg') !== null).toBe(days <= 30);
 });
+
+// Two consumers can hold tokens with one description, so the buttons carry the
+// consumer too and every accessible name on the page stays unique.
+test('a consumer token names its consumer in every button', async () => {
+	const screen = await render(TokenCard, {
+		token: {
+			...token,
+			status: 'active',
+			allowed_actions: ['rotate', 'extend', 'revoke'],
+		},
+		subtitle: 'ci-runner',
+		showId: true,
+		...handlers,
+	});
+
+	await expect
+		.element(
+			screen.getByRole('button', { name: 'Extend deploy for ci-runner' }),
+		)
+		.toBeVisible();
+	await expect
+		.element(
+			screen.getByRole('button', {
+				name: 'More actions for deploy for ci-runner',
+			}),
+		)
+		.toBeVisible();
+});

@@ -20,6 +20,7 @@ let {
 }: {
 	token: {
 		description: string;
+		consumer?: string;
 		status?: string;
 		allowed_actions?: TokenAction[];
 	};
@@ -30,6 +31,13 @@ let {
 	onpurge: () => void;
 } = $props();
 
+// Two consumers can hold tokens with the same description, so a consumer
+// token's buttons name the consumer too.
+const label = $derived(
+	token.consumer
+		? `${token.description} for ${token.consumer}`
+		: token.description,
+);
 const can = (action: TokenAction) => token.allowed_actions?.includes(action);
 const rotateVisible = $derived(atLimit(token));
 const menuHasRotate = $derived(can('rotate') && !rotateVisible);
@@ -40,19 +48,19 @@ const item =
 </script>
 
 {#if can('extend')}
-	<Button variant="outline" {size} class={target} aria-label="Extend {token.description}" onclick={onextend}>
+	<Button variant="outline" {size} class={target} aria-label="Extend {label}" onclick={onextend}>
 		Extend
 	</Button>
 {/if}
 {#if rotateVisible}
-	<Button variant="outline" {size} class={target} aria-label="Rotate {token.description}" onclick={onrotate}>
+	<Button variant="outline" {size} class={target} aria-label="Rotate {label}" onclick={onrotate}>
 		Rotate
 	</Button>
 {/if}
 {#if hasMenu}
 	<DropdownMenu.Root>
 		<DropdownMenu.Trigger
-			aria-label="More actions for {token.description}"
+			aria-label="More actions for {label}"
 			class={buttonVariants({ variant: 'outline', size, class: target })}
 		>
 			<EllipsisIcon aria-hidden="true" />
