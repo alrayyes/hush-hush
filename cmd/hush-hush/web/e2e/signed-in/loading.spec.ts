@@ -41,6 +41,9 @@ for (const theme of ['light', 'dark'] as const) {
 
 			const boot = page.locator('#boot');
 			await expect(boot.getByText('HUSH-HUSH')).toBeVisible();
+			const logo = boot.locator('img[src="/icons/icon.svg"]');
+			await expect(logo).toBeVisible();
+			await expect(logo).toHaveAttribute('alt', '');
 			await expect(boot.locator('.boot-title')).toHaveText('Secrets');
 			await expect(boot.locator('.boot-nav')).toContainText('Consumers');
 			await expect(

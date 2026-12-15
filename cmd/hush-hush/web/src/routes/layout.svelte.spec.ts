@@ -85,7 +85,22 @@ test('the top bar carries the brand, the instance label and an Online pill', asy
 	const brand = [...bar.element().querySelectorAll('span')].find(
 		(span) => span.textContent === 'HUSH-HUSH',
 	);
-	expect(brand?.parentElement?.children).toHaveLength(2);
+	expect(brand?.parentElement?.children).toHaveLength(3);
+});
+
+// #1336: the app's own mark sits before the name, decorative.
+test('the top bar shows the logo right before the name, as a decorative image', async () => {
+	const screen = await render(Layout, { data, children });
+
+	const bar = screen.getByRole('banner');
+	await expect.poll(() => bar.element().textContent).toContain('HUSH-HUSH');
+	const brand = [...bar.element().querySelectorAll('span')].find(
+		(span) => span.textContent === 'HUSH-HUSH',
+	);
+	const logo = brand?.previousElementSibling;
+	expect(logo?.tagName).toBe('IMG');
+	expect(logo?.getAttribute('src')).toBe('/icons/icon.svg');
+	expect(logo?.getAttribute('alt')).toBe('');
 });
 
 test('a failed health check reads Offline and claims neither Online nor an instance', async () => {
@@ -102,7 +117,7 @@ test('a failed health check reads Offline and claims neither Online nor an insta
 	const brand = [...bar.element().querySelectorAll('span')].find(
 		(span) => span.textContent === 'HUSH-HUSH',
 	);
-	expect(brand?.parentElement?.children).toHaveLength(1);
+	expect(brand?.parentElement?.children).toHaveLength(2);
 });
 
 // #301: the current page's link carries aria-current="page", in the top nav
