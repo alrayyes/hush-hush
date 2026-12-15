@@ -157,7 +157,7 @@ export const articles: Article[] = [
 			},
 			{ h: 'Tokens' },
 			{
-				p: 'Create, rotate and revoke bearer and consumer tokens on their own tabs. A token close to expiry says so.',
+				p: 'Create, extend, rotate and revoke bearer and consumer tokens on their own tabs. A token close to expiry says so. Extend is on each row; Rotate and Revoke are under the … menu. A token at its limit can only be rotated.',
 			},
 		],
 	},

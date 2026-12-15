@@ -13,14 +13,19 @@ const token = {
 	expires_at: pastExpiry,
 	revoked: false,
 };
-const handlers = { onrotate: vi.fn(), onrevoke: vi.fn(), onpurge: vi.fn() };
+const handlers = {
+	onextend: vi.fn(),
+	onrotate: vi.fn(),
+	onrevoke: vi.fn(),
+	onpurge: vi.fn(),
+};
 
-test('a token the server calls active keeps Rotate and Revoke when the browser clock says it expired', async () => {
+test('a token the server calls active keeps Extend, Rotate and Revoke when the browser clock says it expired', async () => {
 	const screen = await render(TokenCard, {
 		token: {
 			...token,
 			status: 'active',
-			allowed_actions: ['rotate', 'revoke'],
+			allowed_actions: ['rotate', 'extend', 'revoke'],
 		},
 		subtitle: 'ci-runner',
 		...handlers,
@@ -32,14 +37,63 @@ test('a token the server calls active keeps Rotate and Revoke when the browser c
 		.element(screen.getByText('Active', { exact: true }))
 		.not.toBeInTheDocument();
 	await expect
+		.element(screen.getByRole('button', { name: 'Extend deploy' }))
+		.toBeVisible();
+	// Rotate and Revoke wait in the menu (#1353).
+	await expect
 		.element(screen.getByRole('button', { name: 'Rotate' }))
+		.not.toBeInTheDocument();
+	await screen.getByRole('button', { name: 'More actions for deploy' }).click();
+	await expect
+		.element(screen.getByRole('menuitem', { name: 'Rotate' }))
 		.toBeVisible();
 	await expect
-		.element(screen.getByRole('button', { name: 'Revoke' }))
+		.element(screen.getByRole('menuitem', { name: 'Revoke' }))
 		.toBeVisible();
 	await expect
 		.element(screen.getByRole('button', { name: 'Delete permanently' }))
 		.not.toBeInTheDocument();
+});
+
+test('Extend calls onextend', async () => {
+	const onextend = vi.fn();
+	const screen = await render(TokenCard, {
+		token: {
+			...token,
+			status: 'active',
+			allowed_actions: ['rotate', 'extend', 'revoke'],
+		},
+		subtitle: 'ci-runner',
+		...handlers,
+		onextend,
+	});
+	const button = screen.getByRole('button', { name: 'Extend deploy' });
+
+	await button.click();
+	expect(onextend).toHaveBeenCalledOnce();
+});
+
+test('a token at its limit has no Extend, says so, and keeps Rotate beside it', async () => {
+	const screen = await render(TokenCard, {
+		token: {
+			...token,
+			status: 'active',
+			expires_at: '2099-01-01T00:00:00Z',
+			allowed_actions: ['rotate', 'revoke'],
+		},
+		subtitle: 'ci-runner',
+		...handlers,
+	});
+
+	await expect
+		.element(screen.getByText(/At its limit\. Rotate it before/))
+		.toBeVisible();
+	await expect
+		.element(screen.getByRole('button', { name: 'Extend deploy' }))
+		.not.toBeInTheDocument();
+	await expect
+		.element(screen.getByRole('button', { name: 'Rotate deploy' }))
+		.toBeVisible();
 });
 
 test('a token the server calls expired offers only Delete permanently', async () => {
@@ -63,7 +117,7 @@ test('a token the server calls expired offers only Delete permanently', async ()
 		.not.toBeInTheDocument();
 });
 
-test('clicking a button calls its own handler', async () => {
+test('choosing Revoke in the menu calls its handler', async () => {
 	const onrevoke = vi.fn();
 	const screen = await render(TokenCard, {
 		token: {
@@ -76,7 +130,8 @@ test('clicking a button calls its own handler', async () => {
 		onrevoke,
 	});
 
-	await screen.getByRole('button', { name: 'Revoke' }).click();
+	await screen.getByRole('button', { name: 'More actions for deploy' }).click();
+	await screen.getByRole('menuitem', { name: 'Revoke' }).click();
 
 	expect(onrevoke).toHaveBeenCalledOnce();
 });
@@ -99,4 +154,32 @@ test.each([
 	await expect.element(badge).toHaveTextContent(text);
 	// The icon goes with the words, never colour alone (WCAG 1.4.1).
 	expect(badge.element().querySelector('svg') !== null).toBe(days <= 30);
+});
+
+// Two consumers can hold tokens with one description, so the buttons carry the
+// consumer too and every accessible name on the page stays unique.
+test('a consumer token names its consumer in every button', async () => {
+	const screen = await render(TokenCard, {
+		token: {
+			...token,
+			status: 'active',
+			allowed_actions: ['rotate', 'extend', 'revoke'],
+		},
+		subtitle: 'ci-runner',
+		showId: true,
+		...handlers,
+	});
+
+	await expect
+		.element(
+			screen.getByRole('button', { name: 'Extend deploy for ci-runner' }),
+		)
+		.toBeVisible();
+	await expect
+		.element(
+			screen.getByRole('button', {
+				name: 'More actions for deploy for ci-runner',
+			}),
+		)
+		.toBeVisible();
 });

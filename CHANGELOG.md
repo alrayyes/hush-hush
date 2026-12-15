@@ -1,5 +1,26 @@
 # Changelog
 
+## [5.7.0](https://github.com/alrayyes/hush-hush/compare/v5.6.0...v5.7.0) (2026-12-15)
+
+
+### Features
+
+* **web:** extend a token from the settings lists ([#1362](https://github.com/alrayyes/hush-hush/issues/1362)) ([e4fc257](https://github.com/alrayyes/hush-hush/commit/e4fc2572045ca0acf68d358a90b40f0adcaccbfa))
+* **web:** return to the page you came from after signing in ([#1378](https://github.com/alrayyes/hush-hush/issues/1378)) ([361ff97](https://github.com/alrayyes/hush-hush/commit/361ff97ccd919c5013ae2c40c15b2d7789373931))
+
+## [5.6.0](https://github.com/alrayyes/hush-hush/compare/v5.5.0...v5.6.0) (2026-12-15)
+
+
+### Features
+
+* **web:** redesign the sign-in page and say Sign in everywhere ([#1375](https://github.com/alrayyes/hush-hush/issues/1375)) ([98d0b4b](https://github.com/alrayyes/hush-hush/commit/98d0b4b7715bcaa49970fb7e24622c4341fd6bc8))
+
+
+### Bug Fixes
+
+* **cli:** audit token purge ([#1373](https://github.com/alrayyes/hush-hush/issues/1373)) ([af7bcd9](https://github.com/alrayyes/hush-hush/commit/af7bcd991de94b0b3fa4a682cfa4a78e8c1b39e9)), closes [#1372](https://github.com/alrayyes/hush-hush/issues/1372)
+* **web:** use the hush-hush logo as the tab icon ([#1371](https://github.com/alrayyes/hush-hush/issues/1371)) ([ca59c76](https://github.com/alrayyes/hush-hush/commit/ca59c7640fee060df747822864ee88df49fe908f)), closes [#1370](https://github.com/alrayyes/hush-hush/issues/1370)
+
 ## [5.5.0](https://github.com/alrayyes/hush-hush/compare/v5.4.0...v5.5.0) (2026-12-15)
 
 

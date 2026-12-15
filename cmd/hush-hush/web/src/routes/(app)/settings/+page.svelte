@@ -5,6 +5,8 @@ import {
 	createConsumerToken,
 	createToken,
 	deleteCredential,
+	extendConsumerToken,
+	extendToken,
 	purgeConsumerToken,
 	purgeToken,
 	renameCredential,
@@ -26,6 +28,7 @@ import * as Tabs from '#lib/components/ui/tabs/index.js';
 import { countLabel } from '#lib/count.js';
 import { formatDate, formatTimestamp } from '#lib/datetime.js';
 import ExpiryCell from '#lib/ExpiryCell.svelte';
+import ExtendDialog from '#lib/ExtendDialog.svelte';
 import HelpButton from '#lib/help/HelpButton.svelte';
 import LearnMore from '#lib/help/LearnMore.svelte';
 import Pager from '#lib/Pager.svelte';
@@ -50,6 +53,7 @@ import {
 	SETTINGS_TABS,
 	settingsTabHref,
 } from '#lib/settings-tabs.js';
+import TokenActions from '#lib/TokenActions.svelte';
 import TokenCard from '#lib/TokenCard.svelte';
 import { sortRows } from '#lib/table-sort.js';
 import {
@@ -63,6 +67,13 @@ import { page } from '$app/state';
 import type { PageData } from './$types';
 
 let { data }: { data: PageData } = $props();
+
+type ExtendTarget = {
+	id: string;
+	description: string;
+	expires_at: string;
+	extendable_until?: string;
+};
 
 function apiErrorMessage(err: unknown, fallback: string): string {
 	return err instanceof ApiError ? err.message : fallback;
@@ -201,6 +212,22 @@ async function confirmRevoke() {
 	} catch (err) {
 		revokeError = apiErrorMessage(err, 'Failed to revoke the token.');
 	}
+}
+
+let extendOpen = $state(false);
+let extendTarget = $state<ExtendTarget | null>(null);
+
+function openExtend(token: ExtendTarget) {
+	extendTarget = token;
+	extendOpen = true;
+}
+
+let extendConsumerOpen = $state(false);
+let extendConsumerTarget = $state<ExtendTarget | null>(null);
+
+function openExtendConsumer(token: ExtendTarget) {
+	extendConsumerTarget = token;
+	extendConsumerOpen = true;
 }
 
 let rotateOpen = $state(false);
@@ -810,6 +837,7 @@ $effect(() => {
 					<TokenCard
 						{token}
 						subtitle={token.owner ?? 'cli'}
+						onextend={() => openExtend(token)}
 						onrotate={() => openRotate(token.id)}
 						onrevoke={() => openRevoke(token.id)}
 						onpurge={() => openPurge(token.id)}
@@ -875,21 +903,14 @@ $effect(() => {
 							</td>
 							<td data-label="Actions" class="row-actions">
 								<div class="flex flex-wrap items-center justify-end gap-3 lg:flex-nowrap">
-									{#if token.allowed_actions?.includes('rotate')}
-										<Button variant="outline" size="sm" class="min-h-11 compact:min-h-9" onclick={() => openRotate(token.id)}>
-											Rotate
-										</Button>
-									{/if}
-									{#if token.allowed_actions?.includes('revoke')}
-										<Button variant="destructive" size="sm" class="min-h-11 compact:min-h-9" onclick={() => openRevoke(token.id)}>
-											Revoke
-										</Button>
-									{/if}
-									{#if token.allowed_actions?.includes('purge')}
-										<Button variant="destructive" size="sm" class="min-h-11 compact:min-h-9" onclick={() => openPurge(token.id)}>
-											Delete permanently
-										</Button>
-									{/if}
+									<TokenActions
+										{token}
+										size="sm"
+										onextend={() => openExtend(token)}
+										onrotate={() => openRotate(token.id)}
+										onrevoke={() => openRevoke(token.id)}
+										onpurge={() => openPurge(token.id)}
+									/>
 								</div>
 							</td>
 						</tr>
@@ -1029,6 +1050,7 @@ $effect(() => {
 						{token}
 						subtitle={token.consumer}
 						showId
+						onextend={() => openExtendConsumer(token)}
 						onrotate={() => openRotateConsumerToken(token.id)}
 						onrevoke={() => openRevokeConsumerToken(token.id)}
 						onpurge={() => openPurgeConsumerToken(token.id)}
@@ -1099,33 +1121,14 @@ $effect(() => {
 							</td>
 							<td data-label="Actions" class="row-actions">
 								<div class="flex flex-wrap items-center justify-end gap-3 lg:flex-nowrap">
-									{#if token.allowed_actions?.includes('rotate')}
-										<Button
-											variant="outline"
-											size="sm" class="min-h-11 compact:min-h-9"
-											onclick={() => openRotateConsumerToken(token.id)}
-										>
-											Rotate
-										</Button>
-									{/if}
-									{#if token.allowed_actions?.includes('revoke')}
-										<Button
-											variant="destructive"
-											size="sm" class="min-h-11 compact:min-h-9"
-											onclick={() => openRevokeConsumerToken(token.id)}
-										>
-											Revoke
-										</Button>
-									{/if}
-									{#if token.allowed_actions?.includes('purge')}
-										<Button
-											variant="destructive"
-											size="sm" class="min-h-11 compact:min-h-9"
-											onclick={() => openPurgeConsumerToken(token.id)}
-										>
-											Delete permanently
-										</Button>
-									{/if}
+									<TokenActions
+										{token}
+										size="sm"
+										onextend={() => openExtendConsumer(token)}
+										onrotate={() => openRotateConsumerToken(token.id)}
+										onrevoke={() => openRevokeConsumerToken(token.id)}
+										onpurge={() => openPurgeConsumerToken(token.id)}
+									/>
 								</div>
 							</td>
 						</tr>
@@ -1175,7 +1178,7 @@ $effect(() => {
 		<AlertDialog.Header>
 			<AlertDialog.Title>Delete this passkey?</AlertDialog.Title>
 			<AlertDialog.Description>
-				You won't be able to log in with it any more.
+				You won't be able to sign in with it any more.
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		{#if deleteCredentialError}
@@ -1209,6 +1212,25 @@ $effect(() => {
 		</AlertDialog.Footer>
 	</AlertDialog.Content>
 </AlertDialog.Root>
+
+{#if extendTarget}
+	<ExtendDialog
+		bind:open={extendOpen}
+		token={extendTarget}
+		extend={extendToken}
+		onextended={() => invalidate('app:settings')}
+		oncreate={() => (createTokenOpen = true)}
+	/>
+{/if}
+{#if extendConsumerTarget}
+	<ExtendDialog
+		bind:open={extendConsumerOpen}
+		token={extendConsumerTarget}
+		extend={extendConsumerToken}
+		onextended={() => invalidate('app:settings')}
+		oncreate={() => (createConsumerTokenOpen = true)}
+	/>
+{/if}
 
 <Dialog.Root
 	bind:open={rotateOpen}

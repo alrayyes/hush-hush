@@ -4,9 +4,21 @@ import { getAuthStatus } from '#lib/api.js';
 import { login, registerPasskey } from '#lib/auth.js';
 import CopyableValue from '#lib/CopyableValue.svelte';
 import { Button } from '#lib/components/ui/button/index.js';
+import * as Card from '#lib/components/ui/card/index.js';
 import * as Dialog from '#lib/components/ui/dialog/index.js';
-import { registrationErrorMessage } from '#lib/error-copy.js';
+import {
+	loginErrorMessage,
+	registrationErrorMessage,
+} from '#lib/error-copy.js';
+import { destinationLabel, takeDestination } from '#lib/return-to.js';
 import { goto, invalidate } from '$app/navigation';
+import { page } from '$app/state';
+
+const startingOverUrl =
+	'https://github.com/alrayyes/hush-hush#starting-over-without-a-passkey';
+
+// Read once: signing in clears it, and the message shouldn't vanish first.
+const heading = destinationLabel();
 
 let pending = $state(false);
 let error = $state('');
@@ -22,13 +34,13 @@ let recoveryPhrase = $state<string | null>(null);
 async function closeRecoveryPhrase() {
 	recoveryPhrase = null;
 	await invalidate('app:auth');
-	await goto('/');
+	await goto(takeDestination());
 }
 
 // bootstrapped is undefined while the status check is in flight or has
 // failed, so the login page shows neither action until it resolves -
 // avoids flashing the wrong one, and avoids ever offering "register" to
-// an already-bootstrapped install or "log in" to a fresh one with no way
+// an already-bootstrapped install or "sign in" to a fresh one with no way
 // in (openspec/changes/gate-passkey-registration-ui/design.md's "Loading
 // state" decision).
 let bootstrapped = $state<boolean | undefined>(undefined);
@@ -44,7 +56,16 @@ async function loadStatus() {
 	}
 }
 
-onMount(loadStatus);
+onMount(() => {
+	// Already signed in: nothing to do here, so carry on to the app (#1341).
+	if (page.data.authenticated) {
+		goto(takeDestination());
+
+		return;
+	}
+
+	loadStatus();
+});
 
 async function handleLogin() {
 	pending = true;
@@ -53,15 +74,13 @@ async function handleLogin() {
 	try {
 		await login();
 		await invalidate('app:auth');
-		await goto('/');
-	} catch {
+		await goto(takeDestination());
+	} catch (err) {
 		// web-ui/spec.md's "Failed ceremony shows an error, not a crash"
-		// scenario - a rejected/cancelled browser prompt and a rejected
-		// assertion both land here, and neither gets more detail than
-		// this: the real reason (wrong key, unknown credential, a
-		// cancelled prompt) isn't this visitor's to know.
-		error =
-			"Login failed. Check that you're using a registered passkey and try again.";
+		// scenario. loginErrorMessage tells a closed prompt, a refused
+		// passkey, an unreachable server and a browser without passkeys
+		// apart, and never passes the server's own wording on.
+		error = loginErrorMessage(err);
 	} finally {
 		pending = false;
 	}
@@ -86,10 +105,10 @@ async function handleRegister() {
 			recoveryPhrase = result.recoveryPhrase;
 		} else {
 			await invalidate('app:auth');
-			await goto('/');
+			await goto(takeDestination());
 		}
 	} catch (err) {
-		// Whatever refused it, there may be an account to log in to by now.
+		// Whatever refused it, there may be an account to sign in to by now.
 		await loadStatus();
 		error = registrationErrorMessage(
 			err,
@@ -102,34 +121,59 @@ async function handleRegister() {
 </script>
 
 <svelte:head>
-	<title>Log in - hush-hush</title>
+	<title>Sign in - hush-hush</title>
 </svelte:head>
 
-<main class="mx-auto my-16 max-w-sm px-4 text-center">
-	<h1>hush-hush</h1>
+<main class="mx-auto my-8 w-full max-w-sm px-4 sm:my-16">
+	<Card.Root>
+		<Card.Header>
+			<Card.Title>
+				<h1>{bootstrapped === false ? 'Set up hush-hush' : 'Sign in'}</h1>
+			</Card.Title>
+		</Card.Header>
+		<Card.Content class="flex flex-col gap-4">
+			{#if statusFailed}
+				<p role="alert" class="text-error">
+					Couldn't reach the server. Try again.
+				</p>
+				<Button class="h-11 w-full" onclick={loadStatus}>Retry</Button>
+			{:else if bootstrapped === undefined}
+				<p>Checking account status…</p>
+			{:else if bootstrapped}
+				<p>
+					{heading
+						? `Sign in to continue to ${heading}.`
+						: 'Use a passkey registered to this account.'}
+				</p>
 
-	{#if statusFailed}
-		<p role="alert" class="text-error">Couldn't reach the server. Try again.</p>
-		<Button onclick={loadStatus}>Retry</Button>
-	{:else if bootstrapped === undefined}
-		<p>Checking account status…</p>
-	{:else if bootstrapped}
-		<p>Sign in with a passkey registered to this account.</p>
+				<Button class="h-11 w-full" onclick={handleLogin} disabled={pending}>
+					{pending ? 'Waiting for your passkey…' : 'Sign in with a passkey'}
+				</Button>
 
-		<Button onclick={handleLogin} disabled={pending}>
-			{pending ? 'Waiting for your passkey…' : 'Log in with a passkey'}
-		</Button>
-	{:else}
-		<p>No account yet - register the first passkey to set one up.</p>
+				<details>
+					<summary class="cursor-pointer">Can't sign in?</summary>
+					<p class="mt-2">
+						If every passkey is lost, see
+						<a href={startingOverUrl}>Starting over without a passkey</a>.
+					</p>
+				</details>
+			{:else}
+				<p>No account yet. Create the first passkey to set one up.</p>
 
-		<Button onclick={handleRegister} disabled={pending}>
-			{pending ? 'Waiting for your passkey…' : 'Register passkey'}
-		</Button>
-	{/if}
+				<Button
+					class="h-11 w-full"
+					onclick={handleRegister}
+					disabled={pending}
+				>
+					{pending ? 'Waiting for your passkey…' : 'Create a passkey'}
+				</Button>
+			{/if}
 
-	{#if error}
-		<p role="alert" class="text-error">{error}</p>
-	{/if}
+			{#if error}
+				<p role="alert" class="text-error">{error}</p>
+			{/if}
+		</Card.Content>
+	</Card.Root>
 </main>
 
 <Dialog.Root

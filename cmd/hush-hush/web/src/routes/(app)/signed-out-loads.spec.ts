@@ -14,7 +14,7 @@ describe('a page load whose sign-in check fails', () => {
 		const fetch = vi.fn();
 		vi.stubGlobal('fetch', fetch);
 		const signedOut = new Error('signed out');
-		// A tracked wait reruns the load when Log out rechecks the session.
+		// A tracked wait reruns the load when Sign out rechecks the session.
 		let untracked = false;
 		let waitedUntracked: boolean | undefined;
 

@@ -32,10 +32,9 @@ test('buttons and tabs look clickable', async ({ page }) => {
 	await page.goto('/settings');
 	const idle = page.getByRole('tab', { name: 'Bearer tokens' });
 	await expect(idle).toHaveCSS('cursor', 'pointer');
-	await expect(page.getByRole('button', { name: 'Log out' }).first()).toHaveCSS(
-		'cursor',
-		'pointer',
-	);
+	await expect(
+		page.getByRole('button', { name: 'Sign out' }).first(),
+	).toHaveCSS('cursor', 'pointer');
 
 	const underline = () =>
 		idle.evaluate((el) => getComputedStyle(el).borderBottomColor);

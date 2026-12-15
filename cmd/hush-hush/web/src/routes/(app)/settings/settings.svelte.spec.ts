@@ -14,6 +14,8 @@ const stub = vi.hoisted(() => ({
 	revokeToken: vi.fn(),
 	revokeConsumerToken: vi.fn(),
 	rotateToken: vi.fn(),
+	extendToken: vi.fn(),
+	extendConsumerToken: vi.fn(),
 	rotateConsumerToken: vi.fn(),
 	createConsumerToken: vi.fn(),
 	listConsumerDirectory: vi.fn(),
@@ -40,6 +42,8 @@ vi.mock('#lib/api.js', async (importOriginal) => ({
 	revokeToken: stub.revokeToken,
 	revokeConsumerToken: stub.revokeConsumerToken,
 	rotateToken: stub.rotateToken,
+	extendToken: stub.extendToken,
+	extendConsumerToken: stub.extendConsumerToken,
 	rotateConsumerToken: stub.rotateConsumerToken,
 	createConsumerToken: stub.createConsumerToken,
 	listConsumerDirectory: stub.listConsumerDirectory,
@@ -62,7 +66,7 @@ const live = token({
 	description: 'live token',
 	expires_at: '2020-01-01T00:00:00Z',
 	status: 'active',
-	allowed_actions: ['rotate', 'revoke'],
+	allowed_actions: ['rotate', 'extend', 'revoke'],
 });
 const expired = token({
 	id: 'expired',
@@ -94,7 +98,7 @@ const liveConsumerToken = consumerToken({
 	description: 'live read token',
 	expires_at: '2020-01-01T00:00:00Z',
 	status: 'active',
-	allowed_actions: ['rotate', 'revoke'],
+	allowed_actions: ['rotate', 'extend', 'revoke'],
 });
 const deadConsumerToken = consumerToken({
 	id: 'bbbbbbbbbbbbbbbb',
@@ -179,10 +183,15 @@ test('a token the server calls active shows Rotate and Revoke, whatever the brow
 	const live = row(screen, /live token/);
 
 	await expect
-		.element(live.getByRole('button', { name: 'Rotate' }))
+		.element(live.getByRole('button', { name: /^Extend / }))
+		.toBeVisible();
+	// Rotate and Revoke wait in the "..." menu (#1353).
+	await live.getByRole('button', { name: /^More actions for / }).click();
+	await expect
+		.element(screen.getByRole('menuitem', { name: 'Rotate' }))
 		.toBeVisible();
 	await expect
-		.element(live.getByRole('button', { name: 'Revoke' }))
+		.element(screen.getByRole('menuitem', { name: 'Revoke' }))
 		.toBeVisible();
 	await expect
 		.element(live.getByRole('button', { name: 'Delete permanently' }))
@@ -282,10 +291,15 @@ test('a consumer token the server calls active shows Rotate and Revoke, whatever
 	const live = row(screen, /live read token/);
 
 	await expect
-		.element(live.getByRole('button', { name: 'Rotate' }))
+		.element(live.getByRole('button', { name: /^Extend / }))
+		.toBeVisible();
+	// Rotate and Revoke wait in the "..." menu (#1353).
+	await live.getByRole('button', { name: /^More actions for / }).click();
+	await expect
+		.element(screen.getByRole('menuitem', { name: 'Rotate' }))
 		.toBeVisible();
 	await expect
-		.element(live.getByRole('button', { name: 'Revoke' }))
+		.element(screen.getByRole('menuitem', { name: 'Revoke' }))
 		.toBeVisible();
 	await expect
 		.element(live.getByRole('button', { name: 'Delete permanently' }))
@@ -395,7 +409,12 @@ test.each(cardActions)(
 			.getByRole('listitem')
 			.filter({ hasText: text });
 
-		await card.getByRole('button', { name: button }).click();
+		if (button === 'Rotate' || button === 'Revoke') {
+			await card.getByRole('button', { name: /^More actions for / }).click();
+			await screen.getByRole('menuitem', { name: button }).click();
+		} else {
+			await card.getByRole('button', { name: button }).click();
+		}
 		await screen
 			.getByRole(role, { name: title })
 			.getByRole('button', { name: confirm })
@@ -778,8 +797,9 @@ test('rotating a consumer token shows the new value once, and Copy writes it', a
 		.getByRole('list', { name: 'Consumer token list' })
 		.getByRole('listitem')
 		.filter({ hasText: /live read token/ })
-		.getByRole('button', { name: 'Rotate' })
+		.getByRole('button', { name: /^More actions for / })
 		.click();
+	await screen.getByRole('menuitem', { name: 'Rotate' }).click();
 	await screen
 		.getByRole('dialog', { name: 'Rotate this token?' })
 		.getByRole('button', { name: 'Rotate', exact: true })
@@ -1140,3 +1160,38 @@ test('the passkey list shows its count', async () => {
 		.element(screen.getByRole('status').filter({ hasText: 'passkey' }))
 		.toHaveTextContent(`${n} passkeys`);
 });
+
+// The Extend button opens its dialog and posts to that kind's endpoint
+// (alrayyes/hush-hush#1353). The dialog itself is pinned in
+// ExtendDialog.svelte.spec.ts.
+test.each([
+	['tokens', 'Bearer token list', /live token/, 'extendToken', 'live'],
+	[
+		'consumer-tokens',
+		'Consumer token list',
+		/live read token/,
+		'extendConsumerToken',
+		'aaaaaaaaaaaaaaaa',
+	],
+] as const)(
+	'Extend on a %s card calls its own endpoint',
+	async (tab, list, text, call, id) => {
+		showTab(tab);
+		stub[call].mockResolvedValue({ expires_at: '2030-05-05T00:00:00Z' });
+		const screen = await render(Settings, { data });
+
+		await screen
+			.getByRole('list', { name: list })
+			.getByRole('listitem')
+			.filter({ hasText: text })
+			.getByRole('button', { name: /^Extend / })
+			.click();
+		await screen
+			.getByRole('dialog')
+			.getByRole('button', { name: 'Extend', exact: true })
+			.click();
+
+		await vi.waitFor(() => expect(stub[call]).toHaveBeenCalledOnce());
+		expect(stub[call].mock.calls[0]?.[0]).toBe(id);
+	},
+);

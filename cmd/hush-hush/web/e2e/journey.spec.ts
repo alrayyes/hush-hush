@@ -41,7 +41,7 @@ test('a hard navigation to /audit-log renders the app, not the raw API JSON', as
 	// booted rather than the browser just displaying a JSON array as text
 	// (which would never run any client JS to redirect anywhere).
 	await page.waitForURL('/login');
-	await expect(page).toHaveTitle('Log in - hush-hush');
+	await expect(page).toHaveTitle('Sign in - hush-hush');
 	await expect(page.locator('nav')).toHaveCount(0);
 });
 
@@ -56,7 +56,7 @@ test('a hard navigation to /consumers renders the app, not the raw API JSON', as
 	expect(response?.headers()['content-type']).toContain('text/html');
 
 	await page.waitForURL('/login');
-	await expect(page).toHaveTitle('Log in - hush-hush');
+	await expect(page).toHaveTitle('Sign in - hush-hush');
 	await expect(page.locator('nav')).toHaveCount(0);
 });
 
@@ -150,7 +150,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	});
 
 	await page.goto('/login');
-	await page.getByRole('button', { name: 'Register passkey' }).click();
+	await page.getByRole('button', { name: 'Create a passkey' }).click();
 
 	// tasks.md group 3.2: a first-ever registration shows the escrowed
 	// identity's break-glass recovery phrase exactly once, before the
@@ -262,9 +262,9 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 
 	// alrayyes/hush-hush#481: the phone top bar carries the brand, the
 	// instance label from /healthz, an Online pill, and an account menu that
-	// holds Log out and the theme toggle (the design drops both).
+	// holds Sign out and the theme toggle (the design drops both).
 	const topBar = page.getByRole('banner');
-	await expect(topBar.getByRole('button', { name: 'Log out' })).toHaveCount(0);
+	await expect(topBar.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
 
 	const accountMenu = topBar.getByRole('button', { name: 'Account menu' });
 	const accountBox = await accountMenu.boundingBox();
@@ -288,10 +288,10 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	await page.setViewportSize({ width: 1280, height: 720 });
 	await page.goto('/');
 	await expect(tabBar).toBeHidden();
-	// At desktop width Log out sits in the bar itself, and the account menu
+	// At desktop width Sign out sits in the bar itself, and the account menu
 	// button isn't offered.
 	await expect(topBar.getByText('e2e / local')).toBeVisible();
-	await expect(topBar.getByRole('button', { name: 'Log out' })).toBeVisible();
+	await expect(topBar.getByRole('button', { name: 'Sign out' })).toBeVisible();
 	await expect(
 		topBar.getByRole('button', { name: 'Account menu' }),
 	).toBeHidden();
@@ -1338,7 +1338,8 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	// That a token's status and buttons are the server's answer, not the browser
 	// clock's (#536), is settings.svelte.spec.ts's, for both token tables.
 	// alrayyes/hush-hush#484: below md each token is a card with a
-	// time-left badge and Rotate / Revoke as separate 44px targets. The
+	// time-left badge, an Extend button and a "..." menu as separate 44px
+	// targets (#1353 moved Rotate and Revoke into the menu). The
 	// consumer token above was created with a 30-day TTL.
 	await page.setViewportSize({ width: 390, height: 844 });
 	await expect(consumerTokenRow).toHaveCount(0);
@@ -1352,10 +1353,10 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		/Expires in (29|30) days$/,
 	);
 	const rotateBox = await consumerTokenCard
-		.getByRole('button', { name: 'Rotate' })
+		.getByRole('button', { name: /^Extend / })
 		.boundingBox();
 	const revokeBox = await consumerTokenCard
-		.getByRole('button', { name: 'Revoke' })
+		.getByRole('button', { name: /^More actions for / })
 		.boundingBox();
 	for (const box of [rotateBox, revokeBox]) {
 		expect(box?.width).toBeGreaterThanOrEqual(44);
@@ -1374,7 +1375,10 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	expect(settingsCardResults.violations).toEqual([]);
 	await page.setViewportSize({ width: 1280, height: 720 });
 
-	await consumerTokenRow.getByRole('button', { name: 'Rotate' }).click();
+	await consumerTokenRow
+		.getByRole('button', { name: /^More actions for / })
+		.click();
+	await page.getByRole('menuitem', { name: 'Rotate' }).click();
 	const rotateConsumerTokenDialog = page.getByRole('dialog', {
 		name: 'Rotate this token?',
 	});
@@ -1393,7 +1397,10 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		.getByRole('button', { name: 'Done' })
 		.click();
 
-	await consumerTokenRow.getByRole('button', { name: 'Revoke' }).click();
+	await consumerTokenRow
+		.getByRole('button', { name: /^More actions for / })
+		.click();
+	await page.getByRole('menuitem', { name: 'Revoke' }).click();
 	await page
 		.getByRole('alertdialog', { name: 'Revoke this token?' })
 		.getByRole('button', { name: 'Revoke', exact: true })
@@ -1402,10 +1409,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		'Revoked',
 	);
 	await expect(
-		consumerTokenRow.getByRole('button', { name: 'Rotate' }),
-	).toHaveCount(0);
-	await expect(
-		consumerTokenRow.getByRole('button', { name: 'Revoke' }),
+		consumerTokenRow.getByRole('button', { name: /^(Extend|More actions) / }),
 	).toHaveCount(0);
 
 	// Consumers directory: Tokens count column, linking to a filtered
@@ -1567,4 +1571,18 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	// What is left of the session is the next specs' starting point: they run
 	// after this one, signed in as the user it registered (e2e/session.ts).
 	await context.storageState({ path: SESSION_FILE });
+
+	// #1341: the way back. A visit to Settings with no session is sent to
+	// sign-in, and signing in with the passkey this journey registered lands on
+	// Settings, not Secrets. No lower layer proves the redirect, the stored
+	// destination and the passkey ceremony meeting in one tab. The cookies go
+	// without a sign-out, so the saved session above stays valid.
+	await context.clearCookies();
+	await page.goto('/settings');
+	await page.waitForURL('/login');
+	await expect(
+		page.getByText('Sign in to continue to Settings.'),
+	).toBeVisible();
+	await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
+	await page.waitForURL('/settings');
 });

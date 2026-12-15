@@ -92,7 +92,7 @@ test('row buttons are big enough for a finger and compact for a mouse', async ({
 				const buttons = on
 					.getByRole('tabpanel', { name: tab })
 					.getByRole('button', {
-						name: /^(Rename|Delete|Rotate|Revoke|Delete permanently)$/,
+						name: /^(Rename|Delete|Delete permanently|Extend .*|More actions for .*)$/,
 					});
 				await expect(buttons.first(), where).toBeVisible();
 
