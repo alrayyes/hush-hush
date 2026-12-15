@@ -12,7 +12,11 @@
 import { ed25519 } from '@noble/curves/ed25519.js';
 import { hkdf } from '@noble/hashes/hkdf.js';
 import { sha256 } from '@noble/hashes/sha2.js';
-import { generateMnemonic, mnemonicToSeedSync } from '@scure/bip39';
+import {
+	generateMnemonic,
+	mnemonicToSeedSync,
+	validateMnemonic,
+} from '@scure/bip39';
 import { wordlist as englishWordlist } from '@scure/bip39/wordlists/english.js';
 import {
 	generateIdentity as generateAgeIdentity,
@@ -310,6 +314,85 @@ export function signPhraseReplacement(
 	const message = lengthPrefixed(text(PHRASE_REPLACE_LABEL), nonce, stored);
 
 	return bytesToBase64(ed25519.sign(message, recoverySigningKey(phrase)));
+}
+
+const RECOVER_PROVE_LABEL = 'recover-prove-v1';
+const RECOVER_COMPLETE_OLD_LABEL = 'recover-complete-v1';
+const RECOVER_COMPLETE_NEW_LABEL = 'recover-complete-new-v1';
+
+const fromBase64 = (value: string) =>
+	Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
+
+// signRecoveryProof proves the phrase is in hand at the start of a recovery
+// sign-in: the signature covers the id and challenge the server made, as raw
+// bytes (internal/api/recover.go).
+export function signRecoveryProof(
+	phrase: string,
+	id: string,
+	challenge: string,
+): string {
+	const message = lengthPrefixed(
+		new TextEncoder().encode(RECOVER_PROVE_LABEL),
+		fromBase64(id),
+		fromBase64(challenge),
+	);
+
+	return bytesToBase64(ed25519.sign(message, recoverySigningKey(phrase)));
+}
+
+export interface RecoveryCompleteFields {
+	ceremonyId: string;
+	wrappedIdentity: string;
+	recoveryWrappedIdentity: string;
+	recoveryVerifier: string;
+}
+
+// signRecoveryComplete signs the last call twice, once with the old phrase and
+// once with the new, over a hash of the fields the server will store. An absent
+// wrapped identity is the empty string, as the server hashes it.
+export function signRecoveryComplete(
+	oldPhrase: string,
+	newPhrase: string,
+	fields: RecoveryCompleteFields,
+): { oldSignature: string; newSignature: string } {
+	const text = (value: string) => new TextEncoder().encode(value);
+	const stored = sha256(
+		lengthPrefixed(
+			text(fields.wrappedIdentity),
+			text(fields.recoveryWrappedIdentity),
+			text(fields.recoveryVerifier),
+		),
+	);
+	const sign = (phrase: string, label: string) =>
+		bytesToBase64(
+			ed25519.sign(
+				lengthPrefixed(text(label), text(fields.ceremonyId), stored),
+				recoverySigningKey(phrase),
+			),
+		);
+
+	return {
+		oldSignature: sign(oldPhrase, RECOVER_COMPLETE_OLD_LABEL),
+		newSignature: sign(newPhrase, RECOVER_COMPLETE_NEW_LABEL),
+	};
+}
+
+// normalizeRecoveryPhrase folds case and spacing, so a phrase typed with
+// capitals or double spaces still derives the same keys.
+export function normalizeRecoveryPhrase(phrase: string): string {
+	return phrase.trim().toLowerCase().split(/\s+/).join(' ');
+}
+
+// isRecoveryWord says whether a word is on the BIP-39 list, so a typo can be
+// flagged before anything is sent.
+export function isRecoveryWord(word: string): boolean {
+	return englishWordlist.includes(word.trim().toLowerCase());
+}
+
+// isRecoveryPhraseValid checks the phrase's own checksum, so a slip that
+// still spells real words is caught before anything is sent.
+export function isRecoveryPhraseValid(phrase: string): boolean {
+	return validateMnemonic(normalizeRecoveryPhrase(phrase), englishWordlist);
 }
 
 // wrapIdentityWithPrf/unwrapIdentityWithPrf wrap and unwrap the escrowed

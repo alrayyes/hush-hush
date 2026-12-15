@@ -3,6 +3,7 @@ import { ApiError, NetworkError } from './api';
 import {
 	errorCopy,
 	loginErrorMessage,
+	recoveryErrorMessage,
 	registrationErrorMessage,
 } from './error-copy';
 
@@ -88,5 +89,57 @@ describe('loginErrorMessage', () => {
 describe('loginErrorMessage fallback', () => {
 	it('still gives a plain sentence for a failure it does not know', () => {
 		expect(loginErrorMessage(new Error('odd'), true)).toMatch(/try again/i);
+	});
+});
+
+describe('recoveryErrorMessage', () => {
+	const refused = new ApiError(401, 'no');
+
+	it('does not say which part of the phrase was wrong', () => {
+		expect(recoveryErrorMessage(refused, 'phrase')).toBe(
+			"That phrase didn't work. Check every word and try again.",
+		);
+	});
+
+	it('says nothing changed when the ceremony ran out', () => {
+		expect(recoveryErrorMessage(refused, 'finish')).toBe(
+			"This took too long, so nothing changed. Your old phrase still works, and the new one doesn't. Start again.",
+		);
+	});
+
+	it('says to wait when the server rate limits', () => {
+		expect(recoveryErrorMessage(new ApiError(429, 'slow'), 'phrase')).toBe(
+			'Too many tries. Wait a while, then try again.',
+		);
+	});
+
+	it('says the server could not be reached', () => {
+		expect(recoveryErrorMessage(new NetworkError('offline'), 'finish')).toMatch(
+			/reach the server/i,
+		);
+	});
+
+	it('says a closed passkey prompt was closed', () => {
+		const closed = new DOMException('dismissed', 'NotAllowedError');
+
+		expect(recoveryErrorMessage(closed, 'passkey')).toMatch(/closed/i);
+	});
+
+	it('reads a phrase that does not open the identity as a wrong phrase', () => {
+		expect(recoveryErrorMessage(new Error('bad'), 'phrase')).toMatch(
+			/phrase didn't work/,
+		);
+	});
+
+	it('does not blame the phrase for a server fault', () => {
+		expect(recoveryErrorMessage(new ApiError(500, 'down'), 'phrase')).toBe(
+			"That didn't work. Try again in a moment.",
+		);
+	});
+
+	it('says anything else failed, without the error text', () => {
+		expect(
+			recoveryErrorMessage(new Error('boom: secret'), 'finish'),
+		).not.toMatch(/boom/);
 	});
 });
