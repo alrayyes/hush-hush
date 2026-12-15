@@ -48,7 +48,7 @@ produce the same bytes.
 
 1. `POST /auth/recover/begin` returns an id and a challenge. It keeps no state
    and never reads `users`. The id is `expiry || nonce || mac`. The `mac` is
-   a `HMAC` under a key the server makes at start-up and keeps in memory only
+   a `HMAC` (label `recover-id-v1`) under a key the server makes at start-up and keeps in memory only
    (its config has no secret to reuse, and a restart voids only ids under two
    minutes old). The challenge is a second `HMAC` of the id under the same key
    with its own label. A begin flood therefore grows nothing. Comparisons are
@@ -60,12 +60,12 @@ produce the same bytes.
    `recovery_ceremonies`. The row lives 30 minutes, not two, because the owner
    creates a passkey, writes down 12 words and presses Finish inside it. The
    begin id keeps two minutes, since `prove` follows `begin` at once. The row
-   has its own random 128-bit secret, a
+   has its own random 128-bit secret, stored only as its SHA-256, a
    separate unique column for the begin nonce, the WebAuthn session data for a
    new passkey, and an expiry. The response carries the creation options and
    sets a `Secure`, `HttpOnly`, `SameSite=Strict` cookie holding the row's
    secret, scoped to `Path=/auth/recover/complete` with a 30-minute
-   `Max-Age`. The secret has nothing to do with the nonce, so an id seen in
+   `Max-Age`. The `__Host-` cookie prefix needs `Path=/`, so it isn't used. The secret has nothing to do with the nonce, so an id seen in
    a log or by an extension can't forge it. The body also carries a public
    ceremony id, which isn't the secret, and the owner's
    `recovery_wrapped_identity`, since the browser can't open the identity
@@ -84,18 +84,23 @@ produce the same bytes.
    the row, stores the new passkey, deletes every old passkey, every session,
    the old phrase and every other open ceremony row, writes the new blob,
    verifier, `recovery_created_at` and `last_recovery_at`, adds a
-   `recovery_used` audit entry, and starts a session. It never changes
+   `recovery_used` audit entry, and starts a session the way a sign-in does: a
+new id and a new CSRF token, as ADR 13 sets out. It never changes
    `public_key`, and it rejects an empty blob or verifier. Secrets, consumers
    and tokens stay.
 
 When the 30 minutes pass, nothing has changed: the old passkeys, sessions and
 phrase all still work, and the owner starts again from the phrase. The limit
-is a security timeout of 30 minutes, after which nothing has changed. Starting
-over isn't the "extend" WCAG 2.2.1 asks for (a warning, then at least 20
-seconds to extend with a simple action, at least ten times), so this is a known
-departure from that criterion, not a claim of meeting it. The page shows an
-expiry message: "This took too long, so nothing changed. Your old phrase still
-works, and the new one doesn't. Start again." There is no countdown.
+is 30 minutes. Starting over isn't the "extend" WCAG 2.2.1 asks for (a warning,
+then at least 20 seconds to extend with a simple action, at least ten times),
+and the criterion's other options, turning the limit off or adjusting it,
+aren't offered either. The limit is a security timeout, which the criterion's
+essential exception covers, so this is a recorded departure and not a claim of
+meeting "extend". The two minutes between `begin` and `prove` is a limit too,
+but the browser runs both calls at once, so the owner never waits on it. The
+page shows an expiry message: "This took too long, so nothing changed. Your old
+phrase still works, and the new one doesn't. Start again." There is no
+countdown.
 
 A used nonce stays recorded until its id expires, in a `recovery_nonces`
 table of its own that `complete`'s deletes spare, so replaying a `prove`
@@ -125,7 +130,9 @@ can fill. A failed attempt changes no state. An attacker can't evict the
 owner's challenge, because a challenge isn't stored.
 
 A throttled call answers 429, and the screen says "Too many tries. Wait a
-while, then try again." It can't promise a wait, since the proxy sets it.
+while, then try again." It can't promise a wait, since the proxy sets it. ADR
+30 notes the spec doesn't list a 429, because the proxy sends it, so the UI
+handles one the spec never documents.
 
 Throttling stays the reverse proxy's job, as ADR 30 says, and the README names
 `/auth/recover/` as a route to limit. Without a proxy there is no throttle.
@@ -142,16 +149,21 @@ takes one passkey prompt, in this order:
 
 1. The browser makes the new phrase and its verifier. The blob can't exist
    yet: it wraps the identity, which step 3 opens.
-2. `POST /auth/recovery-phrase/begin` takes the new verifier and returns a
-   single-use nonce tied to the session and tagged for this purpose, so a
-   captured login assertion can't be reused. The WebAuthn challenge is
-   `H(nonce || new verifier)`. The challenge lives 30 minutes, for the same
+2. `POST /auth/recovery-phrase/begin` takes the new verifier. It stores the
+   nonce, the verifier and the session id in one row, and `PUT` later reads the
+   verifier from that row, so the client re-sends nothing the server holds.
+   The row is single-use, scoped to that session and tagged for this purpose,
+   so a captured login assertion can't be reused. The WebAuthn challenge is
+   `H(label || nonce || new verifier)` with label `phrase-replace-challenge-v1`
+   and length-prefixed fields. The challenge lives 30 minutes, for the same
    reason as the ceremony row, and expiry changes nothing.
 3. One assertion proves presence and, through the PRF extension, opens the
    identity the new blob wraps. The server asks for the PRF extension, since
    its WebAuthn library rejects output nobody requested. The browser strips
    the PRF result from the assertion before it sends it. The browser then
-   wraps the identity into the new blob.
+   wraps the identity into the new blob. An account with no identity yet
+   follows the section below: the browser makes the identity here, then wraps
+   it.
 4. The new verifier signs `phrase-replace-v1 || nonce || H(new blob)`, which
    proves the client holds the key and binds the blob to this change.
 
@@ -187,8 +199,11 @@ and set a new one while signed in.
 ### A first registration signs what it stores
 
 Every new install starts here. `/auth/register/finish` accepts and stores
-`recovery_verifier` and `recovery_created_at` on the first registration, with
-the blob and verifier required together. The new verifier signs
+`recovery_verifier` on the first registration, with the blob and verifier
+required together (the blob is optional today and still is, but never without
+a verifier). The server sets `recovery_created_at` itself and never reads it
+from the client. The registration challenge is the one in the consumed
+ceremony session, not a new field. The new verifier signs
 `register-escrow-v1 || registration challenge || H(public_key, blob, verifier)`,
 every field length-prefixed, a fifth label beside the four above. The
 signature proves the browser holds the key for the verifier it uploads, and
@@ -201,10 +216,16 @@ recipient isn't offered. Setting one up must not mean creating another
 passkey. So `PUT /auth/recovery-phrase` also accepts `public_key` and a wrapped
 identity for the asserting passkey if it has PRF, and writes them only where
 `public_key IS NULL`. The signature by the new verifier covers those fields too, and
-the owner still gives one fresh assertion, so it stays one prompt.
+the owner still gives one fresh assertion, so it stays one prompt. The signed
+message is `phrase-replace-v1 || nonce || H(public_key, wrapped_identity,
+blob)`, and the two fields that may be absent are always included, as
+zero-length fields, so there is one format. The writes happen in one
+transaction and only where `public_key IS NULL`. If `public_key` is already
+set and the request sends one, the server answers 409 and writes nothing.
 `/auth/register/finish` then refuses `public_key`, a recovery blob or a
 verifier from a signed-in caller, which closes the session-only path
-`registrationIsAuthorized` allows today. No secret was sealed to a key the owner
+`registrationIsAuthorized` allows today. It still takes the per-credential
+wrapped identity, which is how a signed-in owner adds a passkey with PRF. No secret was sealed to a key the owner
 lacks, since the owner recipient is only offered once a key exists. A secret
 sealed to the owner's key after the identity is lost with no phrase is the
 unrecoverable case ADR 21 already names.
@@ -244,6 +265,10 @@ and a notification on replacement and recovery.
   `last_recovery_at` (the date Settings shows), added with
   `addColumnIfMissing`, and the tables `recovery_ceremonies` and
   `recovery_nonces`.
+- An account whose passkeys all lack PRF, with an old blob, can't make a usable
+  phrase, because opening the identity with the old phrase isn't designed
+  here. It stays without phrase recovery until it adds a passkey that has PRF.
+- A new table also holds the replace challenge (nonce, new verifier, session).
 - Five new operations in `api/openapi.yaml`. They carry `x-mcp-excluded` (a
   browser ceremony an agent can't perform) and `x-cli-excluded`, with the
   reason that the phrase never leaves the browser.
