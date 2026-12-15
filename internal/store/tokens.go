@@ -36,6 +36,10 @@ type WriteToken struct {
 	ExpiresAt   string
 	Revoked     bool
 	LastUsedAt  string // "" means never used
+
+	// SecretIssuedAt is when the current secret was issued: set on create
+	// and rotate, never on extend. The extension limit counts from it.
+	SecretIssuedAt string
 }
 
 // CreateWriteToken issues a new write-path token, valid for ttl from now,
@@ -55,16 +59,17 @@ func (s *Store) CreateWriteToken(ctx context.Context, description string, ttl ti
 
 	now := time.Now().UTC()
 	wt := WriteToken{
-		ID:          id,
-		Description: description,
-		Owner:       owner,
-		CreatedAt:   now.Format(time.RFC3339),
-		ExpiresAt:   now.Add(ttl).Format(time.RFC3339),
+		ID:             id,
+		Description:    description,
+		Owner:          owner,
+		CreatedAt:      now.Format(time.RFC3339),
+		ExpiresAt:      now.Add(ttl).Format(time.RFC3339),
+		SecretIssuedAt: now.Format(time.RFC3339),
 	}
 
 	if _, err := s.execWrite(ctx,
-		`INSERT INTO write_tokens (id, token_hash, description, created_at, expires_at, owner) VALUES (?, ?, ?, ?, ?, ?)`,
-		wt.ID, hashToken(token), wt.Description, wt.CreatedAt, wt.ExpiresAt, nullableString(owner),
+		`INSERT INTO write_tokens (id, token_hash, description, created_at, expires_at, owner, secret_issued_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		wt.ID, hashToken(token), wt.Description, wt.CreatedAt, wt.ExpiresAt, nullableString(owner), wt.SecretIssuedAt,
 	); err != nil {
 		return WriteToken{}, "", fmt.Errorf("create write token: %w", err)
 	}
@@ -117,7 +122,7 @@ func (s *Store) AuthenticateWriteToken(ctx context.Context, token string) (id st
 // which by design no longer exists anywhere to list.
 func (s *Store) ListWriteTokens(ctx context.Context) ([]WriteToken, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, description, owner, created_at, expires_at, revoked_at, last_used_at FROM write_tokens ORDER BY created_at, id`)
+		`SELECT id, description, owner, created_at, expires_at, revoked_at, last_used_at, secret_issued_at FROM write_tokens ORDER BY created_at, id`)
 	if err != nil {
 		return nil, fmt.Errorf("list write tokens: %w", err)
 	}
@@ -126,17 +131,18 @@ func (s *Store) ListWriteTokens(ctx context.Context) ([]WriteToken, error) {
 	var tokens []WriteToken
 	for rows.Next() {
 		var (
-			t                            WriteToken
-			owner, revokedAt, lastUsedAt sql.NullString
+			t                                            WriteToken
+			owner, revokedAt, lastUsedAt, secretIssuedAt sql.NullString
 		)
 
-		if err := rows.Scan(&t.ID, &t.Description, &owner, &t.CreatedAt, &t.ExpiresAt, &revokedAt, &lastUsedAt); err != nil {
+		if err := rows.Scan(&t.ID, &t.Description, &owner, &t.CreatedAt, &t.ExpiresAt, &revokedAt, &lastUsedAt, &secretIssuedAt); err != nil {
 			return nil, fmt.Errorf("scan write token: %w", err)
 		}
 
 		t.Owner = owner.String
 		t.Revoked = revokedAt.Valid
 		t.LastUsedAt = lastUsedAt.String
+		t.SecretIssuedAt = secretIssuedAt.String
 		tokens = append(tokens, t)
 	}
 
@@ -195,9 +201,9 @@ func (s *Store) RotateWriteToken(ctx context.Context, id string, ttl time.Durati
 	expiresAt := now.Add(ttl).Format(time.RFC3339)
 
 	result, err := s.execWrite(ctx,
-		`UPDATE write_tokens SET token_hash = ?, expires_at = ?, last_used_at = NULL
+		`UPDATE write_tokens SET token_hash = ?, expires_at = ?, last_used_at = NULL, secret_issued_at = ?
 		 WHERE id = ? AND revoked_at IS NULL AND expires_at > ?`,
-		hashToken(token), expiresAt, id, now.Format(time.RFC3339),
+		hashToken(token), expiresAt, now.Format(time.RFC3339), id, now.Format(time.RFC3339),
 	)
 	if err != nil {
 		return WriteToken{}, "", fmt.Errorf("rotate write token: %w", err)
@@ -218,8 +224,8 @@ func (s *Store) RotateWriteToken(ctx context.Context, id string, ttl time.Durati
 	)
 
 	if err := s.db.QueryRowContext(ctx,
-		`SELECT id, description, owner, created_at, expires_at FROM write_tokens WHERE id = ?`, id,
-	).Scan(&wt.ID, &wt.Description, &owner, &wt.CreatedAt, &wt.ExpiresAt); err != nil {
+		`SELECT id, description, owner, created_at, expires_at, secret_issued_at FROM write_tokens WHERE id = ?`, id,
+	).Scan(&wt.ID, &wt.Description, &owner, &wt.CreatedAt, &wt.ExpiresAt, &wt.SecretIssuedAt); err != nil {
 		return WriteToken{}, "", fmt.Errorf("rotate write token: %w", err)
 	}
 	wt.Owner = owner.String
