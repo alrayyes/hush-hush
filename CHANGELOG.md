@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.8.0](https://github.com/alrayyes/hush-hush/compare/v5.7.0...v5.8.0) (2026-12-15)
+
+
+### Features
+
+* **web:** extend several expiring tokens at once ([#1380](https://github.com/alrayyes/hush-hush/issues/1380)) ([a162917](https://github.com/alrayyes/hush-hush/commit/a16291752cafa88f0d8d8bc2ee2d175ac3df3f90))
+
 ## [5.7.0](https://github.com/alrayyes/hush-hush/compare/v5.6.0...v5.7.0) (2026-12-15)
 
 
