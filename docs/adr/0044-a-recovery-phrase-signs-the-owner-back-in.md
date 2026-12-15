@@ -37,7 +37,8 @@ dependency (age-encryption pulls it in today, which isn't a pin of ours).
 `WebCrypto`'s Ed25519 can't import a seed, so it isn't used.
 
 Every signature covers a domain-separated message: a label that names the
-operation (`recover-prove-v1`, `recover-complete-v1`, `phrase-replace-v1`)
+operation (`recover-prove-v1`, `recover-complete-v1`, `recover-complete-new-v1`,
+`phrase-replace-v1`)
 followed by length-prefixed fields, so no two operations or field splits can
 produce the same bytes.
 
@@ -76,7 +77,8 @@ produce the same bytes.
    ceremony id || H(payload)` proves the client holds the new key. One transaction then consumes
    the row, stores the new passkey, deletes every old passkey, every session,
    the old phrase and every other open ceremony row, writes the new blob,
-   verifier and `recovery_created_at`, and starts a session. It never changes
+   verifier, `recovery_created_at` and `last_recovery_at`, adds a
+   `recovery_used` audit entry, and starts a session. It never changes
    `public_key`, and it rejects an empty blob or verifier. Secrets, consumers
    and tokens stay.
 
@@ -97,7 +99,8 @@ The identity key doesn't change, so every secret sealed to it still opens.
 `prove` and `complete` answer one 401 with one body and no varying headers for
 a bad MAC, an expired id, a used nonce, a bad signature, no verifier, a missing
 cookie and a failed attestation. With no verifier, `prove` still runs one
-Ed25519 verification, against a fixed dummy key, so "no phrase" and "wrong
+Ed25519 verification, against a fixed dummy key whose private half nobody
+knows, and discards the result, so "no phrase" and "wrong
 phrase" cost the same.
 
 ### No lockout, so a stranger can't lock the owner out
