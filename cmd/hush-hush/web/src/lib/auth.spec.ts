@@ -112,6 +112,40 @@ function stubPrfAssertion(...secrets: Uint8Array[]) {
 }
 
 describe('registerPasskey', () => {
+	// The server only lets a passkey be added within a couple of minutes of
+	// a passkey login, so adding another one starts with a tap. The first-ever
+	// registration has no passkey to tap.
+	it('on a later registration, signs in with a passkey before it begins', async () => {
+		getAuthStatus.mockResolvedValue(true);
+		finishLogin.mockClear();
+		beginRegistration.mockClear();
+		startRegistration.mockResolvedValue({
+			id: 'new-cred',
+			clientExtensionResults: nonPrfExtensionResults,
+		});
+
+		const { registerPasskey } = await import('./auth');
+		await registerPasskey();
+
+		expect(finishLogin.mock.invocationCallOrder[0]).toBeLessThan(
+			beginRegistration.mock.invocationCallOrder[0],
+		);
+	});
+
+	it('on a first-ever registration, does not ask for a passkey tap first', async () => {
+		getAuthStatus.mockResolvedValue(false);
+		finishLogin.mockClear();
+		startRegistration.mockResolvedValue({
+			id: 'new-cred',
+			clientExtensionResults: nonPrfExtensionResults,
+		});
+
+		const { registerPasskey } = await import('./auth');
+		await registerPasskey();
+
+		expect(finishLogin).not.toHaveBeenCalled();
+	});
+
 	it('unwraps the publicKey field before handing it to startRegistration', async () => {
 		getAuthStatus.mockResolvedValue(true);
 		startRegistration.mockResolvedValue({
