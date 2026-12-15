@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.4.0](https://github.com/alrayyes/hush-hush/compare/v5.3.0...v5.4.0) (2026-12-15)
+
+
+### Features
+
+* **cli:** add token extend ([#1363](https://github.com/alrayyes/hush-hush/issues/1363)) ([c66d28f](https://github.com/alrayyes/hush-hush/commit/c66d28f63bb5cbdd86d3045ba667c6f84900f05b))
+
 ## [5.3.0](https://github.com/alrayyes/hush-hush/compare/v5.2.0...v5.3.0) (2026-12-15)
 
 
