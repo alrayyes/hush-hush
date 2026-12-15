@@ -104,7 +104,10 @@ func (s *Store) CurrentUserPublicKey(ctx context.Context) (string, error) {
 	return publicKey.String, nil
 }
 
-const setUserEscrowQuery = `UPDATE users SET public_key = ?, recovery_wrapped_identity = ? WHERE id = ? AND public_key IS NULL`
+// setUserEscrowQuery's recovery_verifier and recovery_created_at stay NULL when
+// the caller has no verifier: a phrase made before the verifier existed has none.
+const setUserEscrowQuery = `UPDATE users SET public_key = ?, recovery_wrapped_identity = ?,
+	recovery_verifier = ?, recovery_created_at = ? WHERE id = ? AND public_key IS NULL`
 
 // SetUserEscrow records the escrowed writer identity's public key and its
 // recovery-phrase-wrapped private key copy against id, once
@@ -117,7 +120,7 @@ const setUserEscrowQuery = `UPDATE users SET public_key = ?, recovery_wrapped_id
 // registration would silently strand every credential's existing wrapped
 // copy, which was wrapped against the original identity, not a new one.
 func (s *Store) SetUserEscrow(ctx context.Context, id, publicKey, recoveryWrappedIdentity string) error {
-	if _, err := s.execWrite(ctx, setUserEscrowQuery, publicKey, recoveryWrappedIdentity, id); err != nil {
+	if _, err := s.execWrite(ctx, setUserEscrowQuery, publicKey, recoveryWrappedIdentity, nil, nil, id); err != nil {
 		return fmt.Errorf("set user escrow: %w", err)
 	}
 
