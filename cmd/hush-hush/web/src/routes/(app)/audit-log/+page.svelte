@@ -313,6 +313,11 @@ const actionPillClass: Record<string, string> = {
 	read: 'border-border text-text-muted',
 	update: 'border-warning text-warning',
 	delete: 'border-error text-error',
+	token_create: 'border-accent text-accent',
+	token_rotate: 'border-warning text-warning',
+	token_extend: 'border-warning text-warning',
+	token_revoke: 'border-error text-error',
+	token_purge: 'border-error text-error',
 };
 
 function downloadBlob(content: string, mimeType: string, filename: string) {
