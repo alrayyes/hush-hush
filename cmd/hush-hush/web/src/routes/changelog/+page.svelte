@@ -1,5 +1,6 @@
 <script lang="ts">
 import { onDestroy } from 'svelte';
+import BackLink from '#lib/BackLink.svelte';
 import {
 	type ChangelogEntry,
 	imageTag,
@@ -8,7 +9,6 @@ import {
 	releaseUrl,
 } from '#lib/changelog.js';
 import { createCopier } from '#lib/clipboard.js';
-import BackLink from '#lib/BackLink.svelte';
 import { Button } from '#lib/components/ui/button/index.js';
 import type { PageData } from './$types';
 
