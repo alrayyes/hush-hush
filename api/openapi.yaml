@@ -1319,6 +1319,46 @@ paths:
           $ref: "#/components/responses/PayloadTooLarge"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
+  /auth/recover/complete:
+    post:
+      operationId: completeRecovery
+      x-cli-excluded: "Web-only: it needs the browser's recovery ceremony cookie and makes a new passkey."
+      x-mcp-excluded: "Signs the owner in from a browser with no session, and a bearer-token MCP call has no use for it."
+      summary: Finish a recovery sign-in with a new passkey and a new phrase
+      description: |
+        Needs the ceremony cookie from `/auth/recover/prove`. Takes the new
+        passkey, the identity wrapped under it, the new recovery blob and
+        verifier, and two signatures over a hash of those fields and the
+        ceremony id: one by the old verifier, one by the new. In one
+        transaction it consumes the ceremony, then removes every old passkey,
+        session and the old phrase, stores the new ones and writes a
+        `recovery_used` audit entry. It starts a session that does not count
+        as a recent passkey check, so adding a passkey still asks for one.
+        A missing, expired or wrong ceremony, and a signature that does not
+        verify, all answer the same 401, and nothing changes.
+      tags: [auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecoverCompleteRequest"
+      responses:
+        "200":
+          description: The new passkey; the new session cookies are set.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Credential"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
   /auth/logout:
     post:
       operationId: logout
@@ -2691,6 +2731,7 @@ components:
             - token_extend
             - token_revoke
             - token_purge
+            - recovery_used
           description: |
             What happened. `create`, `read`, `update` and `delete` are about a
             secret object. The `token_` actions are about a token, and then
@@ -2873,6 +2914,46 @@ components:
           type: string
           description: The identity wrapped under the old recovery phrase.
           maxLength: 4096
+    RecoverCompleteRequest:
+      type: object
+      required:
+        - ceremony_id
+        - credential
+        - recovery_wrapped_identity
+        - recovery_verifier
+        - old_signature
+        - new_signature
+      properties:
+        ceremony_id:
+          type: string
+          maxLength: 64
+        credential:
+          type: object
+          additionalProperties: true
+          description: The new passkey's attestation from `navigator.credentials.create`.
+        nickname:
+          type: string
+          maxLength: 100
+        wrapped_identity:
+          type: string
+          description: The identity wrapped under the new passkey, when it supports PRF.
+          maxLength: 4096
+        recovery_wrapped_identity:
+          type: string
+          description: The identity wrapped under the new recovery phrase.
+          maxLength: 4096
+        recovery_verifier:
+          type: string
+          description: Base64 of the new phrase's 32-byte Ed25519 verifier key.
+          maxLength: 64
+        old_signature:
+          type: string
+          description: Base64 signature by the old verifier.
+          maxLength: 128
+        new_signature:
+          type: string
+          description: Base64 signature by the new verifier.
+          maxLength: 128
     PhraseReplaceBeginRequest:
       type: object
       required: [recovery_verifier]
@@ -2929,6 +3010,13 @@ components:
           description: |
             When the current recovery phrase was made. Absent for a phrase made
             before the server kept the date.
+        last_recovery_at:
+          type: string
+          format: date-time
+          maxLength: 40
+          description: |
+            When the recovery phrase last signed the owner in. Absent if it
+            never has.
     RegistrationOptions:
       type: object
       description: |

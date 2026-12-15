@@ -47,6 +47,7 @@ overrides:
       # The recovery phrase is the credential: it signs a challenge in place of a session.
       - "api/openapi.yaml#/paths/~1auth~1recover~1begin/post"
       - "api/openapi.yaml#/paths/~1auth~1recover~1prove/post"
+      - "api/openapi.yaml#/paths/~1auth~1recover~1complete/post"
     rules:
       owasp:api2:2023-read-restricted: off
       owasp:api2:2023-write-restricted: off
