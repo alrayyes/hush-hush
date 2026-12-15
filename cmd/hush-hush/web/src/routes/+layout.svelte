@@ -7,7 +7,6 @@ import SettingsIcon from '@lucide/svelte/icons/settings';
 import TerminalIcon from '@lucide/svelte/icons/terminal';
 import UserIcon from '@lucide/svelte/icons/user';
 import { getPreferences, logout, putTheme } from '#lib/api.js';
-import favicon from '#lib/assets/favicon.svg';
 import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
 import * as Dialog from '#lib/components/ui/dialog/index.js';
 import Footer from '#lib/Footer.svelte';
@@ -106,10 +105,6 @@ const section = $derived(
 		: page.url.pathname,
 );
 </script>
-
-<svelte:head>
-	<link rel="icon" href={favicon} />
-</svelte:head>
 
 <NavProgress active={!!navigating.to} />
 
