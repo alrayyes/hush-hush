@@ -294,6 +294,24 @@ export function signRegistrationEscrow(
 	return bytesToBase64(ed25519.sign(message, recoverySigningKey(phrase)));
 }
 
+const PHRASE_REPLACE_LABEL = 'phrase-replace-v1';
+
+// signPhraseReplacement proves the new phrase is in hand: the signature covers
+// the server's nonce and the blob that will replace the old one. Absent fields
+// are zero-length, as internal/api/recoveryphrase.go's phraseMessage has it.
+export function signPhraseReplacement(
+	phrase: string,
+	nonce: Uint8Array,
+	blob: string,
+): string {
+	const text = (value: string) => new TextEncoder().encode(value);
+	const none = new Uint8Array();
+	const stored = sha256(lengthPrefixed(none, none, text(blob)));
+	const message = lengthPrefixed(text(PHRASE_REPLACE_LABEL), nonce, stored);
+
+	return bytesToBase64(ed25519.sign(message, recoverySigningKey(phrase)));
+}
+
 // wrapIdentityWithPrf/unwrapIdentityWithPrf wrap and unwrap the escrowed
 // identity's private key against one credential's own PRF secret -
 // specs/users/spec.md's "Per-credential wrapping of the escrowed

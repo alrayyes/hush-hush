@@ -134,6 +134,32 @@ export async function finishRegistration(
 	});
 }
 
+export type PhraseReplaceBegin = Schemas['PhraseReplaceBeginResponse'];
+export type PhraseReplaceBody = Schemas['PhraseReplaceRequest'];
+
+// beginPhraseReplacement announces the new phrase's verifier and gets back the
+// nonce it has to sign and the passkey options for the fresh check.
+export async function beginPhraseReplacement(
+	recoveryVerifier: string,
+): Promise<PhraseReplaceBegin> {
+	const res = await request('/auth/recovery-phrase/begin', {
+		method: 'POST',
+		body: JSON.stringify({ recovery_verifier: recoveryVerifier }),
+	});
+
+	return (await res.json()) as PhraseReplaceBegin;
+}
+
+// putRecoveryPhrase swaps the stored blob and verifier for the new phrase's.
+export async function putRecoveryPhrase(
+	body: PhraseReplaceBody,
+): Promise<void> {
+	await request('/auth/recovery-phrase', {
+		method: 'PUT',
+		body: JSON.stringify(body),
+	});
+}
+
 export async function logout(): Promise<void> {
 	await request('/auth/logout', { method: 'POST' });
 }
