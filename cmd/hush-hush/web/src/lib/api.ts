@@ -134,6 +134,32 @@ export async function finishRegistration(
 	});
 }
 
+export type PhraseReplaceBegin = Schemas['PhraseReplaceBeginResponse'];
+export type PhraseReplaceBody = Schemas['PhraseReplaceRequest'];
+
+// beginPhraseReplacement announces the new phrase's verifier and gets back the
+// nonce it has to sign and the passkey options for the fresh check.
+export async function beginPhraseReplacement(
+	recoveryVerifier: string,
+): Promise<PhraseReplaceBegin> {
+	const res = await request('/auth/recovery-phrase/begin', {
+		method: 'POST',
+		body: JSON.stringify({ recovery_verifier: recoveryVerifier }),
+	});
+
+	return (await res.json()) as PhraseReplaceBegin;
+}
+
+// putRecoveryPhrase swaps the stored blob and verifier for the new phrase's.
+export async function putRecoveryPhrase(
+	body: PhraseReplaceBody,
+): Promise<void> {
+	await request('/auth/recovery-phrase', {
+		method: 'PUT',
+		body: JSON.stringify(body),
+	});
+}
+
 export async function logout(): Promise<void> {
 	await request('/auth/logout', { method: 'POST' });
 }
@@ -168,6 +194,22 @@ export async function getOwnerIdentity(): Promise<string | undefined> {
 	const body = (await res.json()) as { public_key?: string };
 
 	return body.public_key;
+}
+
+// getRecoveryStatus says whether the account has a recovery phrase and when it
+// was made. createdAt is undefined for a phrase made before the server kept the
+// date, so `hasIdentity` is what tells "no phrase yet" apart from "date unknown".
+export async function getRecoveryStatus(): Promise<{
+	hasIdentity: boolean;
+	createdAt?: string;
+}> {
+	const res = await request('/auth/identity');
+	const body = (await res.json()) as Schemas['OwnerIdentity'];
+
+	return {
+		hasIdentity: Boolean(body.public_key),
+		createdAt: body.recovery_created_at,
+	};
 }
 
 // checkSession reports whether the current visitor holds a valid session.

@@ -1,7 +1,11 @@
 import { ed25519 } from '@noble/curves/ed25519.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { unwrapIdentityWithPrf, wrapIdentityWithPrf } from './identity';
+import {
+	unwrapIdentityWithPrf,
+	unwrapIdentityWithRecoveryPhrase,
+	wrapIdentityWithPrf,
+} from './identity';
 
 // go-webauthn's BeginRegistration/BeginLogin return the full
 // CredentialCreation/CredentialAssertion struct - {"publicKey": {...}} -
@@ -22,6 +26,8 @@ const {
 	listCredentials,
 	beginLogin,
 	finishLogin,
+	beginPhraseReplacement,
+	putRecoveryPhrase,
 } = vi.hoisted(() => {
 	const beginRegistrationResponse = {
 		publicKey: { challenge: 'reg-challenge', rp: { id: 'example.test' } },
@@ -39,6 +45,8 @@ const {
 		listCredentials: vi.fn().mockResolvedValue([]),
 		beginLogin: vi.fn().mockResolvedValue(beginLoginResponse),
 		finishLogin: vi.fn().mockResolvedValue(undefined),
+		beginPhraseReplacement: vi.fn(),
+		putRecoveryPhrase: vi.fn().mockResolvedValue(undefined),
 	};
 });
 
@@ -62,6 +70,8 @@ vi.mock('./api', () => ({
 	listCredentials,
 	beginLogin,
 	finishLogin,
+	beginPhraseReplacement,
+	putRecoveryPhrase,
 }));
 
 afterEach(() => {
@@ -378,5 +388,145 @@ describe('registerPasskey', () => {
 		const [, , escrow] = finishRegistration.mock.calls[0];
 		expect(escrow.wrapped_identity).toBeUndefined();
 		expect(escrow.public_key).toBeUndefined();
+	});
+});
+
+// ADR 44, "Replacing the phrase while signed in": a new phrase replaces the old
+// one only through the owner's passkey and a signature from the new phrase's
+// own key, so the browser has to open the identity, wrap it again, and prove it
+// holds the new phrase.
+describe('replaceRecoveryPhrase', () => {
+	const lp = (...parts: Uint8Array[]) =>
+		new Uint8Array(
+			parts.flatMap((part) => [
+				...new Uint8Array(new Uint32Array([part.length]).buffer).reverse(),
+				...part,
+			]),
+		);
+	const text = (value: string) => new TextEncoder().encode(value);
+	const fromBase64 = (value: string) =>
+		Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
+
+	async function stubExistingIdentity(identity: string) {
+		const secret = crypto.getRandomValues(new Uint8Array(32));
+		listCredentials.mockResolvedValue([
+			{
+				id: 'first-cred',
+				created_at: '2026-01-01T00:00:00Z',
+				wrapped_identity: await wrapIdentityWithPrf(identity, secret),
+			},
+		]);
+		stubPrfAssertion(secret);
+	}
+
+	it('returns a new phrase whose wrapped copy opens to the same identity', async () => {
+		const identity = 'AGE-SECRET-KEY-1EXISTINGTESTVECTOR';
+		await stubExistingIdentity(identity);
+		const nonce = crypto.getRandomValues(new Uint8Array(16));
+		beginPhraseReplacement.mockResolvedValue({
+			nonce: btoa(String.fromCharCode(...nonce)),
+			options: { publicKey: { challenge: 'phrase-challenge' } },
+		});
+		startAuthentication.mockResolvedValue({ id: 'first-cred' });
+
+		const { replaceRecoveryPhrase } = await import('./auth');
+		const phrase = await replaceRecoveryPhrase();
+
+		const [{ recovery_wrapped_identity }] = putRecoveryPhrase.mock.calls[0];
+		expect(phrase.split(' ')).toHaveLength(12);
+		expect(
+			await unwrapIdentityWithRecoveryPhrase(recovery_wrapped_identity, phrase),
+		).toBe(identity);
+	});
+
+	it('signs the replacement with the verifier it announced', async () => {
+		await stubExistingIdentity('AGE-SECRET-KEY-1EXISTINGTESTVECTOR');
+		const nonce = crypto.getRandomValues(new Uint8Array(16));
+		beginPhraseReplacement.mockResolvedValue({
+			nonce: btoa(String.fromCharCode(...nonce)),
+			options: { publicKey: { challenge: 'phrase-challenge' } },
+		});
+
+		const { replaceRecoveryPhrase } = await import('./auth');
+		await replaceRecoveryPhrase();
+
+		const [verifier] = beginPhraseReplacement.mock.calls.at(-1) ?? [];
+		const [body] = putRecoveryPhrase.mock.calls.at(-1) ?? [];
+		const message = lp(
+			text('phrase-replace-v1'),
+			nonce,
+			sha256(
+				lp(
+					new Uint8Array(),
+					new Uint8Array(),
+					text(body.recovery_wrapped_identity),
+				),
+			),
+		);
+		expect(
+			ed25519.verify(
+				fromBase64(body.recovery_signature),
+				message,
+				fromBase64(verifier),
+			),
+		).toBe(true);
+	});
+
+	it('asks the passkey before it uploads anything', async () => {
+		await stubExistingIdentity('AGE-SECRET-KEY-1EXISTINGTESTVECTOR');
+		beginPhraseReplacement.mockResolvedValue({
+			nonce: btoa(String.fromCharCode(...new Uint8Array(16))),
+			options: { publicKey: { challenge: 'phrase-challenge' } },
+		});
+		startAuthentication.mockClear();
+		putRecoveryPhrase.mockClear();
+
+		const { replaceRecoveryPhrase } = await import('./auth');
+		await replaceRecoveryPhrase();
+
+		expect(startAuthentication).toHaveBeenCalledWith({
+			optionsJSON: { challenge: 'phrase-challenge' },
+		});
+		expect(startAuthentication.mock.invocationCallOrder[0]).toBeLessThan(
+			putRecoveryPhrase.mock.invocationCallOrder[0],
+		);
+	});
+
+	it('uploads nothing when the passkey check is refused', async () => {
+		await stubExistingIdentity('AGE-SECRET-KEY-1EXISTINGTESTVECTOR');
+		beginPhraseReplacement.mockResolvedValue({
+			nonce: btoa(String.fromCharCode(...new Uint8Array(16))),
+			options: { publicKey: { challenge: 'phrase-challenge' } },
+		});
+		startAuthentication.mockRejectedValueOnce(new Error('cancelled'));
+		putRecoveryPhrase.mockClear();
+
+		const { replaceRecoveryPhrase } = await import('./auth');
+
+		await expect(replaceRecoveryPhrase()).rejects.toThrow('cancelled');
+		expect(putRecoveryPhrase).not.toHaveBeenCalled();
+	});
+
+	it('returns no phrase when the server refuses the replacement', async () => {
+		await stubExistingIdentity('AGE-SECRET-KEY-1EXISTINGTESTVECTOR');
+		beginPhraseReplacement.mockResolvedValue({
+			nonce: btoa(String.fromCharCode(...new Uint8Array(16))),
+			options: { publicKey: { challenge: 'phrase-challenge' } },
+		});
+		putRecoveryPhrase.mockRejectedValueOnce(new Error('refused'));
+
+		const { replaceRecoveryPhrase } = await import('./auth');
+
+		await expect(replaceRecoveryPhrase()).rejects.toThrow('refused');
+	});
+
+	it('stops before it begins when no passkey can open the identity', async () => {
+		listCredentials.mockResolvedValue([{ id: 'plain', created_at: 'x' }]);
+		beginPhraseReplacement.mockClear();
+
+		const { replaceRecoveryPhrase } = await import('./auth');
+
+		await expect(replaceRecoveryPhrase()).rejects.toThrow(/passkey/i);
+		expect(beginPhraseReplacement).not.toHaveBeenCalled();
 	});
 });
