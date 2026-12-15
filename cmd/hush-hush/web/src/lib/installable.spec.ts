@@ -82,6 +82,14 @@ describe('app.html', () => {
 		);
 	});
 
+	// The tab icon is the app's own logo, not the scaffold's Svelte mark, and
+	// sits in the static head so it shows before hydration.
+	it('uses the hush-hush logo as the tab icon', () => {
+		const href = html.match(/<link rel="icon" href="([^"]+)"/)?.[1];
+		expect(href).toBe('/icons/icon.svg');
+		expect(read(`static${href}`).length).toBeGreaterThan(0);
+	});
+
 	it('has one theme-color tag, which the theme script keeps current', () => {
 		expect(html.match(/<meta name="theme-color"/g)).toHaveLength(1);
 	});
