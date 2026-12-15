@@ -160,6 +160,44 @@ export async function putRecoveryPhrase(
 	});
 }
 
+export type RecoverBegin = Schemas['RecoverBeginResponse'];
+export type RecoverProve = Schemas['RecoverProveResponse'];
+export type RecoverCompleteBody = Schemas['RecoverCompleteRequest'];
+
+// beginRecovery gets the signed id and challenge the recovery phrase signs.
+// It needs no session and keeps nothing on the server.
+export async function beginRecovery(): Promise<RecoverBegin> {
+	const res = await request('/auth/recover/begin', { method: 'POST' });
+
+	return (await res.json()) as RecoverBegin;
+}
+
+// proveRecovery sends the phrase's signature. It changes nothing for the
+// owner: it opens a ceremony of 30 minutes and returns the options for a new
+// passkey.
+export async function proveRecovery(body: {
+	id: string;
+	signature: string;
+}): Promise<RecoverProve> {
+	const res = await request('/auth/recover/prove', {
+		method: 'POST',
+		body: JSON.stringify(body),
+	});
+
+	return (await res.json()) as RecoverProve;
+}
+
+// completeRecovery is the one call that commits: it swaps the owner's passkeys
+// and phrase and signs in.
+export async function completeRecovery(
+	body: RecoverCompleteBody,
+): Promise<void> {
+	await request('/auth/recover/complete', {
+		method: 'POST',
+		body: JSON.stringify(body),
+	});
+}
+
 export async function logout(): Promise<void> {
 	await request('/auth/logout', { method: 'POST' });
 }
@@ -199,9 +237,11 @@ export async function getOwnerIdentity(): Promise<string | undefined> {
 // getRecoveryStatus says whether the account has a recovery phrase and when it
 // was made. createdAt is undefined for a phrase made before the server kept the
 // date, so `hasIdentity` is what tells "no phrase yet" apart from "date unknown".
+// lastRecoveryAt is set once the phrase has been used to sign in.
 export async function getRecoveryStatus(): Promise<{
 	hasIdentity: boolean;
 	createdAt?: string;
+	lastRecoveryAt?: string;
 }> {
 	const res = await request('/auth/identity');
 	const body = (await res.json()) as Schemas['OwnerIdentity'];
@@ -209,6 +249,7 @@ export async function getRecoveryStatus(): Promise<{
 	return {
 		hasIdentity: Boolean(body.public_key),
 		createdAt: body.recovery_created_at,
+		lastRecoveryAt: body.last_recovery_at,
 	};
 }
 

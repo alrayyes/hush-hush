@@ -20,6 +20,12 @@ export interface AuditedPage {
 export const AUDITED_PAGES: AuditedPage[] = [
 	{ route: '/login', report: 'login', path: '/login', session: false },
 	{
+		route: '/login/recover',
+		report: 'login-recover',
+		path: '/login/recover',
+		session: false,
+	},
+	{
 		route: '/changelog',
 		report: 'changelog',
 		path: '/changelog',

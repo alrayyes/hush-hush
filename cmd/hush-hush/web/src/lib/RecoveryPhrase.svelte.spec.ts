@@ -31,6 +31,28 @@ test('says when the phrase was made', async () => {
 	await expect.element(screen.getByText(/Made on/)).toBeVisible();
 });
 
+test('says when the phrase was last used to sign in', async () => {
+	stub.getRecoveryStatus.mockResolvedValue({
+		hasIdentity: true,
+		lastRecoveryAt: '2026-04-05T10:00:00Z',
+	});
+	const screen = await render(RecoveryPhrase);
+
+	await expect
+		.element(screen.getByText(/phrase was used to sign in on/))
+		.toBeVisible();
+});
+
+test('says nothing about use when the phrase was never used', async () => {
+	stub.getRecoveryStatus.mockResolvedValue({ hasIdentity: true });
+	const screen = await render(RecoveryPhrase);
+
+	await expect.element(screen.getByText(/Made/)).toBeVisible();
+	await expect
+		.element(screen.getByText(/phrase was used to sign in/))
+		.not.toBeInTheDocument();
+});
+
 test('says there is none when the account has no identity', async () => {
 	stub.getRecoveryStatus.mockResolvedValue({ hasIdentity: false });
 	const screen = await render(RecoveryPhrase);
