@@ -54,25 +54,22 @@ func (s *Store) SaveRecoveryCeremony(ctx context.Context, c RecoveryCeremony) er
 		return fmt.Errorf("clean up recovery nonces: %w", err)
 	}
 
-	var spent int
-	if err := s.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM recovery_nonces WHERE nonce = ?`, c.BeginNonce).Scan(&spent); err != nil {
-		return fmt.Errorf("check recovery nonce: %w", err)
-	}
-
-	if spent > 0 {
-		return ErrRecoveryNonceUsed
-	}
-
-	if _, err := s.execWrite(ctx,
+	// One statement checks the spent nonces and inserts, so a completion that
+	// spends a nonce in between can't be raced.
+	res, err := s.execWrite(ctx,
 		`INSERT INTO recovery_ceremonies (id, secret_hash, begin_nonce, data, created_at, expires_at)
-		VALUES (?, ?, ?, ?, ?, ?)`,
-		c.ID, c.SecretHash, c.BeginNonce, c.Data, c.CreatedAt, c.ExpiresAt); err != nil {
+		SELECT ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM recovery_nonces WHERE nonce = ?)`,
+		c.ID, c.SecretHash, c.BeginNonce, c.Data, c.CreatedAt, c.ExpiresAt, c.BeginNonce)
+	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE constraint failed: recovery_ceremonies.begin_nonce") {
 			return ErrRecoveryNonceUsed
 		}
 
 		return fmt.Errorf("save recovery ceremony: %w", err)
+	}
+
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return ErrRecoveryNonceUsed
 	}
 
 	return nil
@@ -84,7 +81,11 @@ var ErrRecoveryMaterialMissing = errors.New("recovery blob or verifier missing")
 
 // RecoveryCompletion is everything a finished recovery sign-in writes at once.
 type RecoveryCompletion struct {
-	CeremonyID       string
+	CeremonyID string
+	// OldVerifier is the verifier the request was signed against. The swap
+	// refuses to run if the phrase was replaced since, so a ceremony proved
+	// with a retired phrase can't finish.
+	OldVerifier      string
 	Credential       Credential
 	RecoveryBlob     string
 	RecoveryVerifier string
@@ -120,34 +121,10 @@ func (s *Store) CompleteRecovery(ctx context.Context, c RecoveryCompletion) erro
 		return fmt.Errorf("select owner: %w", err)
 	}
 
-	steps := []struct {
-		what  string
-		query string
-		args  []any
-	}{
-		{"drop passkeys", `DELETE FROM webauthn_credentials`, nil},
-		{"drop sessions", `DELETE FROM sessions`, nil},
-		{"store passkey", insertCredentialQuery, insertCredentialArgs(c.Credential)},
-		{"store session", insertSessionQuery, insertSessionArgs(c.Session)},
-		{
-			"replace phrase", `UPDATE users SET recovery_wrapped_identity = ?, recovery_verifier = ?,
-			recovery_created_at = ?, last_recovery_at = ? WHERE id = ?`,
-			[]any{c.RecoveryBlob, c.RecoveryVerifier, now, now, userID},
-		},
-		{
-			"audit", `INSERT INTO audit_log (object_id, action, caller, ip, timestamp, actor_type, actor_id, variant_id)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			[]any{
-				userID, string(AuditActionRecoveryUsed), "recovery phrase", nullableString(c.IP), now,
-				"user", userID, nil,
-			},
-		},
-	}
+	c.Credential.UserID = userID
 
-	for _, step := range steps {
-		if _, err := tx.ExecContext(ctx, step.query, step.args...); err != nil {
-			return fmt.Errorf("%s: %w", step.what, err)
-		}
+	if err := swapRecoveryMaterial(ctx, tx, c, userID, now); err != nil {
+		return err
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -225,4 +202,46 @@ func (s *Store) CurrentUserLastRecoveryAt(ctx context.Context) (string, error) {
 	}
 
 	return at.String, nil
+}
+
+// swapRecoveryMaterial runs the writes of a completion inside its transaction.
+// The phrase replacement comes after the deletes on purpose: when the stored
+// verifier is no longer the one signed against, the whole swap rolls back.
+func swapRecoveryMaterial(ctx context.Context, tx *sql.Tx, c RecoveryCompletion, userID, now string) error {
+	before := []struct {
+		what  string
+		query string
+		args  []any
+	}{
+		{"drop passkeys", `DELETE FROM webauthn_credentials`, nil},
+		{"drop sessions", `DELETE FROM sessions`, nil},
+		{"store passkey", insertCredentialQuery, insertCredentialArgs(c.Credential)},
+		{"store session", insertSessionQuery, insertSessionArgs(c.Session)},
+	}
+
+	for _, step := range before {
+		if _, err := tx.ExecContext(ctx, step.query, step.args...); err != nil {
+			return fmt.Errorf("%s: %w", step.what, err)
+		}
+	}
+
+	res, err := tx.ExecContext(ctx, `UPDATE users SET recovery_wrapped_identity = ?, recovery_verifier = ?,
+		recovery_created_at = ?, last_recovery_at = ? WHERE id = ? AND recovery_verifier = ?`,
+		c.RecoveryBlob, c.RecoveryVerifier, now, now, userID, c.OldVerifier)
+	if err != nil {
+		return fmt.Errorf("replace phrase: %w", err)
+	}
+
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return ErrRecoveryCeremonyNotFound
+	}
+
+	if _, err := tx.ExecContext(ctx, `INSERT INTO audit_log (object_id, action, caller, ip, timestamp, actor_type, actor_id, variant_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		userID, string(AuditActionRecoveryUsed), "recovery phrase", nullableString(c.IP), now,
+		"user", userID, nil); err != nil {
+		return fmt.Errorf("audit: %w", err)
+	}
+
+	return nil
 }

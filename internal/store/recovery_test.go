@@ -78,7 +78,7 @@ func recoveryAccount(t *testing.T) (*store.Store, store.RecoveryCompletion) {
 	require.NoError(t, s.SaveRecoveryCeremony(ctx, recoveryCeremony("other", "nonce2", time.Minute)))
 
 	return s, store.RecoveryCompletion{
-		CeremonyID: "ceremony",
+		CeremonyID: "ceremony", OldVerifier: "old-verifier",
 		Credential: store.Credential{
 			ID: "new-passkey", PublicKey: []byte("n"), Nickname: "new", CreatedAt: "2026-02-01T00:00:00Z", UserID: userID,
 		},
@@ -125,16 +125,28 @@ func TestCompleteRecoveryStartsTheNewSession(t *testing.T) {
 	assert.NoError(t, err)
 }
 
-func TestCompleteRecoveryStoresTheNewPhrase(t *testing.T) {
+func TestCompleteRecoveryStoresTheNewVerifier(t *testing.T) {
 	t.Parallel()
 
 	s, c := recoveryAccount(t)
 	require.NoError(t, s.CompleteRecovery(t.Context(), c))
 
-	verifier, blob, err := s.CurrentUserRecovery(t.Context())
+	verifier, _, err := s.CurrentUserRecovery(t.Context())
 	require.NoError(t, err)
 
-	assert.Equal(t, "new-verifier|new-blob", verifier+"|"+blob)
+	assert.Equal(t, "new-verifier", verifier)
+}
+
+func TestCompleteRecoveryStoresTheNewBlob(t *testing.T) {
+	t.Parallel()
+
+	s, c := recoveryAccount(t)
+	require.NoError(t, s.CompleteRecovery(t.Context(), c))
+
+	_, blob, err := s.CurrentUserRecovery(t.Context())
+	require.NoError(t, err)
+
+	assert.Equal(t, "new-blob", blob)
 }
 
 func TestCompleteRecoveryRecordsWhenThePhraseWasUsed(t *testing.T) {
@@ -192,19 +204,62 @@ func TestCompleteRecoveryRefusesAnExpiredCeremony(t *testing.T) {
 	assert.ErrorIs(t, s.CompleteRecovery(t.Context(), c), store.ErrRecoveryCeremonyNotFound)
 }
 
-func TestCompleteRecoveryRefusesAnEmptyBlobAndKeepsTheOldPasskey(t *testing.T) {
+func TestCompleteRecoveryRefusesAnEmptyBlob(t *testing.T) {
 	t.Parallel()
 
 	s, c := recoveryAccount(t)
 	c.RecoveryBlob = ""
 
-	require.ErrorIs(t, s.CompleteRecovery(t.Context(), c), store.ErrRecoveryMaterialMissing)
+	assert.ErrorIs(t, s.CompleteRecovery(t.Context(), c), store.ErrRecoveryMaterialMissing)
+}
 
-	creds, err := s.ListCredentials(t.Context())
+// retiredPhrase is a completion signed against a verifier the owner has since
+// replaced. It fails at the last write, after the passkeys and sessions went,
+// so what it leaves behind shows the rollback.
+func retiredPhrase(t *testing.T) *store.Store {
+	t.Helper()
+
+	s, c := recoveryAccount(t)
+	c.OldVerifier = "retired-verifier"
+
+	require.ErrorIs(t, s.CompleteRecovery(t.Context(), c), store.ErrRecoveryCeremonyNotFound)
+
+	return s
+}
+
+func TestACompletionSignedWithARetiredPhraseKeepsTheOldPasskey(t *testing.T) {
+	t.Parallel()
+
+	creds, err := retiredPhrase(t).ListCredentials(t.Context())
 	require.NoError(t, err)
 	require.Len(t, creds, 1)
 
 	assert.Equal(t, "old-passkey", creds[0].ID)
+}
+
+func TestACompletionSignedWithARetiredPhraseKeepsTheOldSession(t *testing.T) {
+	t.Parallel()
+
+	_, err := retiredPhrase(t).GetSession(t.Context(), "old-session")
+
+	assert.NoError(t, err)
+}
+
+func TestACompletionSignedWithARetiredPhraseKeepsTheCeremony(t *testing.T) {
+	t.Parallel()
+
+	_, err := retiredPhrase(t).RecoveryCeremony(t.Context(), "ceremony")
+
+	assert.NoError(t, err)
+}
+
+func TestACompletionSignedWithARetiredPhraseKeepsTheOldVerifier(t *testing.T) {
+	t.Parallel()
+
+	verifier, _, err := retiredPhrase(t).CurrentUserRecovery(t.Context())
+	require.NoError(t, err)
+
+	assert.Equal(t, "old-verifier", verifier)
 }
 
 func TestACompletedCeremonysBeginNonceStaysSpent(t *testing.T) {
