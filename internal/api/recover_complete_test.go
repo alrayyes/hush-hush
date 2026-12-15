@@ -171,16 +171,28 @@ func TestCompleteStoresTheNewPasskeyWrapping(t *testing.T) {
 	assert.Equal(t, newPasskeyWrapping, creds[0].WrappedIdentity)
 }
 
-func TestCompleteStoresTheNewPhrase(t *testing.T) {
+func TestCompleteStoresTheNewVerifier(t *testing.T) {
 	t.Parallel()
 
 	r := startRecoverRun(t)
 	r.finish(t)
 
-	verifier, blob, err := r.owner.store.CurrentUserRecovery(t.Context())
+	verifier, _, err := r.owner.store.CurrentUserRecovery(t.Context())
 	require.NoError(t, err)
 
-	assert.Equal(t, r.newVerifier+"|"+newRecoverBlob, verifier+"|"+blob)
+	assert.Equal(t, r.newVerifier, verifier)
+}
+
+func TestCompleteStoresTheNewRecoveryBlob(t *testing.T) {
+	t.Parallel()
+
+	r := startRecoverRun(t)
+	r.finish(t)
+
+	_, blob, err := r.owner.store.CurrentUserRecovery(t.Context())
+	require.NoError(t, err)
+
+	assert.Equal(t, newRecoverBlob, blob)
 }
 
 func TestCompleteClearsTheCeremonyCookie(t *testing.T) {
@@ -291,6 +303,37 @@ func TestCompleteWithAnAttestationForAnotherCeremonyIsRefused(t *testing.T) {
 	req.Credential = json.RawMessage(other.attestation)
 
 	assert.Equal(t, http.StatusUnauthorized, r.complete(t, req, r.cookie).Code)
+}
+
+func TestCompleteWithASignatureMadeForAnotherCeremonyIDIsRefused(t *testing.T) {
+	t.Parallel()
+
+	r := startRecoverRun(t)
+	req := r.request(t)
+	req.CeremonyID = "0000000000000000"
+	req = r.sign(req, r.owner.key, r.newKey)
+	req.CeremonyID = r.ceremony.CeremonyID
+
+	assert.Equal(t, http.StatusUnauthorized, r.complete(t, req, r.cookie).Code)
+}
+
+func TestCompleteWithAMalformedNewVerifierIsRefused(t *testing.T) {
+	t.Parallel()
+
+	r := startRecoverRun(t)
+	req := r.request(t)
+	req.RecoveryVerifier = "not a key"
+
+	assert.Equal(t, http.StatusUnauthorized, r.complete(t, r.sign(req, r.owner.key, r.newKey), r.cookie).Code)
+}
+
+func TestCompleteAfterThePhraseWasReplacedIsRefused(t *testing.T) {
+	t.Parallel()
+
+	r := startRecoverRun(t)
+	require.NoError(t, r.owner.store.ReplaceRecoveryPhrase(t.Context(), "replacement", "replacement-verifier", "2026-03-01T00:00:00Z"))
+
+	assert.Equal(t, http.StatusUnauthorized, r.finish(t).Code)
 }
 
 func TestCompleteCannotRunTwice(t *testing.T) {

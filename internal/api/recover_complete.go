@@ -25,7 +25,9 @@ const (
 // RecoverCompleteRequest is the POST /auth/recover/complete body. Both
 // signatures cover the label, the ceremony id and a hash of the three fields a
 // browser chooses after proving the phrase: the passkey's wrapped identity,
-// the new phrase's wrapped identity and its verifier.
+// the new phrase's wrapped identity and its verifier. The passkey's
+// attestation isn't in the hash: it only verifies against the challenge of the
+// ceremony the cookie names, which already binds it to this call.
 type RecoverCompleteRequest struct {
 	CeremonyID              string          `json:"ceremony_id" maxLength:"64"`
 	Credential              json.RawMessage `json:"credential"`
@@ -126,7 +128,7 @@ func checkRecoverComplete(r *http.Request, s objectStore, wa *webauthn.WebAuthn,
 		return store.RecoveryCompletion{}, errRecoveryRefused
 	}
 
-	return buildRecoveryCompletion(r, s, credential, req)
+	return buildRecoveryCompletion(r, s, credential, req, oldVerifier)
 }
 
 // signaturesVerify reports whether the old verifier signed the request as
@@ -187,7 +189,7 @@ func verifyNewPasskey(wa *webauthn.WebAuthn, c store.RecoveryCeremony, req Recov
 // does not count as a recent passkey check: its creation time is set back past
 // the window, so adding a passkey still asks for a real tap.
 func buildRecoveryCompletion(
-	r *http.Request, s objectStore, credential *webauthn.Credential, req RecoverCompleteRequest,
+	r *http.Request, s objectStore, credential *webauthn.Credential, req RecoverCompleteRequest, oldVerifier string,
 ) (store.RecoveryCompletion, error) {
 	userID, err := s.CurrentUserID(r.Context())
 	if err != nil {
@@ -203,6 +205,7 @@ func buildRecoveryCompletion(
 
 	return store.RecoveryCompletion{
 		CeremonyID:       req.CeremonyID,
+		OldVerifier:      oldVerifier,
 		Credential:       buildStoredCredential(credential, req.Nickname, 1, userID, req.WrappedIdentity),
 		RecoveryBlob:     req.RecoveryWrappedIdentity,
 		RecoveryVerifier: req.RecoveryVerifier,
