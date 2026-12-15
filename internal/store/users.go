@@ -153,6 +153,48 @@ func (s *Store) ReplaceRecoveryPhrase(ctx context.Context, blob, verifier, creat
 	return nil
 }
 
+// SetRecoveryIdentity stores the escrowed identity's public key with the first
+// recovery phrase, and the asserting passkey's own wrapped copy when it has
+// one, in one transaction. It writes only where public_key IS NULL, and
+// returns ErrEscrowExists, having written nothing, when an identity is
+// already there.
+func (s *Store) SetRecoveryIdentity(ctx context.Context, publicKey, blob, verifier, createdAt, credentialID, wrapped string) error {
+	tx, release, err := s.beginWrite(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	defer func() { _ = tx.Rollback() }()
+
+	res, err := tx.ExecContext(ctx, `UPDATE users SET public_key = ?, recovery_wrapped_identity = ?,
+		recovery_verifier = ?, recovery_created_at = ? WHERE public_key IS NULL`, publicKey, blob, verifier, createdAt)
+	if err != nil {
+		return fmt.Errorf("set recovery identity: %w", err)
+	}
+
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return ErrEscrowExists
+	}
+
+	if wrapped != "" {
+		res, err := tx.ExecContext(ctx, `UPDATE webauthn_credentials SET wrapped_identity = ? WHERE id = ?`,
+			wrapped, credentialID)
+		if err != nil {
+			return fmt.Errorf("set wrapped identity: %w", err)
+		}
+
+		if n, err := res.RowsAffected(); err != nil || n == 0 {
+			return ErrCredentialNotFound
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit recovery identity: %w", err)
+	}
+
+	return nil
+}
+
 // CurrentUserRecoveryCreatedAt returns when the owner's recovery phrase was
 // made, empty for a phrase made before verifiers existed or no phrase at all.
 func (s *Store) CurrentUserRecoveryCreatedAt(ctx context.Context) (string, error) {

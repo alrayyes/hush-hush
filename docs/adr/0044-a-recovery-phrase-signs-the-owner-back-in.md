@@ -175,9 +175,8 @@ takes one passkey prompt, in this order:
    proves the client holds the key and binds the blob to this change.
 
 The operation changes the blob, verifier and `recovery_created_at` in one
-write. The first version of it doesn't write an audit entry or accept an
-account with no identity yet: the audit log is per object, so an entry for the
-account needs its own design, and an account with no identity answers 409.
+write and appends a `recovery_phrase_replaced` audit entry, with the owner's
+user id as its object. An account with no identity is covered below.
 
 Adding a passkey needs a passkey login in the last five minutes, not just a
 session. A stolen session therefore can't register one first and then pass the
@@ -227,25 +226,24 @@ verifier it uploads, and binds the verifier to this registration, not another.
 ### An account with no escrowed identity
 
 It has no phrase to make: `CurrentUserPublicKey` is empty and the owner
-recipient isn't offered. Setting one up must not mean creating another
-passkey. So `PUT /auth/recovery-phrase` also accepts `public_key` and a wrapped
-identity for the asserting passkey if it has PRF, and writes them only where
-`public_key IS NULL`. The signature by the new verifier covers those fields too,
-and
-the owner still gives one fresh assertion, so it stays one prompt. The signed
+recipient isn't offered. Setting one up must not mean creating another passkey.
+So `PUT /auth/recovery-phrase` also accepts `public_key` and a wrapped identity
+for the asserting passkey if it has PRF, and writes them only where `public_key
+IS NULL`. The signature by the new verifier covers those fields too, and the
+owner still gives one fresh assertion, so it stays one prompt. The signed
 message is `phrase-replace-v1 || nonce || H(public_key, wrapped_identity,
 blob)`, and the two fields that may be absent are always included, as
-zero-length fields, so there is one format. The writes happen in one
-transaction and only where `public_key IS NULL`. If `public_key` is already
-set and the request sends one, the server answers 409 and writes nothing.
-`/auth/register/finish` then refuses `public_key`, a recovery blob or a
-verifier from a signed-in caller, which closes the session-only path
+zero-length fields, so there is one format. The writes happen in one transaction
+and only where `public_key IS NULL`. If `public_key` is already set and the
+request sends one, the server answers 409 and writes nothing. A `public_key`
+that isn't an age recipient is a 400, since a bad one would be stored for good.
+`/auth/register/finish` then refuses `public_key`, a recovery blob or a verifier
+from a signed-in caller, which closes the session-only path
 `registrationIsAuthorized` allows today. It still takes the per-credential
 wrapped identity, which is how a signed-in owner adds a passkey with PRF. No
-secret was sealed to a key the owner
-lacks, since the owner recipient is only offered once a key exists. A secret
-sealed to the owner's key after the identity is lost with no phrase is the
-unrecoverable case ADR 21 already names.
+secret was sealed to a key the owner lacks, since the owner recipient is only
+offered once a key exists. A secret sealed to the owner's key after the identity
+is lost with no phrase is the unrecoverable case ADR 21 already names.
 
 ### The owner is told in the audit log
 

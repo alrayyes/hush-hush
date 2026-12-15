@@ -60,6 +60,21 @@ test('says there is none when the account has no identity', async () => {
 	await expect.element(screen.getByText('Not set up.')).toBeVisible();
 });
 
+test('offers to make a first phrase when the account has no identity', async () => {
+	stub.getRecoveryStatus.mockResolvedValue({ hasIdentity: false });
+	stub.replaceRecoveryPhrase.mockResolvedValue('one two three');
+	const screen = await render(RecoveryPhrase);
+
+	await screen
+		.getByRole('button', { name: 'Create a recovery phrase' })
+		.click();
+	await screen.getByRole('button', { name: 'Confirm with passkey' }).click();
+
+	await expect
+		.element(screen.getByLabelText('New recovery phrase words'))
+		.toHaveValue('one two three');
+});
+
 test('shows the new phrase once and holds the close button until it is saved', async () => {
 	stub.getRecoveryStatus.mockResolvedValue({ hasIdentity: true });
 	stub.replaceRecoveryPhrase.mockResolvedValue(
