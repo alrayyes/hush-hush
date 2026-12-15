@@ -158,3 +158,24 @@ export function extendChoice(
 		maxDays,
 	};
 }
+
+// expiringExtensions splits the tokens near expiry into the ones the server
+// lets be extended and the ones at their limit, which can only be rotated.
+// Both come from the server (`allowed_actions`, #1352); the clock only says
+// which are near expiry.
+export function expiringExtensions<
+	T extends {
+		status?: TokenStatus;
+		expires_at: string;
+		allowed_actions?: string[];
+	},
+>(tokens: T[], now: Date = new Date()): { extendable: T[]; atLimit: T[] } {
+	const expiring = tokens.filter((token) => expiryWarning(token, now) !== null);
+
+	return {
+		extendable: expiring.filter((token) =>
+			(token.allowed_actions ?? []).includes('extend'),
+		),
+		atLimit: expiring.filter((token) => atLimit(token)),
+	};
+}

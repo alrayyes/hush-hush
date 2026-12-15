@@ -17,6 +17,7 @@ import {
 	type TokenWithValue,
 } from '#lib/api.js';
 import { registerPasskey } from '#lib/auth.js';
+import BulkExtendDialog from '#lib/BulkExtendDialog.svelte';
 import ConsumerCombobox from '#lib/ConsumerCombobox.svelte';
 import CopyableValue from '#lib/CopyableValue.svelte';
 import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
@@ -58,6 +59,7 @@ import TokenCard from '#lib/TokenCard.svelte';
 import { sortRows } from '#lib/table-sort.js';
 import {
 	countExpiring,
+	expiringExtensions,
 	findDuplicateToken,
 	TTL_DAYS,
 	ttlDaysToSeconds,
@@ -222,6 +224,7 @@ function openExtend(token: ExtendTarget) {
 	extendOpen = true;
 }
 
+let bulkExtendOpen = $state(false);
 let extendConsumerOpen = $state(false);
 let extendConsumerTarget = $state<ExtendTarget | null>(null);
 
@@ -277,6 +280,8 @@ const filteredConsumerTokens = $derived(
 		? data.consumerTokens.filter((token) => token.consumer === consumerFilter)
 		: data.consumerTokens,
 );
+// Follows the consumer filter, so it extends what the list shows.
+const bulkExtend = $derived(expiringExtensions(filteredConsumerTokens));
 
 // Each list pages 10 at a time and keeps its own page in the address
 // (alrayyes/Hush-Hush#896). The lists are loaded in full, so the totals are
@@ -931,6 +936,11 @@ $effect(() => {
 		<Tabs.Content value="consumer-tokens">
 			<header class="flex flex-wrap items-center justify-end gap-2">
 				<h2 class="sr-only">Consumer tokens</h2>
+				{#if bulkExtend.extendable.length >= 2}
+					<Button variant="outline" onclick={() => (bulkExtendOpen = true)}>
+						Extend expiring ({bulkExtend.extendable.length})
+					</Button>
+				{/if}
 				<Dialog.Root
 					bind:open={createConsumerTokenOpen}
 					onOpenChange={(open) => {
@@ -1222,6 +1232,13 @@ $effect(() => {
 		oncreate={() => (createTokenOpen = true)}
 	/>
 {/if}
+<BulkExtendDialog
+	bind:open={bulkExtendOpen}
+	tokens={bulkExtend.extendable}
+	atLimit={bulkExtend.atLimit}
+	extend={extendConsumerToken}
+	onextended={() => invalidate('app:settings')}
+/>
 {#if extendConsumerTarget}
 	<ExtendDialog
 		bind:open={extendConsumerOpen}
