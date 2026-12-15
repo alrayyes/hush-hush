@@ -119,6 +119,8 @@ export interface RegistrationEscrow {
 	wrapped_identity?: string;
 	public_key?: string;
 	recovery_wrapped_identity?: string;
+	recovery_verifier?: string;
+	recovery_signature?: string;
 }
 
 export async function finishRegistration(
