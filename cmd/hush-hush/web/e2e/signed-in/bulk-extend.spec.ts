@@ -55,6 +55,9 @@ test('extend expiring tokens together from the consumer tab', async ({
 					(t) => document.documentElement.setAttribute('data-theme', t),
 					theme,
 				);
+				// Colours transition on a theme switch, and axe would sample one
+				// mid-way as a false contrast failure.
+				await page.waitForFunction(() => document.getAnimations().length === 0);
 				const results = await new AxeBuilder({ page })
 					.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
 					.analyze();
