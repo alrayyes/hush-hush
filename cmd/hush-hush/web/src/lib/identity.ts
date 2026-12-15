@@ -12,7 +12,11 @@
 import { ed25519 } from '@noble/curves/ed25519.js';
 import { hkdf } from '@noble/hashes/hkdf.js';
 import { sha256 } from '@noble/hashes/sha2.js';
-import { generateMnemonic, mnemonicToSeedSync } from '@scure/bip39';
+import {
+	generateMnemonic,
+	mnemonicToSeedSync,
+	validateMnemonic,
+} from '@scure/bip39';
 import { wordlist as englishWordlist } from '@scure/bip39/wordlists/english.js';
 import {
 	generateIdentity as generateAgeIdentity,
@@ -383,6 +387,12 @@ export function normalizeRecoveryPhrase(phrase: string): string {
 // flagged before anything is sent.
 export function isRecoveryWord(word: string): boolean {
 	return englishWordlist.includes(word.trim().toLowerCase());
+}
+
+// isRecoveryPhraseValid checks the phrase's own checksum, so a slip that
+// still spells real words is caught before anything is sent.
+export function isRecoveryPhraseValid(phrase: string): boolean {
+	return validateMnemonic(normalizeRecoveryPhrase(phrase), englishWordlist);
 }
 
 // wrapIdentityWithPrf/unwrapIdentityWithPrf wrap and unwrap the escrowed

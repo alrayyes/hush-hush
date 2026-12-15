@@ -59,6 +59,17 @@ test("Can't sign in? links to starting over without a passkey", async () => {
 		.toHaveAttribute('href', expect.stringContaining('#starting-over'));
 });
 
+test("Can't sign in? offers the recovery phrase", async () => {
+	stub.getAuthStatus.mockResolvedValue(true);
+	const screen = await render(Page);
+
+	await screen.getByText("Can't sign in?").click();
+
+	await expect
+		.element(screen.getByRole('link', { name: 'Use your recovery phrase' }))
+		.toHaveAttribute('href', '/login/recover');
+});
+
 test('a server with no account offers to set up and create a passkey', async () => {
 	stub.getAuthStatus.mockResolvedValue(false);
 	const screen = await render(Page);
