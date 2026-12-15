@@ -12,6 +12,7 @@ import * as Dialog from '#lib/components/ui/dialog/index.js';
 import Footer from '#lib/Footer.svelte';
 import NavProgress from '#lib/NavProgress.svelte';
 import { parseObjectFilters } from '#lib/object-filters.js';
+import { clearDestination } from '#lib/return-to.js';
 import ThemeToggle from '#lib/ThemeToggle.svelte';
 import {
 	applyTheme,
@@ -79,6 +80,7 @@ $effect(() => {
 });
 
 async function handleLogout() {
+	clearDestination();
 	await logout();
 	await invalidate('app:auth');
 	await goto('/login');

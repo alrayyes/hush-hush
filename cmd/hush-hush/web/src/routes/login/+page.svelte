@@ -10,10 +10,15 @@ import {
 	loginErrorMessage,
 	registrationErrorMessage,
 } from '#lib/error-copy.js';
+import { destinationLabel, takeDestination } from '#lib/return-to.js';
 import { goto, invalidate } from '$app/navigation';
+import { page } from '$app/state';
 
 const startingOverUrl =
 	'https://github.com/alrayyes/hush-hush#starting-over-without-a-passkey';
+
+// Read once: signing in clears it, and the message shouldn't vanish first.
+const heading = destinationLabel();
 
 let pending = $state(false);
 let error = $state('');
@@ -29,7 +34,7 @@ let recoveryPhrase = $state<string | null>(null);
 async function closeRecoveryPhrase() {
 	recoveryPhrase = null;
 	await invalidate('app:auth');
-	await goto('/');
+	await goto(takeDestination());
 }
 
 // bootstrapped is undefined while the status check is in flight or has
@@ -51,7 +56,16 @@ async function loadStatus() {
 	}
 }
 
-onMount(loadStatus);
+onMount(() => {
+	// Already signed in: nothing to do here, so carry on to the app (#1341).
+	if (page.data.authenticated) {
+		goto(takeDestination());
+
+		return;
+	}
+
+	loadStatus();
+});
 
 async function handleLogin() {
 	pending = true;
@@ -60,7 +74,7 @@ async function handleLogin() {
 	try {
 		await login();
 		await invalidate('app:auth');
-		await goto('/');
+		await goto(takeDestination());
 	} catch (err) {
 		// web-ui/spec.md's "Failed ceremony shows an error, not a crash"
 		// scenario. loginErrorMessage tells a closed prompt, a refused
@@ -91,7 +105,7 @@ async function handleRegister() {
 			recoveryPhrase = result.recoveryPhrase;
 		} else {
 			await invalidate('app:auth');
-			await goto('/');
+			await goto(takeDestination());
 		}
 	} catch (err) {
 		// Whatever refused it, there may be an account to sign in to by now.
@@ -126,7 +140,11 @@ async function handleRegister() {
 			{:else if bootstrapped === undefined}
 				<p>Checking account status…</p>
 			{:else if bootstrapped}
-				<p>Use a passkey registered to this account.</p>
+				<p>
+					{heading
+						? `Sign in to continue to ${heading}.`
+						: 'Use a passkey registered to this account.'}
+				</p>
 
 				<Button class="h-11 w-full" onclick={handleLogin} disabled={pending}>
 					{pending ? 'Waiting for your passkey…' : 'Sign in with a passkey'}
