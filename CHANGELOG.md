@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.11.0](https://github.com/alrayyes/hush-hush/compare/v5.10.0...v5.11.0) (2026-12-15)
+
+
+### Features
+
+* **api:** prove the recovery phrase and open a ceremony for a new passkey ([#1392](https://github.com/alrayyes/hush-hush/issues/1392)) ([1b41167](https://github.com/alrayyes/hush-hush/commit/1b41167ecd9320b1dae31139438b14774ee12f31))
+
 ## [5.10.0](https://github.com/alrayyes/hush-hush/compare/v5.9.0...v5.10.0) (2026-12-15)
 
 
