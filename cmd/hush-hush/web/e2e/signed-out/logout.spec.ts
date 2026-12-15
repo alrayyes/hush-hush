@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 // Last of the specs that share the journey's session, since signing out ends
 // it for everything before.
-test('Log out leaves for the login page, and a public page then has no nav', async ({
+test('Sign out leaves for the login page, and a public page then has no nav', async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 });
@@ -15,9 +15,9 @@ test('Log out leaves for the login page, and a public page then has no nav', asy
 		if (response.status() === 401) refused.push(response.url());
 	});
 
-	// Log out lives in .topbar-actions, not <nav> - it's an account
+	// Sign out lives in .topbar-actions, not <nav> - it's an account
 	// action, not a navigation link (#294).
-	await page.getByRole('button', { name: 'Log out' }).click();
+	await page.getByRole('button', { name: 'Sign out' }).click();
 	await page.waitForURL('/login');
 	await page.waitForLoadState('networkidle');
 	expect(refused).toEqual([]);

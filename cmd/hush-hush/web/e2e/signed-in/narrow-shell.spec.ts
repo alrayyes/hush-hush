@@ -13,7 +13,7 @@ test('at 320px the top bar stays within two rows and no page scrolls sideways', 
 
 	await page.setViewportSize({ width: 320, height: 720 });
 
-	// #294: the topbar's nav links, theme toggle, and Log out button used
+	// #294: the topbar's nav links, theme toggle, and Sign out button used
 	// to each wrap onto their own line at phone width via `flex-wrap`
 	// fighting `margin-left: auto` - four-plus ragged rows before any page
 	// content was visible. Clustering every topbar control's own top

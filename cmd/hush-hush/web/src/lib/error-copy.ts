@@ -1,4 +1,4 @@
-import { ApiError } from './api';
+import { ApiError, NetworkError } from './api';
 
 // What an error page says: plain words, no internals. The status picks the
 // wording; the server's own message is never shown, since an unexpected
@@ -21,15 +21,15 @@ export function errorCopy(status: number): ErrorCopy {
 	};
 }
 
-// What the login page says when registering the first passkey fails. A 409 is
+// What the sign-in page says when registering the first passkey fails. A 409 is
 // the server refusing a second escrowed identity. What to do about it depends
-// on whether there's a passkey to log in with.
+// on whether there's a passkey to sign in with.
 export function registrationErrorMessage(
 	err: unknown,
 	hasPasskey: boolean | undefined,
 ): string {
 	if (!(err instanceof ApiError && err.status === 409)) {
-		return 'Registration failed. If an account already exists, log in with an existing passkey instead.';
+		return 'Registration failed. If an account already exists, sign in with an existing passkey instead.';
 	}
 
 	const refused =
@@ -37,5 +37,33 @@ export function registrationErrorMessage(
 
 	return hasPasskey === false
 		? `${refused} It has no passkey, so see "Starting over without a passkey" in the README.`
-		: `${refused} Log in with an existing passkey, then add this one from Settings.`;
+		: `${refused} Sign in with an existing passkey, then add this one from Settings.`;
+}
+
+// What the sign-in page says when a sign-in fails. Each cause gets its own
+// sentence, so the visitor knows whether to retry, switch passkey or check
+// the connection. The server's own message is never shown. `passkeysSupported`
+// defaults to what this browser reports, and is a parameter so a test can
+// stand in for a browser without WebAuthn.
+export function loginErrorMessage(
+	err: unknown,
+	passkeysSupported: boolean = typeof PublicKeyCredential !== 'undefined',
+): string {
+	if (!passkeysSupported) {
+		return "This browser doesn't support passkeys. Try a recent version of Safari, Chrome, Edge or Firefox.";
+	}
+
+	if (err instanceof Error && err.name === 'NotAllowedError') {
+		return 'The passkey prompt was closed before it finished. Try again and choose a passkey.';
+	}
+
+	if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
+		return "The server didn't accept that passkey. Use a passkey registered to this account.";
+	}
+
+	if (err instanceof NetworkError) {
+		return "Couldn't reach the server. Check your connection and try again.";
+	}
+
+	return "Couldn't sign in. Try again in a moment.";
 }
