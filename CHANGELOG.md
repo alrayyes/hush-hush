@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.8.1](https://github.com/alrayyes/hush-hush/compare/v5.8.0...v5.8.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **api:** require a recent passkey login to add a passkey ([#1382](https://github.com/alrayyes/hush-hush/issues/1382)) ([8429e35](https://github.com/alrayyes/hush-hush/commit/8429e35f4c9f47dc081c8b9b3c32ba89daf73cfa))
+
 ## [5.8.0](https://github.com/alrayyes/hush-hush/compare/v5.7.0...v5.8.0) (2026-12-15)
 
 
