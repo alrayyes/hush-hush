@@ -282,10 +282,11 @@ func serve() error {
 func newTokenCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "token",
-		Short: "Issue, list, extend, rotate, and revoke write-path tokens",
+		Short: "Issue, list, extend, rotate, revoke, and purge write-path tokens",
 	}
 
 	cmd.AddCommand(newTokenExtendCmd())
+	cmd.AddCommand(newTokenPurgeCmd())
 	cmd.AddCommand(newTokenIssueCmd())
 	cmd.AddCommand(newTokenListCmd())
 	cmd.AddCommand(newTokenRevokeCmd())
@@ -486,6 +487,29 @@ func newTokenRevokeCmd() *cobra.Command {
 
 			if err := s.RevokeWriteToken(cmd.Context(), args[0]); err != nil {
 				return fmt.Errorf("revoke token: %w", err)
+			}
+
+			return nil
+		},
+	}
+}
+
+// newTokenPurgeCmd deletes a revoked or expired token for good
+// (alrayyes/hush-hush#1350). The store refuses a token that is still live.
+func newTokenPurgeCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "purge <id>",
+		Short: "Delete a revoked or expired write-path token for good",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			s, err := openStoreForTokenCmd()
+			if err != nil {
+				return err
+			}
+			defer func() { _ = s.Close() }()
+
+			if err := s.PurgeWriteToken(cmd.Context(), args[0]); err != nil {
+				return fmt.Errorf("purge token: %w", err)
 			}
 
 			return nil
