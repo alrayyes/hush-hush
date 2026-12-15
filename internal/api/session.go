@@ -47,6 +47,31 @@ func hasValidSession(r *http.Request, s objectStore) bool {
 	return err == nil
 }
 
+// freshCheckWindow is how recent a passkey check has to be for the actions
+// that add a way in: a login issues a new session, so a session created within
+// this window proves the owner tapped a passkey just now. A stolen cookie is
+// older than that, and can't produce a tap.
+const freshCheckWindow = 2 * time.Minute
+
+// hasFreshSession reports whether the request carries a valid session that a
+// passkey login (or the account's first registration) created within
+// freshCheckWindow.
+func hasFreshSession(r *http.Request, s objectStore) bool {
+	id, ok := sessionFromCookie(r)
+	if !ok {
+		return false
+	}
+
+	sess, err := s.GetSession(r.Context(), id)
+	if err != nil {
+		return false
+	}
+
+	created, err := time.Parse(time.RFC3339, sess.CreatedAt)
+
+	return err == nil && time.Since(created) <= freshCheckWindow
+}
+
 // requireSession rejects a request unless it carries a valid, unexpired
 // session, and makes that session available to a wrapped requireCSRF via
 // the request context. A session never authenticates a request to an

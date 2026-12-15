@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	hushhush "github.com/alrayyes/hush-hush/internal/api"
 	"github.com/alrayyes/hush-hush/internal/store"
@@ -49,9 +50,20 @@ func registerCredential(t *testing.T, mux *http.ServeMux, sessionCookie *http.Co
 ) {
 	t.Helper()
 
+	return registerCredentialAs(t, mux, sessionCookie, sessionCookie, nickname)
+}
+
+// registerCredentialAs is registerCredential with a separate session cookie
+// for each call, for a test where the session changes between begin and
+// finish.
+func registerCredentialAs(t *testing.T, mux *http.ServeMux, beginCookie, finishCookie *http.Cookie, nickname string) (
+	virtualwebauthn.Authenticator, virtualwebauthn.Credential, *httptest.ResponseRecorder,
+) {
+	t.Helper()
+
 	beginReq := httptest.NewRequest(http.MethodPost, "/auth/register/begin", nil)
-	if sessionCookie != nil {
-		beginReq.AddCookie(sessionCookie)
+	if beginCookie != nil {
+		beginReq.AddCookie(beginCookie)
 	}
 
 	beginRec := httptest.NewRecorder()
@@ -70,8 +82,8 @@ func registerCredential(t *testing.T, mux *http.ServeMux, sessionCookie *http.Co
 	finishReq.Header.Set("Content-Type", "application/json")
 	finishReq.AddCookie(cookieFrom(t, beginRec, "webauthn_ceremony"))
 
-	if sessionCookie != nil {
-		finishReq.AddCookie(sessionCookie)
+	if finishCookie != nil {
+		finishReq.AddCookie(finishCookie)
 	}
 
 	finishRec := httptest.NewRecorder()
@@ -458,4 +470,72 @@ func TestAFirstRegistrationWhoseSessionFailsLeavesNothingBehind(t *testing.T) {
 	).Scan(&publicKey, &recoveryWrapped))
 	require.Equal(t, "age1retry", publicKey)
 	require.Equal(t, "recovery-retry", recoveryWrapped)
+}
+
+// staleSessionCookie stores a session issued ten minutes ago, still valid
+// but older than a fresh passkey check, and returns its cookie.
+func staleSessionCookie(t *testing.T, s *store.Store) *http.Cookie {
+	t.Helper()
+
+	now := time.Now().UTC()
+	sess := store.Session{
+		ID: "stale-session", CSRFToken: "csrf",
+		CreatedAt: now.Add(-10 * time.Minute).Format(time.RFC3339),
+		ExpiresAt: now.Add(time.Hour).Format(time.RFC3339),
+	}
+	require.NoError(t, s.CreateSession(t.Context(), sess))
+
+	return &http.Cookie{Name: "session", Value: sess.ID, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode}
+}
+
+func TestBeginningAnExtraPasskeyWithAnOldSessionIsUnauthorized(t *testing.T) {
+	t.Parallel()
+
+	mux, s := newTestMux(t)
+	registerCredential(t, mux, nil, "first passkey")
+
+	req := httptest.NewRequest(http.MethodPost, "/auth/register/begin", nil)
+	req.AddCookie(staleSessionCookie(t, s))
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	require.Equal(t, http.StatusUnauthorized, rec.Code)
+}
+
+func TestFinishingAnExtraPasskeyWithAnOldSessionIsUnauthorized(t *testing.T) {
+	t.Parallel()
+
+	mux, s := newTestMux(t)
+	_, _, firstRec := registerCredential(t, mux, nil, "first passkey")
+
+	_, _, rec := registerCredentialAs(t, mux, cookieFrom(t, firstRec, "session"), staleSessionCookie(t, s), "thief passkey")
+
+	require.Equal(t, http.StatusUnauthorized, rec.Code)
+}
+
+func TestFinishingAnExtraPasskeyWithAnOldSessionStoresNothing(t *testing.T) {
+	t.Parallel()
+
+	mux, s := newTestMux(t)
+	_, _, firstRec := registerCredential(t, mux, nil, "first passkey")
+
+	registerCredentialAs(t, mux, cookieFrom(t, firstRec, "session"), staleSessionCookie(t, s), "thief passkey")
+
+	creds, err := s.ListCredentials(t.Context())
+	require.NoError(t, err)
+	require.Len(t, creds, 1)
+}
+
+func TestARecentLoginLetsAnExtraPasskeyBeAdded(t *testing.T) {
+	t.Parallel()
+
+	mux, _ := newTestMux(t)
+	authenticator, credential, _ := registerCredential(t, mux, nil, "first passkey")
+
+	loginRec := loginWith(t, mux, authenticator, credential)
+
+	_, _, rec := registerCredential(t, mux, cookieFrom(t, loginRec, "session"), "second passkey")
+
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
 }
