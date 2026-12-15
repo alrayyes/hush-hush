@@ -39,7 +39,7 @@ let chosenHere = false;
 // A click on the toggle beats a saved theme still on its way: the owner's
 // latest choice is the one to keep.
 function toggled(theme: Theme) {
-	chosenHere = true;
+	if (data.authenticated) chosenHere = true;
 	saveTheme(theme);
 }
 

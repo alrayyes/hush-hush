@@ -271,3 +271,23 @@ test('signed out, the page asks the server nothing and the toggle saves nothing'
 	expect(stub.getPreferences).not.toHaveBeenCalled();
 	expect(stub.putTheme).not.toHaveBeenCalled();
 });
+
+test('a toggle made while signed out does not stop the saved theme applying after sign-in', async () => {
+	stub.getPreferences.mockResolvedValue({ theme: 'light' });
+	const screen = await render(Layout, {
+		data: { ...data, authenticated: false },
+		children,
+	});
+
+	await screen
+		.getByRole('button', { name: 'Switch to dark mode' })
+		.first()
+		.click();
+	expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+
+	await screen.rerender({ data, children });
+
+	await expect
+		.poll(() => document.documentElement.getAttribute('data-theme'))
+		.toBe('light');
+});
