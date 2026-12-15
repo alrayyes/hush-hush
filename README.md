@@ -70,7 +70,10 @@ shows what's issued, `hush-hush token revoke <id>` invalidates one without
 touching the others, and `hush-hush token rotate <id> --ttl <duration>`
 replaces a token's secret and expiry in place, keeping its id and
 description - the old secret stops working immediately, and the new one is
-shown once, the same as `token issue`. Over HTTP the owner can also extend
+shown once, the same as `token issue`. `hush-hush token extend <id> --ttl <duration>`
+moves a bearer token's expiry to that long from now, keeping its secret, and prints
+the new `expires_at`; it stops at the 365-day limit below and names the limit date
+if you ask for more. Consumer tokens are extended from the web UI only. Over HTTP the owner can also extend
 a token's expiry in a session, keeping its secret, up to 365 days after that
 secret was issued (`extendable_until` on the token); rotating restarts the
 count. The same limit holds over HTTP, where
