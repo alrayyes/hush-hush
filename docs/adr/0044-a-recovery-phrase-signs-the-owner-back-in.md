@@ -205,16 +205,15 @@ and set a new one while signed in.
 ### A first registration signs what it stores
 
 Every new install starts here. `/auth/register/finish` accepts and stores
-`recovery_verifier` on the first registration. A registration with a verifier
-but no blob isn't allowed, and one with neither signs nothing and needs no
-`register-escrow-v1` signature. The server sets `recovery_created_at` itself and
-never reads it
-from the client. The registration challenge is the one in the consumed
-ceremony session, not a new field. The new verifier signs
-`register-escrow-v1 || registration challenge || H(public_key, blob, verifier)`,
-every field length-prefixed, a fifth label beside the four above. The
-signature proves the browser holds the key for the verifier it uploads, and
-binds the verifier to this registration, not another.
+`recovery_verifier` on the first registration. The blob and verifier are
+required together: a registration with only one of them is refused, and one with
+neither signs nothing and needs no `register-escrow-v1` signature. The server
+sets `recovery_created_at` itself and never reads it from the client. The
+registration challenge is the one in the consumed ceremony session, not a new
+field. The new verifier signs `register-escrow-v1 || registration challenge ||
+H(public_key, blob, verifier)`, every field length-prefixed, a fifth label
+beside the four above. The signature proves the browser holds the key for the
+verifier it uploads, and binds the verifier to this registration, not another.
 
 ### An account with no escrowed identity
 
