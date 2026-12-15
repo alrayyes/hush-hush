@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.1.0](https://github.com/alrayyes/hush-hush/compare/v5.0.1...v5.1.0) (2026-12-15)
+
+
+### Features
+
+* remember the owner's colour theme on the server ([#1339](https://github.com/alrayyes/hush-hush/issues/1339)) ([9f8dce4](https://github.com/alrayyes/hush-hush/commit/9f8dce477fa5e1cc76799ee2d803b6592d0f557d)), closes [#1335](https://github.com/alrayyes/hush-hush/issues/1335)
+
 ## [5.0.1](https://github.com/alrayyes/hush-hush/compare/v5.0.0...v5.0.1) (2026-12-14)
 
 
