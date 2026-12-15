@@ -102,18 +102,20 @@ test('the dialog cannot be dismissed while the replacement is in flight', async 
 	expect(screen.getByRole('button', { name: 'Close' }).query()).toBeNull();
 });
 
-test('a failed status refresh after a replacement still shows the phrase', async () => {
+test('shows the new date once the replacement is done', async () => {
 	stub.getRecoveryStatus
 		.mockResolvedValueOnce({ hasIdentity: true })
-		.mockRejectedValueOnce(new Error('offline'));
+		.mockResolvedValueOnce({
+			hasIdentity: true,
+			createdAt: '2026-03-04T10:00:00Z',
+		});
 	stub.replaceRecoveryPhrase.mockResolvedValue('one two three');
 	const screen = await render(RecoveryPhrase);
 
 	await screen.getByRole('button', { name: 'Create a new phrase' }).click();
 	await screen.getByRole('button', { name: 'Confirm with passkey' }).click();
+	await screen.getByRole('checkbox').click();
+	await screen.getByRole('button', { name: 'Done' }).click();
 
-	await expect
-		.element(screen.getByLabelText('New recovery phrase words'))
-		.toHaveValue('one two three');
-	expect(screen.getByRole('alert').query()).toBeNull();
+	await expect.element(screen.getByText(/Made on/)).toBeVisible();
 });
