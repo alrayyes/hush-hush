@@ -491,6 +491,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/recovery-phrase/begin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start replacing the recovery phrase
+         * @description Keeps the verifier of a new recovery phrase with a fresh nonce for
+         *     30 minutes and asks the passkey for an assertion that requires user
+         *     verification. The challenge is
+         *     `SHA-256(lp("phrase-replace-challenge-v1") || lp(nonce) || lp(verifier))`,
+         *     where `lp` is a 4-byte big-endian length prefix, so the assertion
+         *     covers this nonce and verifier. The ceremony cookie it sets is
+         *     single use and belongs to the session that asked.
+         */
+        post: operations["beginRecoveryPhraseReplacement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/recovery-phrase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the recovery phrase
+         * @description Finishes a replacement. Nothing is stored unless the passkey's
+         *     user-verified assertion is valid, the ceremony belongs to this session
+         *     and the new verifier's signature checks. The signature is over
+         *     `lp("phrase-replace-v1") || lp(nonce) || lp(SHA-256(lp("") || lp("") || lp(blob)))`.
+         *     The blob, verifier and creation date change in one write, and the old
+         *     phrase stops working at that moment.
+         */
+        put: operations["replaceRecoveryPhrase"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/logout": {
         parameters: {
             query?: never;
@@ -1301,6 +1352,28 @@ export interface components {
              */
             authenticated: boolean;
         };
+        PhraseReplaceBeginRequest: {
+            /** @description Base64 of the new phrase's 32-byte Ed25519 verifier key. */
+            recovery_verifier: string;
+        };
+        PhraseReplaceBeginResponse: {
+            /** @description Base64 of the 16-byte nonce the new verifier signs over. */
+            nonce: string;
+            /** @description WebAuthn assertion options for `navigator.credentials.get`. */
+            options: {
+                [key: string]: unknown;
+            };
+        };
+        PhraseReplaceRequest: {
+            /** @description The passkey's assertion response. */
+            credential: {
+                [key: string]: unknown;
+            };
+            /** @description The identity wrapped under the new phrase. */
+            recovery_wrapped_identity: string;
+            /** @description Base64 Ed25519 signature by the new verifier. */
+            recovery_signature: string;
+        };
         OwnerIdentity: {
             /**
              * @description The session's user's escrowed writer identity public key (an
@@ -1309,6 +1382,12 @@ export interface components {
              * @example age1qyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqssgxdaz2
              */
             public_key?: string;
+            /**
+             * Format: date-time
+             * @description When the current recovery phrase was made. Absent for a phrase made
+             *     before the server kept the date.
+             */
+            recovery_created_at?: string;
         };
         /**
          * @description A WebAuthn `PublicKeyCredentialCreationOptions` object, passed
@@ -2691,6 +2770,96 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             413: components["responses"]["PayloadTooLarge"];
+        };
+    };
+    beginRecoveryPhraseReplacement: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description The current session's own CSRF token - required on every
+                 *     session-authenticated request that changes state. Delivered as a
+                 *     second, readable `csrf_token` cookie alongside the (httpOnly)
+                 *     session cookie at login/registration time; the frontend reads that
+                 *     cookie and echoes its value back here.
+                 */
+                "X-CSRF-Token": components["parameters"]["csrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhraseReplaceBeginRequest"];
+            };
+        };
+        responses: {
+            /** @description The nonce and the passkey assertion options. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhraseReplaceBeginResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description The account has no escrowed identity for a phrase to wrap. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    replaceRecoveryPhrase: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description The current session's own CSRF token - required on every
+                 *     session-authenticated request that changes state. Delivered as a
+                 *     second, readable `csrf_token` cookie alongside the (httpOnly)
+                 *     session cookie at login/registration time; the frontend reads that
+                 *     cookie and echoes its value back here.
+                 */
+                "X-CSRF-Token": components["parameters"]["csrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhraseReplaceRequest"];
+            };
+        };
+        responses: {
+            /** @description The new phrase replaced the old one. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description The account has no escrowed identity for a phrase to wrap. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["UnprocessableEntity"];
         };
     };
     logout: {
