@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/alrayyes/hush-hush/internal/store"
 	"github.com/descope/virtualwebauthn"
@@ -271,4 +272,120 @@ func TestAnAccountWithNoEscrowedIdentityCannotBeginAReplacement(t *testing.T) {
 
 	got, _, _ := o.beginReplace(t, base64.StdEncoding.EncodeToString(pub))
 	require.Equal(t, http.StatusConflict, got.Code, got.Body.String())
+}
+
+// begunReplacement is one begin call's outcome: the ceremony cookie, the nonce,
+// the passkey's assertion and the key that signs for the new verifier.
+type begunReplacement struct {
+	ceremony  *http.Cookie
+	nonce     []byte
+	assertion string
+	key       ed25519.PrivateKey
+}
+
+func (o phraseOwner) begin(t *testing.T) begunReplacement {
+	t.Helper()
+
+	pub, priv, err := ed25519.GenerateKey(nil)
+	require.NoError(t, err)
+
+	rec, nonce, assertion := o.beginReplace(t, base64.StdEncoding.EncodeToString(pub))
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+
+	return begunReplacement{ceremony: cookieFrom(t, rec, "webauthn_ceremony"), nonce: nonce, assertion: assertion, key: priv}
+}
+
+func putBody(t *testing.T, credential json.RawMessage, signature []byte) string {
+	t.Helper()
+
+	body, err := json.Marshal(map[string]any{
+		"credential":                credential,
+		"recovery_wrapped_identity": replacementBlob,
+		"recovery_signature":        base64.StdEncoding.EncodeToString(signature),
+	})
+	require.NoError(t, err)
+
+	return string(body)
+}
+
+func TestAReplacementFromAnotherSessionIsRefused(t *testing.T) {
+	t.Parallel()
+
+	o := newPhraseOwner(t)
+	b := o.begin(t)
+
+	now := time.Now().UTC()
+	other := store.Session{
+		ID: "another-session", CSRFToken: "another-csrf",
+		CreatedAt: now.Format(time.RFC3339), ExpiresAt: now.Add(time.Hour).Format(time.RFC3339),
+	}
+	require.NoError(t, o.store.CreateSession(t.Context(), other))
+
+	o.session = &http.Cookie{Name: "session", Value: other.ID}
+	o.csrf = &http.Cookie{Name: "csrf_token", Value: other.CSRFToken}
+
+	rec := o.do(http.MethodPut, "/auth/recovery-phrase",
+		putBody(t, json.RawMessage(b.assertion), ed25519.Sign(b.key, replaceMessage(b.nonce, replacementBlob))), b.ceremony)
+	require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+}
+
+func TestAReplacementWithoutACeremonyCookieIsRefused(t *testing.T) {
+	t.Parallel()
+
+	o := newPhraseOwner(t)
+	b := o.begin(t)
+
+	rec := o.do(http.MethodPut, "/auth/recovery-phrase",
+		putBody(t, json.RawMessage(b.assertion), ed25519.Sign(b.key, replaceMessage(b.nonce, replacementBlob))))
+	require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+}
+
+func TestAnAssertionMadeForAnotherVerifierIsRefused(t *testing.T) {
+	t.Parallel()
+
+	o := newPhraseOwner(t)
+	first := o.begin(t)
+	second := o.begin(t)
+
+	rec := o.do(http.MethodPut, "/auth/recovery-phrase",
+		putBody(t, json.RawMessage(second.assertion), ed25519.Sign(first.key, replaceMessage(first.nonce, replacementBlob))),
+		first.ceremony)
+	require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+}
+
+func TestAMalformedAssertionKeepsTheOldPhrase(t *testing.T) {
+	t.Parallel()
+
+	o := newPhraseOwner(t)
+	b := o.begin(t)
+
+	rec := o.do(http.MethodPut, "/auth/recovery-phrase",
+		putBody(t, json.RawMessage(`{}`), ed25519.Sign(b.key, replaceMessage(b.nonce, replacementBlob))), b.ceremony)
+	require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+	require.Equal(t, existingBlob, o.storedBlob(t))
+}
+
+func TestAClonedAuthenticatorIsRefused(t *testing.T) {
+	t.Parallel()
+
+	o := newPhraseOwner(t)
+	_, err := o.store.DB().ExecContext(t.Context(), `UPDATE webauthn_credentials SET sign_count = 50`)
+	require.NoError(t, err)
+
+	rec := o.replacePhrase(t, signsReplacement)
+	require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+	require.Equal(t, existingBlob, o.storedBlob(t))
+}
+
+func TestReplacingThePhraseRecordsThePasskeyUse(t *testing.T) {
+	t.Parallel()
+
+	o := newPhraseOwner(t)
+
+	rec := o.replacePhrase(t, signsReplacement)
+	require.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
+
+	var count uint32
+	require.NoError(t, o.store.DB().QueryRowContext(t.Context(), `SELECT sign_count FROM webauthn_credentials`).Scan(&count))
+	require.Positive(t, count)
 }

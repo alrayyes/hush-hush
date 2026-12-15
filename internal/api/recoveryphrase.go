@@ -29,6 +29,7 @@ var (
 	errPhraseCeremonyGone    = errors.New("phrase replacement expired or not found")
 	errPhraseWrongSession    = errors.New("phrase replacement belongs to another session")
 	errPhraseSignatureWrong  = errors.New("recovery_signature does not match this replacement")
+	errPhrasePasskeyInvalid  = errors.New("the passkey assertion was not accepted")
 	errPhraseBlobMissing     = errors.New("recovery_wrapped_identity is required")
 	errPhraseVerifierInvalid = errors.New("recovery_verifier is not an Ed25519 public key")
 )
@@ -205,7 +206,7 @@ func consumePhraseCeremony(r *http.Request, s objectStore) (phraseCeremony, erro
 	}
 
 	if err := json.Unmarshal(data, &c); err != nil {
-		return c, fmt.Errorf("unmarshal phrase ceremony: %w", err)
+		return c, serverFault{fmt.Errorf("unmarshal phrase ceremony: %w", err)}
 	}
 
 	return c, nil
@@ -236,13 +237,13 @@ func handleReplacePhrase(s objectStore, wa *webauthn.WebAuthn) http.HandlerFunc 
 
 		ceremony, err := consumePhraseCeremony(r, s)
 		if err != nil {
-			writeError(w, r, http.StatusBadRequest, err.Error())
+			writeReplaceError(w, r, err)
 
 			return
 		}
 
 		if err := checkPhraseReplacement(r, s, wa, user, ceremony, req); err != nil {
-			writeError(w, r, http.StatusBadRequest, err.Error())
+			writeReplaceError(w, r, err)
 
 			return
 		}
@@ -292,7 +293,7 @@ func checkPhraseReplacement(
 
 	credential, err := wa.ValidateLogin(user, c.Session, parsed)
 	if err != nil {
-		return fmt.Errorf("verify passkey: %w", err)
+		return errPhrasePasskeyInvalid
 	}
 
 	if credential.Authenticator.CloneWarning {
@@ -301,7 +302,7 @@ func checkPhraseReplacement(
 
 	now := time.Now().UTC().Format(time.RFC3339)
 	if err := s.UpdateCredentialUsage(r.Context(), encodeCredentialID(credential.ID), credential.Authenticator.SignCount, now); err != nil {
-		return fmt.Errorf("update credential usage: %w", err)
+		return serverFault{fmt.Errorf("update credential usage: %w", err)}
 	}
 
 	return nil
@@ -336,4 +337,23 @@ func writeStatusError(w http.ResponseWriter, r *http.Request, status int, err er
 	}
 
 	writeError(w, r, status, err.Error())
+}
+
+// serverFault marks an error that is the server's doing, so it answers 500
+// instead of a 400 that echoes internal text.
+type serverFault struct{ err error }
+
+func (e serverFault) Error() string { return e.err.Error() }
+
+func (e serverFault) Unwrap() error { return e.err }
+
+func writeReplaceError(w http.ResponseWriter, r *http.Request, err error) {
+	var fault serverFault
+	if errors.As(err, &fault) {
+		writeInternalError(w, r, err)
+
+		return
+	}
+
+	writeError(w, r, http.StatusBadRequest, err.Error())
 }
