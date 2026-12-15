@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.3.0](https://github.com/alrayyes/hush-hush/compare/v5.2.0...v5.3.0) (2026-12-15)
+
+
+### Features
+
+* **web:** show the logo before the name in the top bar ([#1348](https://github.com/alrayyes/hush-hush/issues/1348)) ([0a29342](https://github.com/alrayyes/hush-hush/commit/0a29342b8e16e65ba083f439f9211b3c91d75e7f))
+
 ## [5.2.0](https://github.com/alrayyes/hush-hush/compare/v5.1.0...v5.2.0) (2026-12-15)
 
 
