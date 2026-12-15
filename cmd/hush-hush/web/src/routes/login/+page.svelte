@@ -159,7 +159,11 @@ async function handleRegister() {
 				<details>
 					<summary class="cursor-pointer">Can't sign in?</summary>
 					<p class="mt-2">
-						If every passkey is lost, see
+						<a href="/login/recover" class="inline-flex min-h-11 items-center">Use your recovery phrase</a>
+						to sign in and make a new passkey.
+					</p>
+					<p class="mt-2">
+						If you have no passkey and no phrase, see
 						<a href={startingOverUrl}>Starting over without a passkey</a>.
 					</p>
 				</details>
