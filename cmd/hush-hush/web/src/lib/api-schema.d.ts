@@ -1190,8 +1190,13 @@ export interface components {
              * @example 0b9f6c1e-3c7a-4a52-9d57-4f2a1c8e5b10
              */
             variant_id?: string;
-            /** @enum {string} */
-            action: "create" | "read" | "update" | "delete";
+            /**
+             * @description What happened. `create`, `read`, `update` and `delete` are about a
+             *     secret object. The `token_` actions are about a token, and then
+             *     `object_id` is the token's id and never its secret.
+             * @enum {string}
+             */
+            action: "create" | "read" | "update" | "delete" | "token_create" | "token_rotate" | "token_extend" | "token_revoke" | "token_purge";
             /** Format: date-time */
             timestamp: string;
             /** @description The caller's presented identity, if any. */

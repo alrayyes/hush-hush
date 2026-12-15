@@ -2503,7 +2503,20 @@ components:
             - 0b9f6c1e-3c7a-4a52-9d57-4f2a1c8e5b10
         action:
           type: string
-          enum: [create, read, update, delete]
+          enum:
+            - create
+            - read
+            - update
+            - delete
+            - token_create
+            - token_rotate
+            - token_extend
+            - token_revoke
+            - token_purge
+          description: |
+            What happened. `create`, `read`, `update` and `delete` are about a
+            secret object. The `token_` actions are about a token, and then
+            `object_id` is the token's id and never its secret.
         timestamp:
           type: string
           format: date-time

@@ -191,6 +191,10 @@ func handleCreateToken(s objectStore) http.HandlerFunc {
 			return
 		}
 
+		if !recordTokenAudit(s, w, r, store.AuditActionTokenCreate, wt.ID) {
+			return
+		}
+
 		writeJSON(w, http.StatusCreated, TokenWithValue{TokenMetadata: tokenMetadataFromStore(wt), Value: value})
 	}
 }
@@ -224,7 +228,7 @@ func handleListTokens(s objectStore) http.HandlerFunc {
 // toResponse - an id that's unknown, already revoked, or already
 // expired is an error either way: a rotate response promises the caller
 // a working new secret, and there's no valid token to hand one to.
-func handleRotate[T any](rotate func(ctx context.Context, id string, ttl time.Duration) (T, string, error), toResponse func(T, string) any) http.HandlerFunc {
+func handleRotate[T any](s objectStore, rotate func(ctx context.Context, id string, ttl time.Duration) (T, string, error), toResponse func(T, string) any) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 
@@ -254,6 +258,10 @@ func handleRotate[T any](rotate func(ctx context.Context, id string, ttl time.Du
 			return
 		}
 
+		if !recordTokenAudit(s, w, r, store.AuditActionTokenRotate, id) {
+			return
+		}
+
 		writeJSON(w, http.StatusOK, toResponse(v, value))
 	}
 }
@@ -261,7 +269,7 @@ func handleRotate[T any](rotate func(ctx context.Context, id string, ttl time.Du
 // handleRotateToken replaces the secret and expiry of the token issued
 // under id, returning its new raw value exactly once.
 func handleRotateToken(s objectStore) http.HandlerFunc {
-	return handleRotate(s.RotateWriteToken, func(wt store.WriteToken, value string) any {
+	return handleRotate(s, s.RotateWriteToken, func(wt store.WriteToken, value string) any {
 		return TokenWithValue{TokenMetadata: tokenMetadataFromStore(wt), Value: value}
 	})
 }
@@ -271,6 +279,7 @@ func handleRotateToken(s objectStore) http.HandlerFunc {
 // the store's answer: unknown id 404, revoked or expired or not later 409,
 // past the limit 422 naming the date.
 func handleExtend[T any](
+	s objectStore,
 	extend func(ctx context.Context, id string, ttl, maxLife time.Duration) (T, error),
 	toResponse func(T) any,
 ) http.HandlerFunc {
@@ -305,6 +314,10 @@ func handleExtend[T any](
 
 		switch {
 		case err == nil:
+			if !recordTokenAudit(s, w, r, store.AuditActionTokenExtend, id) {
+				return
+			}
+
 			slog.InfoContext(r.Context(), "token extended", "token_id", id, "ttl_seconds", int64(ttl/time.Second))
 			writeJSON(w, http.StatusOK, toResponse(v))
 		case errors.Is(err, store.ErrTokenNotFound):
@@ -323,12 +336,12 @@ func handleExtend[T any](
 
 // handleExtendToken moves the expiry of the write token under id.
 func handleExtendToken(s objectStore) http.HandlerFunc {
-	return handleExtend(s.ExtendWriteToken, func(wt store.WriteToken) any { return tokenMetadataFromStore(wt) })
+	return handleExtend(s, s.ExtendWriteToken, func(wt store.WriteToken) any { return tokenMetadataFromStore(wt) })
 }
 
 // handleExtendConsumerToken moves the expiry of the consumer token under id.
 func handleExtendConsumerToken(s objectStore) http.HandlerFunc {
-	return handleExtend(s.ExtendConsumerToken, func(ct store.ConsumerToken) any { return consumerTokenMetadataFromStore(ct) })
+	return handleExtend(s, s.ExtendConsumerToken, func(ct store.ConsumerToken) any { return consumerTokenMetadataFromStore(ct) })
 }
 
 // handleRevokeToken invalidates the token issued under id. Revoking an id
@@ -339,9 +352,7 @@ func handleRevokeToken(s objectStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 
-		if err := s.RevokeWriteToken(r.Context(), id); err != nil && !errors.Is(err, store.ErrTokenNotFound) {
-			writeInternalError(w, r, err)
-
+		if !revokeAndAudit(s, w, r, id, s.RevokeWriteToken) {
 			return
 		}
 
@@ -435,6 +446,10 @@ func handleCreateConsumerToken(s objectStore) http.HandlerFunc {
 			return
 		}
 
+		if !recordTokenAudit(s, w, r, store.AuditActionTokenCreate, ct.ID) {
+			return
+		}
+
 		writeJSON(w, http.StatusCreated, ConsumerTokenWithValue{ConsumerTokenMetadata: consumerTokenMetadataFromStore(ct), Value: value})
 	}
 }
@@ -464,7 +479,7 @@ func handleListConsumerTokens(s objectStore) http.HandlerFunc {
 // once - same semantics as handleRotateToken, including rejecting an id
 // that's unknown, already revoked, or already expired.
 func handleRotateConsumerToken(s objectStore) http.HandlerFunc {
-	return handleRotate(s.RotateConsumerToken, func(ct store.ConsumerToken, value string) any {
+	return handleRotate(s, s.RotateConsumerToken, func(ct store.ConsumerToken, value string) any {
 		return ConsumerTokenWithValue{ConsumerTokenMetadata: consumerTokenMetadataFromStore(ct), Value: value}
 	})
 }
@@ -476,9 +491,7 @@ func handleRevokeConsumerToken(s objectStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 
-		if err := s.RevokeConsumerToken(r.Context(), id); err != nil && !errors.Is(err, store.ErrTokenNotFound) {
-			writeInternalError(w, r, err)
-
+		if !revokeAndAudit(s, w, r, id, s.RevokeConsumerToken) {
 			return
 		}
 
@@ -490,12 +503,15 @@ func handleRevokeConsumerToken(s objectStore) http.HandlerFunc {
 // shape: an unknown id is 404, a still-active token is 409 (a purge is
 // only ever allowed once a token is already dead - alrayyes/hush-hush#439),
 // otherwise the row is gone and the response is 204.
-func handlePurge(purge func(ctx context.Context, id string) error) http.HandlerFunc {
+func handlePurge(s objectStore, purge func(ctx context.Context, id string) error) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 
 		switch err := purge(r.Context(), id); {
 		case err == nil:
+			if !recordTokenAudit(s, w, r, store.AuditActionTokenPurge, id) {
+				return
+			}
 		case errors.Is(err, store.ErrTokenNotFound):
 			writeError(w, r, http.StatusNotFound, "unknown token")
 
@@ -517,11 +533,11 @@ func handlePurge(purge func(ctx context.Context, id string) error) http.HandlerF
 // handlePurgeToken permanently removes the write token issued under id,
 // once it's already revoked or expired.
 func handlePurgeToken(s objectStore) http.HandlerFunc {
-	return handlePurge(s.PurgeWriteToken)
+	return handlePurge(s, s.PurgeWriteToken)
 }
 
 // handlePurgeConsumerToken permanently removes the consumer token issued
 // under id, once it's already revoked or expired.
 func handlePurgeConsumerToken(s objectStore) http.HandlerFunc {
-	return handlePurge(s.PurgeConsumerToken)
+	return handlePurge(s, s.PurgeConsumerToken)
 }
