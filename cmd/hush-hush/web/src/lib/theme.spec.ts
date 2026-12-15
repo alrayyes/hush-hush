@@ -2,7 +2,13 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { applyTheme, resolveTheme, THEME_COLORS, themeColor } from './theme';
+import {
+	applyTheme,
+	reconcileTheme,
+	resolveTheme,
+	THEME_COLORS,
+	themeColor,
+} from './theme';
 
 describe('resolveTheme', () => {
 	it('uses a stored light preference over the OS setting', () => {
@@ -114,6 +120,37 @@ describe('applyTheme', () => {
 			expect(page.meta.content).toBe(THEME_COLORS[theme]);
 		},
 	);
+});
+
+// What to do once a signed-in page learns the owner's saved theme (#1335):
+// the server's choice wins, and a choice made here before the server held
+// one is sent up so it is remembered from now on.
+describe('reconcileTheme', () => {
+	it('adopts a saved theme that differs from the one showing', () => {
+		expect(reconcileTheme('dark', 'light', null)).toEqual({ adopt: 'dark' });
+	});
+
+	it('leaves the page alone when the saved theme is already showing', () => {
+		expect(reconcileTheme('dark', 'dark', 'dark')).toEqual({});
+	});
+
+	it('lets the saved theme win over a different local choice', () => {
+		expect(reconcileTheme('light', 'dark', 'dark')).toEqual({
+			adopt: 'light',
+		});
+	});
+
+	it('sends a local choice up when the server has none', () => {
+		expect(reconcileTheme(null, 'dark', 'dark')).toEqual({ save: 'dark' });
+	});
+
+	it('does nothing when neither side has made a choice', () => {
+		expect(reconcileTheme(null, 'light', null)).toEqual({});
+	});
+
+	it('ignores a saved value that is not a theme', () => {
+		expect(reconcileTheme('auto', 'light', null)).toEqual({});
+	});
 });
 
 describe("app.html's inline theme script", () => {
