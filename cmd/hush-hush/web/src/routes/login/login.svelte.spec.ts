@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { ApiError, NetworkError } from '#lib/api.js';
+import { goto } from '$app/navigation';
 import Page from './+page.svelte';
 
 // The page asks the server whether an account exists, then runs the passkey
@@ -12,6 +13,9 @@ const stub = vi.hoisted(() => ({
 	registerPasskey: vi.fn(),
 }));
 
+const route = vi.hoisted(() => ({ data: { authenticated: false } }));
+
+vi.mock('$app/state', () => ({ page: route }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), invalidate: vi.fn() }));
 vi.mock('#lib/api.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/api.js')>()),
@@ -24,6 +28,9 @@ vi.mock('#lib/auth.js', () => ({
 
 beforeEach(() => {
 	for (const fn of Object.values(stub)) fn.mockReset();
+	vi.mocked(goto).mockReset();
+	route.data.authenticated = false;
+	sessionStorage.clear();
 });
 
 test('a signed-out visitor sees a Sign in card with one passkey button', async () => {
@@ -92,3 +99,39 @@ for (const [name, err, message] of failures) {
 			.not.toContain('Login failed');
 	});
 }
+
+test('a visitor sent here from Settings is told, and lands back there', async () => {
+	stub.getAuthStatus.mockResolvedValue(true);
+	stub.login.mockResolvedValue(undefined);
+	sessionStorage.setItem('hush-hush:return-to', '/settings');
+	const screen = await render(Page);
+
+	await expect
+		.element(screen.getByText('Sign in to continue to Settings.'))
+		.toBeVisible();
+	await screen.getByRole('button', { name: 'Sign in with a passkey' }).click();
+
+	await expect.poll(() => vi.mocked(goto).mock.calls[0]?.[0]).toBe('/settings');
+	expect(sessionStorage.getItem('hush-hush:return-to')).toBeNull();
+});
+
+test('a sign-in with no stored destination goes to the home page', async () => {
+	stub.getAuthStatus.mockResolvedValue(true);
+	stub.login.mockResolvedValue(undefined);
+	const screen = await render(Page);
+
+	await screen.getByRole('button', { name: 'Sign in with a passkey' }).click();
+
+	await expect.poll(() => vi.mocked(goto).mock.calls[0]?.[0]).toBe('/');
+});
+
+test('a signed-in visitor opening the page goes on, with no sign-in button', async () => {
+	route.data.authenticated = true;
+	stub.getAuthStatus.mockResolvedValue(true);
+	const screen = await render(Page);
+
+	await expect.poll(() => vi.mocked(goto).mock.calls[0]?.[0]).toBe('/');
+	expect(
+		screen.getByRole('button', { name: 'Sign in with a passkey' }).elements(),
+	).toHaveLength(0);
+});
