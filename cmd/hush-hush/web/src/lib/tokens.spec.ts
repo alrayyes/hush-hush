@@ -6,6 +6,7 @@ import {
 } from './api-limits';
 import {
 	countExpiring,
+	expiringExtensions,
 	expiryWarning,
 	extendChoice,
 	findDuplicateToken,
@@ -226,5 +227,38 @@ describe('extendChoice', () => {
 		expect(
 			extendChoice({ expires_at: at(120), extendable_until: at(150) }, now),
 		).toEqual({ days: 150, minDays: 121, maxDays: 150 });
+	});
+});
+
+describe('expiringExtensions', () => {
+	const now = new Date('2026-01-01T00:00:00Z');
+	const at = (days: number) =>
+		new Date(now.getTime() + days * 86_400_000).toISOString();
+	const tok = (
+		id: string,
+		days: number,
+		actions: string[],
+		status: 'active' | 'revoked' = 'active',
+	) => ({ id, status, expires_at: at(days), allowed_actions: actions });
+
+	it('lists active tokens near expiry that the server lets be extended', () => {
+		const split = expiringExtensions(
+			[tok('a', 5, ['extend', 'rotate']), tok('b', 200, ['extend'])],
+			now,
+		);
+
+		expect(split.extendable.map((t) => t.id)).toEqual(['a']);
+	});
+
+	it('names an expiring token at its limit apart, since it can only be rotated', () => {
+		const split = expiringExtensions([tok('a', 5, ['rotate'])], now);
+
+		expect(split.atLimit.map((t) => t.id)).toEqual(['a']);
+	});
+
+	it('leaves out a revoked token', () => {
+		const split = expiringExtensions([tok('a', 5, [], 'revoked')], now);
+
+		expect(split.extendable).toEqual([]);
 	});
 });
