@@ -2770,7 +2770,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            /** @description The request sent a `public_key` or `recovery_wrapped_identity` other than the ones already recorded for the account. No passkey was stored. */
+            /** @description A first registration lost a race with another one that stored a different `public_key` or `recovery_wrapped_identity` for the account. No passkey was stored. */
             409: {
                 headers: {
                     [name: string]: unknown;

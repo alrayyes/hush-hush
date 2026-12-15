@@ -551,3 +551,23 @@ func TestARecentLoginLetsAnExtraPasskeyBeAdded(t *testing.T) {
 
 	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
 }
+
+func TestASignedInCallerSendingOnlyAVerifierOrSignatureIsRefused(t *testing.T) {
+	t.Parallel()
+
+	for name, req := range map[string]hushhush.RegistrationFinishRequest{
+		"a verifier alone":  {RecoveryVerifier: "verifier"},
+		"a signature alone": {RecoverySignature: "signature"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			mux, _ := newTestMux(t)
+			first := registerCredentialWithEscrow(t, mux, nil, "first", hushhush.RegistrationFinishRequest{})
+			require.Equal(t, http.StatusCreated, first.Code, first.Body.String())
+
+			second := registerCredentialWithEscrow(t, mux, cookieFrom(t, first, "session"), "second", req)
+			require.Equal(t, http.StatusBadRequest, second.Code, second.Body.String())
+		})
+	}
+}
