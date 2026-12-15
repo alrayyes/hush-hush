@@ -175,9 +175,8 @@ takes one passkey prompt, in this order:
    proves the client holds the key and binds the blob to this change.
 
 The operation changes the blob, verifier and `recovery_created_at` in one
-write. The first version of it doesn't write an audit entry or accept an
-account with no identity yet: the audit log is per object, so an entry for the
-account needs its own design, and an account with no identity answers 409.
+write and appends a `recovery_phrase_replaced` audit entry, with the owner's
+user id as its object. An account with no identity is covered below.
 
 Adding a passkey needs a passkey login in the last five minutes, not just a
 session. A stolen session therefore can't register one first and then pass the
