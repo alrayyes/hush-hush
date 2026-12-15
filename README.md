@@ -70,7 +70,10 @@ shows what's issued, `hush-hush token revoke <id>` invalidates one without
 touching the others, and `hush-hush token rotate <id> --ttl <duration>`
 replaces a token's secret and expiry in place, keeping its id and
 description - the old secret stops working immediately, and the new one is
-shown once, the same as `token issue`. The same limit holds over HTTP, where
+shown once, the same as `token issue`. Over HTTP the owner can also extend
+a token's expiry in a session, keeping its secret, up to 365 days after that
+secret was issued (`extendable_until` on the token); rotating restarts the
+count. The same limit holds over HTTP, where
 a `ttl_seconds` over 365 days is a 422 and an omitted one gets the 90-day
 default; a token issued before the limit existed keeps working until it
 expires. Issuing a token has no HTTP endpoint: minting the credential that
