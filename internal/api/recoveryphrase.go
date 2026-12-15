@@ -32,6 +32,8 @@ var (
 	errPhrasePasskeyInvalid  = errors.New("the passkey assertion was not accepted")
 	errPhraseBlobMissing     = errors.New("recovery_wrapped_identity is required")
 	errPhraseVerifierInvalid = errors.New("recovery_verifier is not an Ed25519 public key")
+	errPhraseKeyRequired     = errors.New("public_key is required for an account with no identity")
+	errPhraseCopyNeedsKey    = errors.New("wrapped_identity goes with public_key")
 )
 
 // PhraseReplaceBeginRequest is the POST /auth/recovery-phrase/begin body.
@@ -52,6 +54,11 @@ type PhraseReplaceRequest struct {
 	Credential              json.RawMessage `json:"credential"`
 	RecoveryWrappedIdentity string          `json:"recovery_wrapped_identity" maxLength:"4096"`
 	RecoverySignature       string          `json:"recovery_signature" maxLength:"128"`
+	// PublicKey and WrappedIdentity are only sent for an account with no
+	// escrowed identity yet: the new identity's public key and the asserting
+	// passkey's own wrapped copy. The signature covers both.
+	PublicKey       string `json:"public_key,omitempty" maxLength:"128"`
+	WrappedIdentity string `json:"wrapped_identity,omitempty" maxLength:"4096"`
 }
 
 // phraseCeremony is what the begin call keeps for the PUT.
@@ -70,9 +77,10 @@ func phraseChallenge(nonce []byte, verifier string) []byte {
 }
 
 // phraseMessage is what the new verifier signs: the nonce and a hash of the
-// blob that replaces the old one.
-func phraseMessage(nonce []byte, blob string) []byte {
-	fields := sha256.Sum256(lengthPrefixed(nil, nil, []byte(blob)))
+// public key, the passkey's wrapped copy and the blob, the first two empty when
+// the account already has an identity.
+func phraseMessage(nonce []byte, req PhraseReplaceRequest) []byte {
+	fields := sha256.Sum256(lengthPrefixed([]byte(req.PublicKey), []byte(req.WrappedIdentity), []byte(req.RecoveryWrappedIdentity)))
 
 	return lengthPrefixed([]byte(labelPhraseReplace), nonce, fields[:])
 }
@@ -101,7 +109,7 @@ func handleBeginPhraseReplace(s objectStore, wa *webauthn.WebAuthn) http.Handler
 			return
 		}
 
-		if status, err := checkPhraseBegin(r, s, req); err != nil {
+		if status, err := checkPhraseBegin(req); err != nil {
 			writeStatusError(w, r, status, err)
 
 			return
@@ -242,17 +250,18 @@ func handleReplacePhrase(s objectStore, wa *webauthn.WebAuthn) http.HandlerFunc 
 			return
 		}
 
-		if err := checkPhraseReplacement(r, s, wa, user, ceremony, req); err != nil {
+		credentialID, err := checkPhraseReplacement(r, s, wa, user, ceremony, req)
+		if err != nil {
 			writeReplaceError(w, r, err)
 
 			return
 		}
 
-		now := time.Now().UTC().Format(time.RFC3339)
-
-		switch err := s.ReplaceRecoveryPhrase(r.Context(), req.RecoveryWrappedIdentity, ceremony.Verifier, now); {
-		case errors.Is(err, store.ErrNoEscrowedIdentity):
+		switch err := storePhrase(r, s, ceremony.Verifier, credentialID, req); {
+		case errors.Is(err, store.ErrNoEscrowedIdentity), errors.Is(err, store.ErrEscrowExists):
 			writeError(w, r, http.StatusConflict, err.Error())
+		case errors.Is(err, errPhraseKeyRequired), errors.Is(err, errPhraseCopyNeedsKey):
+			writeError(w, r, http.StatusBadRequest, err.Error())
 		case err != nil:
 			writeInternalError(w, r, err)
 		default:
@@ -263,6 +272,32 @@ func handleReplacePhrase(s objectStore, wa *webauthn.WebAuthn) http.HandlerFunc 
 			clearCeremonyCookie(w)
 			w.WriteHeader(http.StatusNoContent)
 		}
+	}
+}
+
+// storePhrase swaps in the new phrase. An account with an identity takes only
+// the blob; one with none takes the identity too, from the request, and a
+// request that sends a key to an account that has one is a conflict.
+func storePhrase(r *http.Request, s objectStore, verifier, credentialID string, req PhraseReplaceRequest) error {
+	existing, err := s.CurrentUserPublicKey(r.Context())
+	if err != nil {
+		return fmt.Errorf("read public key: %w", err)
+	}
+
+	now := time.Now().UTC().Format(time.RFC3339)
+
+	switch {
+	case existing != "" && req.PublicKey != "":
+		return store.ErrEscrowExists
+	case existing != "" && req.WrappedIdentity != "":
+		return errPhraseCopyNeedsKey
+	case existing != "":
+		return wrapStore("replace recovery phrase", s.ReplaceRecoveryPhrase(r.Context(), req.RecoveryWrappedIdentity, verifier, now))
+	case req.PublicKey == "":
+		return errPhraseKeyRequired
+	default:
+		return wrapStore("set recovery identity", s.SetRecoveryIdentity(r.Context(), req.PublicKey,
+			req.RecoveryWrappedIdentity, verifier, now, credentialID, req.WrappedIdentity))
 	}
 }
 
@@ -285,62 +320,54 @@ func recordPhraseReplaced(s objectStore, w http.ResponseWriter, r *http.Request)
 // stored: same session, signature from the new verifier, a fresh assertion.
 func checkPhraseReplacement(
 	r *http.Request, s objectStore, wa *webauthn.WebAuthn, user adminUser, c phraseCeremony, req PhraseReplaceRequest,
-) error {
+) (string, error) {
 	sess, _ := r.Context().Value(sessionContextKey{}).(store.Session)
 	if sess.ID != c.SessionID {
-		return errPhraseWrongSession
+		return "", errPhraseWrongSession
 	}
 
 	if req.RecoveryWrappedIdentity == "" {
-		return errPhraseBlobMissing
+		return "", errPhraseBlobMissing
 	}
 
 	key, err := decodeVerifier(c.Verifier)
 	if err != nil {
-		return err
+		return "", err
 	}
 
 	sig, err := base64.StdEncoding.DecodeString(req.RecoverySignature)
-	if err != nil || !ed25519.Verify(key, phraseMessage(c.Nonce, req.RecoveryWrappedIdentity), sig) {
-		return errPhraseSignatureWrong
+	if err != nil || !ed25519.Verify(key, phraseMessage(c.Nonce, req), sig) {
+		return "", errPhraseSignatureWrong
 	}
 
 	parsed, err := protocol.ParseCredentialRequestResponseBytes(req.Credential)
 	if err != nil {
-		return errMalformedAssertionResponse
+		return "", errMalformedAssertionResponse
 	}
 
 	credential, err := wa.ValidateLogin(user, c.Session, parsed)
 	if err != nil {
-		return errPhrasePasskeyInvalid
+		return "", errPhrasePasskeyInvalid
 	}
 
 	if credential.Authenticator.CloneWarning {
-		return errClonedAuthenticator
+		return "", errClonedAuthenticator
 	}
 
 	now := time.Now().UTC().Format(time.RFC3339)
-	if err := s.UpdateCredentialUsage(r.Context(), encodeCredentialID(credential.ID), credential.Authenticator.SignCount, now); err != nil {
-		return serverFault{fmt.Errorf("update credential usage: %w", err)}
+	id := encodeCredentialID(credential.ID)
+	if err := s.UpdateCredentialUsage(r.Context(), id, credential.Authenticator.SignCount, now); err != nil {
+		return "", serverFault{fmt.Errorf("update credential usage: %w", err)}
 	}
 
-	return nil
+	return id, nil
 }
 
-// checkPhraseBegin refuses a verifier that isn't a key and an account with no
-// escrowed identity to wrap.
-func checkPhraseBegin(r *http.Request, s objectStore, req PhraseReplaceBeginRequest) (int, error) {
+// checkPhraseBegin refuses a verifier that isn't a key. An account with no
+// escrowed identity may begin: its replacement makes the identity.
+func checkPhraseBegin(req PhraseReplaceBeginRequest) (int, error) {
 	if _, err := decodeVerifier(req.RecoveryVerifier); err != nil {
 		return http.StatusBadRequest, err
-	}
-
-	publicKey, err := s.CurrentUserPublicKey(r.Context())
-	if err != nil {
-		return http.StatusInternalServerError, fmt.Errorf("read public key: %w", err)
-	}
-
-	if publicKey == "" {
-		return http.StatusConflict, store.ErrNoEscrowedIdentity
 	}
 
 	return http.StatusOK, nil
@@ -374,4 +401,13 @@ func writeReplaceError(w http.ResponseWriter, r *http.Request, err error) {
 	}
 
 	writeError(w, r, http.StatusBadRequest, err.Error())
+}
+
+// wrapStore adds context to a store error and passes nil through.
+func wrapStore(what string, err error) error {
+	if err != nil {
+		return fmt.Errorf("%s: %w", what, err)
+	}
+
+	return nil
 }
