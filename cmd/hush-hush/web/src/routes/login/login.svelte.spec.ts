@@ -1,4 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { ApiError, NetworkError } from '#lib/api.js';
 import { goto } from '$app/navigation';
@@ -143,11 +144,30 @@ test('a first registration lands on the remembered page once the phrase is saved
 	const screen = await render(Page);
 
 	await screen.getByRole('button', { name: 'Create a passkey' }).click();
+	await screen.getByRole('checkbox').click();
 	await screen.getByRole('button', { name: "I've saved it" }).click();
 
 	await expect
 		.poll(() => vi.mocked(goto).mock.calls[0]?.[0])
 		.toBe('/consumers');
+});
+
+test('the first phrase cannot be dismissed before it is marked as saved', async () => {
+	stub.getAuthStatus.mockResolvedValue(false);
+	stub.registerPasskey.mockResolvedValue({ recoveryPhrase: 'one two three' });
+	const screen = await render(Page);
+
+	await screen.getByRole('button', { name: 'Create a passkey' }).click();
+	await expect
+		.element(screen.getByRole('button', { name: "I've saved it" }))
+		.toBeDisabled();
+	await userEvent.keyboard('{Escape}');
+
+	await expect
+		.element(screen.getByText('Save your recovery phrase'))
+		.toBeVisible();
+	expect(vi.mocked(goto)).not.toHaveBeenCalled();
+	expect(screen.getByRole('button', { name: 'Close' }).query()).toBeNull();
 });
 
 test('a registration with no phrase to show goes to the remembered page', async () => {
