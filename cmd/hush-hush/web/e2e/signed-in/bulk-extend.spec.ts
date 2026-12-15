@@ -43,6 +43,13 @@ test('extend expiring tokens together from the consumer tab', async ({
 				),
 				`no horizontal scroll at ${String(width)}px`,
 			).toBe(true);
+			for (const item of await dialog.getByRole('listitem').all()) {
+				const box = await item.boundingBox();
+				expect(
+					box?.height ?? 0,
+					`row height at ${String(width)}px`,
+				).toBeGreaterThanOrEqual(44);
+			}
 			for (const theme of ['light', 'dark']) {
 				await page.evaluate(
 					(t) => document.documentElement.setAttribute('data-theme', t),

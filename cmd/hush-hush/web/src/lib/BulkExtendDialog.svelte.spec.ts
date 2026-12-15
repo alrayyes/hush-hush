@@ -149,3 +149,49 @@ test('every checkbox is reachable by keyboard and the last one scrolls into view
 	const frame = list.getBoundingClientRect();
 	expect(box.bottom).toBeLessThanOrEqual(frame.bottom + 1);
 });
+
+test('the results stay up when the list refreshes without the extended tokens', async () => {
+	const extend = vi.fn(async (id: string) => {
+		if (id === 'b') throw new ApiError(500, 'boom');
+
+		return { expires_at: '2030-05-05T00:00:00Z' };
+	});
+	const screen = await render(
+		BulkExtendDialog,
+		props(extend, { tokens: [row('a'), row('b')] }),
+	);
+
+	await screen.getByRole('button', { name: 'Extend 2 tokens' }).click();
+	await screen.rerender({ tokens: [row('b')] });
+
+	await expect
+		.element(screen.getByText("1 of 2 tokens weren't extended"))
+		.toBeVisible();
+});
+
+test('Try again sends only the failed tokens that are still ticked', async () => {
+	const extend = vi.fn(async (id: string) => {
+		if (id === 'a') return { expires_at: '2030-05-05T00:00:00Z' };
+		throw new ApiError(500, 'boom');
+	});
+	const screen = await render(BulkExtendDialog, props(extend));
+
+	await screen.getByRole('button', { name: 'Extend 3 tokens' }).click();
+	await screen.getByLabelText('job c').click();
+	await screen.getByRole('button', { name: 'Try 1 token again' }).click();
+
+	expect(extend.mock.calls.slice(3).map((call) => call[0])).toEqual(['b']);
+});
+
+test('focus moves to the button that closes the results', async () => {
+	const screen = await render(
+		BulkExtendDialog,
+		props(ok(), { tokens: [row('a'), row('b')] }),
+	);
+
+	await screen.getByRole('button', { name: 'Extend 2 tokens' }).click();
+
+	await expect
+		.element(screen.getByRole('button', { name: 'Done' }))
+		.toHaveFocus();
+});

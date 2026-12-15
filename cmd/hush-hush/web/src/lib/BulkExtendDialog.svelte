@@ -1,4 +1,5 @@
 <script lang="ts">
+import { untrack } from 'svelte';
 import { ApiError } from '#lib/api.js';
 import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
 import { Checkbox } from '#lib/components/ui/checkbox/index.js';
@@ -42,10 +43,19 @@ let failed = $state<Record<string, Failure>>({});
 let total = $state(0);
 let busy = $state(false);
 
+// The rows are copied when the dialog opens. The refresh after a request
+// replaces `tokens`, and the extended ones leave it, so reading it live would
+// reset the results screen and shrink the list under the reader.
+let rows = $state<Row[]>([]);
+let primary = $state<HTMLElement | null>(null);
+
 $effect(() => {
 	if (open) {
+		untrack(() => {
+			rows = tokens;
+			picked = Object.fromEntries(tokens.map((token) => [token.id, true]));
+		});
 		days = 90;
-		picked = Object.fromEntries(tokens.map((token) => [token.id, true]));
 		done = {};
 		failed = {};
 		total = 0;
@@ -53,12 +63,15 @@ $effect(() => {
 });
 
 const results = $derived(total > 0);
-const failures = $derived(tokens.filter((token) => failed[token.id]));
+const failures = $derived(rows.filter((token) => failed[token.id]));
 const retryable = $derived(
 	failures.filter((token) => failed[token.id]?.retryable),
 );
+const retryChosen = $derived(
+	retryable.filter((token) => picked[token.id] ?? true),
+);
 const chosen = $derived(
-	tokens.filter((token) => (picked[token.id] ?? true) && !done[token.id]),
+	rows.filter((token) => (picked[token.id] ?? true) && !done[token.id]),
 );
 
 // The date a token would reach, held to its last day when it has one. This is
@@ -112,7 +125,7 @@ async function submit(event: SubmitEvent) {
 }
 
 async function retry() {
-	await run(retryable);
+	await run(retryChosen);
 }
 
 const limitNote = $derived(
@@ -120,6 +133,11 @@ const limitNote = $derived(
 		? `${atLimit[0].description} is at its limit and can't be extended. Rotate it instead.`
 		: `${atLimit.map((token) => token.description).join(', ')} are at their limit and can't be extended. Rotate them instead.`,
 );
+// Focus follows the view: the button that was pressed is gone once the
+// results replace the form.
+$effect(() => {
+	if (results) primary?.focus();
+});
 const word = (n: number) => `${String(n)} token${n === 1 ? '' : 's'}`;
 </script>
 
@@ -130,7 +148,7 @@ const word = (n: number) => `${String(n)} token${n === 1 ? '' : 's'}`;
 				<Dialog.Title>{word(total)} extended</Dialog.Title>
 			</Dialog.Header>
 			<Dialog.Footer>
-				<Button onclick={() => (open = false)}>Done</Button>
+				<Button bind:ref={primary} onclick={() => (open = false)}>Done</Button>
 			</Dialog.Footer>
 		{:else if results}
 			<Dialog.Header>
@@ -141,7 +159,7 @@ const word = (n: number) => `${String(n)} token${n === 1 ? '' : 's'}`;
 			</p>
 			<ul class="m-0 max-h-64 list-none space-y-2 overflow-y-auto p-0" aria-label="Tokens not extended">
 				{#each failures as token (token.id)}
-					<li class="flex items-start gap-2">
+					<li class="relative flex min-h-11 items-start gap-2">
 						{#if failed[token.id].retryable}
 							<Checkbox
 								id={`bulk-${token.id}`}
@@ -150,7 +168,11 @@ const word = (n: number) => `${String(n)} token${n === 1 ? '' : 's'}`;
 							/>
 						{/if}
 						<div class="min-w-0">
-							<Label for={`bulk-${token.id}`}>{token.description}</Label>
+							{#if failed[token.id].retryable}
+								<Label class="after:absolute after:inset-0" for={`bulk-${token.id}`}>{token.description}</Label>
+							{:else}
+								<span class="text-sm font-medium">{token.description}</span>
+							{/if}
 							<p id={`bulk-${token.id}-msg`} class="m-0 text-sm text-error">
 								<span aria-hidden="true">✕</span> <span>{failed[token.id].message}</span>
 							</p>
@@ -159,9 +181,9 @@ const word = (n: number) => `${String(n)} token${n === 1 ? '' : 's'}`;
 				{/each}
 			</ul>
 			<Dialog.Footer>
-				<Dialog.Close class={buttonVariants({ variant: 'outline' })}>Close</Dialog.Close>
+				<Dialog.Close bind:ref={primary} class={buttonVariants({ variant: 'outline' })}>Close</Dialog.Close>
 				{#if retryable.length > 0}
-					<Button disabled={busy} onclick={retry}>Try {word(retryable.length)} again</Button>
+					<Button disabled={busy || retryChosen.length === 0} onclick={retry}>Try {word(retryChosen.length)} again</Button>
 				{/if}
 			</Dialog.Footer>
 		{:else}
@@ -183,16 +205,16 @@ const word = (n: number) => `${String(n)} token${n === 1 ? '' : 's'}`;
 						/>
 					</div>
 					<ul class="m-0 max-h-64 list-none space-y-2 overflow-y-auto p-0" aria-label="Tokens to extend">
-						{#each tokens as token (token.id)}
+						{#each rows as token (token.id)}
 							{@const next = preview(token)}
-							<li class="flex items-start gap-2">
+							<li class="relative flex min-h-11 items-start gap-2">
 								<Checkbox
 									id={`bulk-${token.id}`}
 									bind:checked={() => picked[token.id] ?? true, (v) => (picked[token.id] = v)}
 									aria-describedby={`bulk-${token.id}-dates`}
 								/>
 								<div class="min-w-0">
-									<Label for={`bulk-${token.id}`}>{token.description}</Label>
+									<Label class="after:absolute after:inset-0" for={`bulk-${token.id}`}>{token.description}</Label>
 									<span id={`bulk-${token.id}-dates`} class="block text-sm font-normal text-text-muted">
 										{token.consumer}: <time datetime={token.expires_at}>{formatDate(token.expires_at)}</time>
 										to <time datetime={next.date}>{formatDate(next.date)}</time>{next.limit ? ' (its limit)' : ''}
