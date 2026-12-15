@@ -1,4 +1,4 @@
-import { ApiError } from './api';
+import { ApiError, NetworkError } from './api';
 
 // What an error page says: plain words, no internals. The status picks the
 // wording; the server's own message is never shown, since an unexpected
@@ -61,7 +61,7 @@ export function loginErrorMessage(
 		return "The server didn't accept that passkey. Use a passkey registered to this account.";
 	}
 
-	if (err instanceof TypeError) {
+	if (err instanceof NetworkError) {
 		return "Couldn't reach the server. Check your connection and try again.";
 	}
 

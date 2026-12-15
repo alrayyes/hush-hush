@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import { ApiError } from '#lib/api.js';
+import { ApiError, NetworkError } from '#lib/api.js';
 import Page from './+page.svelte';
 
 // The page asks the server whether an account exists, then runs the passkey
@@ -72,7 +72,7 @@ const failures: [string, unknown, string][] = [
 		'prompt was closed',
 	],
 	['a refused passkey', new ApiError(401, 'no'), "didn't accept that passkey"],
-	['an unreachable server', new TypeError('fetch'), 'reach the server'],
+	['an unreachable server', new NetworkError('offline'), 'reach the server'],
 ];
 
 for (const [name, err, message] of failures) {

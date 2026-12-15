@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError } from './api';
+import { ApiError, NetworkError } from './api';
 import {
 	errorCopy,
 	loginErrorMessage,
@@ -54,7 +54,7 @@ describe('loginErrorMessage', () => {
 	const messages = {
 		closed: loginErrorMessage(closed, true),
 		refused: loginErrorMessage(new ApiError(401, 'no'), true),
-		offline: loginErrorMessage(new TypeError('Failed to fetch'), true),
+		offline: loginErrorMessage(new NetworkError('offline'), true),
 		unsupported: loginErrorMessage(new Error('no webauthn'), false),
 	};
 
