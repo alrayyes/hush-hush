@@ -48,10 +48,12 @@ produce the same bytes.
 
 1. `POST /auth/recover/begin` returns an id and a challenge. It keeps no state
    and never reads `users`. The id is `expiry || nonce || mac`. The `mac` is
-   a `HMAC` (label `recover-id-v1`) under a key the server makes at start-up and keeps in memory only
+   a `HMAC` (label `recover-id-v1`) under a key the server makes at start-up and
+   keeps in memory only
    (its config has no secret to reuse, and a restart voids only ids under two
    minutes old). The challenge is a second `HMAC` of the id under the same key
-   with its own label. A begin flood therefore grows nothing. Comparisons are
+   with its own label, `recover-challenge-v1`. A begin flood therefore grows
+   nothing. Comparisons are
    constant-time.
 2. `POST /auth/recover/prove` takes the id and a signature by the stored
    verifier over `recover-prove-v1 || id || challenge`. There is one owner, so
@@ -65,7 +67,8 @@ produce the same bytes.
    new passkey, and an expiry. The response carries the creation options and
    sets a `Secure`, `HttpOnly`, `SameSite=Strict` cookie holding the row's
    secret, scoped to `Path=/auth/recover/complete` with a 30-minute
-   `Max-Age`. The `__Host-` cookie prefix needs `Path=/`, so it isn't used. The secret has nothing to do with the nonce, so an id seen in
+   `Max-Age`. The `__Host-` cookie prefix needs `Path=/`, so it isn't used. The
+   secret has nothing to do with the nonce, so an id seen in
    a log or by an extension can't forge it. The body also carries a public
    ceremony id, which isn't the secret, and the owner's
    `recovery_wrapped_identity`, since the browser can't open the identity
@@ -80,12 +83,13 @@ produce the same bytes.
    `H(payload)` hashes the attestation, the wrapped identity, the new blob
    and the new verifier as length-prefixed fields in that fixed order. A
    second signature by the new verifier over `recover-complete-new-v1 ||
-   ceremony id || H(payload)` proves the client holds the new key. One transaction then consumes
+   ceremony id || H(payload)` proves the client holds the new key. One
+   transaction then consumes
    the row, stores the new passkey, deletes every old passkey, every session,
    the old phrase and every other open ceremony row, writes the new blob,
    verifier, `recovery_created_at` and `last_recovery_at`, adds a
    `recovery_used` audit entry, and starts a session the way a sign-in does: a
-new id and a new CSRF token, as ADR 13 sets out. It never changes
+   new id and a new CSRF token, as ADR 13 sets out. It never changes
    `public_key`, and it rejects an empty blob or verifier. Secrets, consumers
    and tokens stay.
 
@@ -95,7 +99,8 @@ is 30 minutes. Starting over isn't the "extend" WCAG 2.2.1 asks for (a warning,
 then at least 20 seconds to extend with a simple action, at least ten times),
 and the criterion's other options, turning the limit off or adjusting it,
 aren't offered either. The limit is a security timeout. We don't claim the
-essential exception, so this is a recorded departure from 2.2.1. The two minutes between `begin` and `prove` is a limit too,
+essential exception, so this is a recorded departure from 2.2.1. The two minutes
+between `begin` and `prove` is a limit too,
 but the browser runs both calls at once, so the owner never waits on it. The
 page shows an expiry message: "This took too long, so nothing changed. Your old
 phrase still works, and the new one doesn't. Start again." There is no
@@ -182,7 +187,8 @@ designed here.
 
 The new phrase is generated in the browser, shown, and confirmed by the owner
 (a tick box reading "I've saved this phrase somewhere safe") before the
-upload, for recovery and for replacement. Once `complete` commits, the old phrase is gone, and a tab that
+upload, for recovery and for replacement. Once `complete` commits, the old
+phrase is gone, and a tab that
 died before the new one was shown would leave the identity recoverable from
 nowhere if the new passkey had no PRF wrap. Before upload the client also
 derives the verifier from the phrase, opens its own blob and compares, so a
@@ -199,9 +205,10 @@ and set a new one while signed in.
 ### A first registration signs what it stores
 
 Every new install starts here. `/auth/register/finish` accepts and stores
-`recovery_verifier` on the first registration, with the blob and verifier
-required together (the blob is optional today and still is, but never without
-a verifier). The server sets `recovery_created_at` itself and never reads it
+`recovery_verifier` on the first registration. A registration with a verifier
+but no blob isn't allowed, and one with neither signs nothing and needs no
+`register-escrow-v1` signature. The server sets `recovery_created_at` itself and
+never reads it
 from the client. The registration challenge is the one in the consumed
 ceremony session, not a new field. The new verifier signs
 `register-escrow-v1 || registration challenge || H(public_key, blob, verifier)`,
@@ -215,7 +222,8 @@ It has no phrase to make: `CurrentUserPublicKey` is empty and the owner
 recipient isn't offered. Setting one up must not mean creating another
 passkey. So `PUT /auth/recovery-phrase` also accepts `public_key` and a wrapped
 identity for the asserting passkey if it has PRF, and writes them only where
-`public_key IS NULL`. The signature by the new verifier covers those fields too, and
+`public_key IS NULL`. The signature by the new verifier covers those fields too,
+and
 the owner still gives one fresh assertion, so it stays one prompt. The signed
 message is `phrase-replace-v1 || nonce || H(public_key, wrapped_identity,
 blob)`, and the two fields that may be absent are always included, as
@@ -225,7 +233,8 @@ set and the request sends one, the server answers 409 and writes nothing.
 `/auth/register/finish` then refuses `public_key`, a recovery blob or a
 verifier from a signed-in caller, which closes the session-only path
 `registrationIsAuthorized` allows today. It still takes the per-credential
-wrapped identity, which is how a signed-in owner adds a passkey with PRF. No secret was sealed to a key the owner
+wrapped identity, which is how a signed-in owner adds a passkey with PRF. No
+secret was sealed to a key the owner
 lacks, since the owner recipient is only offered once a key exists. A secret
 sealed to the owner's key after the identity is lost with no phrase is the
 unrecoverable case ADR 21 already names.
