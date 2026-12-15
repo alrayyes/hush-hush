@@ -3,6 +3,10 @@
 # reviewed as the design, and the handlers in internal/api are written
 # against it, not the other way round. See
 # openspec/changes/secrets-object-store/ for the design this implements.
+# Two vendor extensions record a client that lacks an operation on purpose:
+# x-mcp-excluded (no MCP tool) and x-cli-excluded (no `hush-hush token`
+# subcommand), each with the reason as its value. Go tests fail on an
+# operation with neither the client nor a reason.
 openapi: 3.1.0
 
 info:
@@ -1018,6 +1022,7 @@ paths:
   /auth/register/begin:
     post:
       operationId: beginRegistration
+      x-cli-excluded: "Passkey ceremony: it needs the owner's authenticator in a browser."
       x-mcp-excluded: "Passkey ceremony: it needs the owner's authenticator in a browser."
       summary: Begin passkey registration
       description: |
@@ -1048,6 +1053,7 @@ paths:
   /auth/register/finish:
     post:
       operationId: finishRegistration
+      x-cli-excluded: "Passkey ceremony: it needs the owner's authenticator in a browser."
       x-mcp-excluded: "Passkey ceremony: it needs the owner's authenticator in a browser."
       summary: Complete passkey registration
       description: |
@@ -1098,6 +1104,7 @@ paths:
   /auth/login/begin:
     post:
       operationId: beginLogin
+      x-cli-excluded: "Passkey ceremony: it needs the owner's authenticator in a browser."
       x-mcp-excluded: "Passkey ceremony: it needs the owner's authenticator in a browser."
       summary: Begin passkey login
       description: |
@@ -1126,6 +1133,7 @@ paths:
   /auth/login/finish:
     post:
       operationId: finishLogin
+      x-cli-excluded: "Passkey ceremony: it needs the owner's authenticator in a browser."
       x-mcp-excluded: "Passkey ceremony: it needs the owner's authenticator in a browser."
       summary: Complete passkey login
       description: |
@@ -1158,6 +1166,7 @@ paths:
   /auth/logout:
     post:
       operationId: logout
+      x-cli-excluded: "Web-only: it needs the owner's browser session, so there is no server command."
       x-mcp-excluded: "Ends a browser session and needs its CSRF token, and a bearer-token MCP call has neither."
       summary: End the current session
       description: |
@@ -1181,6 +1190,7 @@ paths:
   /auth/status:
     get:
       operationId: getAuthStatus
+      x-cli-excluded: "Web-only: it needs the owner's browser session, so there is no server command."
       x-mcp-excluded: "Tells the sign-in page whether to offer registration; an MCP call is already authenticated and cannot register."
       summary: Report whether an admin account exists and whether the caller has a session
       description: |
@@ -1206,6 +1216,7 @@ paths:
   /auth/identity:
     get:
       operationId: getOwnerIdentity
+      x-cli-excluded: "Web-only: it needs the owner's browser session, so there is no server command."
       summary: Report the calling session's escrowed identity public key
       description: |
         The web UI's create/edit dialog reads this to offer the owner's
@@ -1240,6 +1251,7 @@ paths:
   /credentials:
     get:
       operationId: listCredentials
+      x-cli-excluded: "Web-only: it needs the owner's browser session, so there is no server command."
       x-mcp-excluded: "Session-only over HTTP, and a tool keeps its route's authorisation: a write token is not a session."
       summary: List registered passkeys
       description: |
@@ -1272,6 +1284,7 @@ paths:
   /preferences:
     get:
       operationId: getPreferences
+      x-cli-excluded: "A display preference of the web UI, kept per owner session."
       x-mcp-excluded: "A display setting of the web UI, read by the signed-in session only; an MCP client has no screen to theme."
       summary: Read the owner's saved preferences
       description: |
@@ -1294,6 +1307,7 @@ paths:
           $ref: "#/components/responses/Unauthorized"
     put:
       operationId: putPreferences
+      x-cli-excluded: "A display preference of the web UI, kept per owner session."
       x-mcp-excluded: "A display setting of the web UI, written by the signed-in session only; an MCP client has no screen to theme."
       summary: Save the owner's preferences
       description: |
@@ -1329,6 +1343,7 @@ paths:
   /credentials/{id}:
     patch:
       operationId: renameCredential
+      x-cli-excluded: "Passkeys are managed in the browser, where the authenticator is."
       x-mcp-excluded: "The owner's passkeys are session-only: a write token that could rename or delete them could lock the owner out."
       summary: Rename a passkey
       tags: [credentials]
@@ -1361,6 +1376,7 @@ paths:
           $ref: "#/components/responses/UnprocessableEntity"
     delete:
       operationId: deleteCredential
+      x-cli-excluded: "Passkeys are managed in the browser, where the authenticator is."
       x-mcp-excluded: "The owner's passkeys are session-only: a write token that could rename or delete them could lock the owner out."
       summary: Remove a passkey
       description: |
@@ -1623,6 +1639,7 @@ paths:
   /consumer-tokens:
     post:
       operationId: createConsumerToken
+      x-cli-excluded: "Consumer tokens are managed from the web UI and MCP; the server command covers write tokens."
       summary: Create a consumer read token
       description: |
         Issues a new read token scoped to one consumer name. The raw
@@ -1668,6 +1685,7 @@ paths:
 
     get:
       operationId: listConsumerTokens
+      x-cli-excluded: "Consumer tokens are managed from the web UI and MCP; the server command covers write tokens."
       summary: List consumer read tokens
       description: |
         Returns every issued consumer token's metadata - never a raw
@@ -1701,6 +1719,7 @@ paths:
   /consumer-tokens/{id}:
     delete:
       operationId: revokeConsumerToken
+      x-cli-excluded: "Consumer tokens are managed from the web UI and MCP; the server command covers write tokens."
       summary: Revoke a consumer read token
       description: |
         Invalidates the consumer token issued under id. Revoking an id
@@ -1726,6 +1745,7 @@ paths:
   /consumer-tokens/{id}/rotate:
     post:
       operationId: rotateConsumerToken
+      x-cli-excluded: "Consumer tokens are managed from the web UI and MCP; the server command covers write tokens."
       summary: Rotate a consumer read token
       description: |
         Replaces the secret and expiry of the consumer token issued under
@@ -1774,6 +1794,7 @@ paths:
   /consumer-tokens/{id}/extend:
     post:
       operationId: extendConsumerToken
+      x-cli-excluded: "Consumer tokens are managed from the web UI and MCP; the server command covers write tokens."
       x-mcp-excluded: "Extending a token's lifetime is the owner's decision, made in a session: a bearer token must not be able to keep itself alive."
       summary: Extend a consumer read token
       description: |
@@ -1828,6 +1849,7 @@ paths:
   /consumer-tokens/{id}/purge:
     delete:
       operationId: purgeConsumerToken
+      x-cli-excluded: "Consumer tokens are managed from the web UI and MCP; the server command covers write tokens."
       summary: Permanently delete a dead consumer read token
       description: |
         Permanently removes the consumer token issued under id, once it's
