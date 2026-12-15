@@ -164,10 +164,10 @@ takes one passkey prompt, in this order:
    so there's time to write the phrase down, and expiry changes nothing.
 3. One assertion proves presence and, through the PRF extension, opens the
    identity the new blob wraps. The browser strips the PRF result from the
-   assertion before it sends it, so the server never asks for the extension. The browser then
-   wraps the identity into the new blob. An account with no identity yet
-   follows the section below: the browser makes the identity here, then wraps
-   it.
+   assertion before it sends it, so the server never asks for the extension.
+   The browser then wraps the identity into the new blob. An account with no
+   identity yet follows the section below: the browser makes the identity
+   here, then wraps it.
 4. The new verifier signs `phrase-replace-v1 || nonce || H(public_key,
    wrapped_identity, blob)`, with absent fields included as zero-length. This
    proves the client holds the key and binds the blob to this change.
