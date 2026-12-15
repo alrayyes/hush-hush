@@ -1,5 +1,6 @@
 <script lang="ts">
 import { onDestroy } from 'svelte';
+import BackLink from '#lib/BackLink.svelte';
 import {
 	type ChangelogEntry,
 	imageTag,
@@ -64,6 +65,7 @@ onDestroy(copier.dispose);
 {/snippet}
 
 <main class="mx-auto my-8 max-w-280 px-4">
+	<BackLink />
 	<h1>Changelog</h1>
 	{#if releases.length > 0}
 		<div class="space-y-4">
