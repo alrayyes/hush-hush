@@ -19,6 +19,8 @@ import {
 	generateRecoveryPhrase,
 	prfSupportProbeExtension,
 	recoverEscrowedIdentity,
+	recoveryVerifier,
+	signRegistrationEscrow,
 	wrapIdentityWithPrf,
 	wrapIdentityWithRecoveryPhrase,
 } from './identity';
@@ -123,6 +125,13 @@ export async function registerPasskey(
 			identity.identity,
 			recoveryPhrase,
 		);
+		escrow.recovery_verifier = recoveryVerifier(recoveryPhrase);
+		escrow.recovery_signature = signRegistrationEscrow(recoveryPhrase, {
+			challenge: publicKey.challenge,
+			publicKey: identity.publicKey,
+			recoveryWrappedIdentity: escrow.recovery_wrapped_identity,
+			recoveryVerifier: escrow.recovery_verifier,
+		});
 
 		if (prfSecret) {
 			escrow.wrapped_identity = await wrapIdentityWithPrf(
