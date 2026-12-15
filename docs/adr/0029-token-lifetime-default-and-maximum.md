@@ -42,6 +42,12 @@ is where Vault's own guidance and common refresh-token practice land, fits
 interactive or renewable credentials and would force a rotation job on every
 consumer.
 
+## Amendment
+
+[ADR 43](0043-a-token-can-be-extended-up-to-a-limit.md) lets the owner move a
+token's expiry without a new secret, up to 365 days after the secret was
+issued. The maximum above still applies to each request's `ttl_seconds`.
+
 ## Consequences
 
 - **`ttl_seconds` stays `required` in the schema**, though the server also
