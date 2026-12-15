@@ -121,6 +121,7 @@ const section = $derived(
 	class="topbar flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-3"
 >
 	<div class="flex items-center gap-2">
+		<img src="/icons/icon.svg" alt="" width="24" height="24" class="size-6" />
 		<span class="font-mono font-bold">HUSH-HUSH</span>
 		{#if data.environment !== undefined}
 			<span
