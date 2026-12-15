@@ -62,3 +62,36 @@ func (s *Store) SaveRecoveryCeremony(ctx context.Context, c RecoveryCeremony) er
 
 	return nil
 }
+
+// ErrRecoveryCeremonyNotFound is what RecoveryCeremony returns for an id that
+// was never saved, was consumed or has expired.
+var ErrRecoveryCeremonyNotFound = errors.New("recovery ceremony not found")
+
+// RecoveryCeremony returns the unexpired ceremony saved under id.
+func (s *Store) RecoveryCeremony(ctx context.Context, id string) (RecoveryCeremony, error) {
+	var c RecoveryCeremony
+
+	err := s.db.QueryRowContext(ctx,
+		`SELECT id, secret_hash, begin_nonce, data, created_at, expires_at FROM recovery_ceremonies
+		WHERE id = ? AND expires_at >= ?`, id, time.Now().UTC().Format(time.RFC3339),
+	).Scan(&c.ID, &c.SecretHash, &c.BeginNonce, &c.Data, &c.CreatedAt, &c.ExpiresAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return RecoveryCeremony{}, ErrRecoveryCeremonyNotFound
+	}
+
+	if err != nil {
+		return RecoveryCeremony{}, fmt.Errorf("select recovery ceremony: %w", err)
+	}
+
+	return c, nil
+}
+
+// RecoveryCeremonyCount is how many ceremonies are saved, expired or not.
+func (s *Store) RecoveryCeremonyCount(ctx context.Context) int {
+	var n int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM recovery_ceremonies`).Scan(&n); err != nil {
+		return -1
+	}
+
+	return n
+}

@@ -51,8 +51,8 @@ produce the same bytes.
    a `HMAC` (label `recover-id-v1`) under a key the server makes at start-up and
    keeps in memory only
    (its config has no secret to reuse, and a restart voids only ids under two
-   minutes old). The challenge is a second `HMAC` of the id under the same key
-   with its own label, `recover-challenge-v1`. A begin flood therefore grows
+   minutes old). The challenge is a second `HMAC` of the id's expiry and nonce, not its
+   MAC, under the same key with its own label, `recover-challenge-v1`. A begin flood therefore grows
    nothing. Comparisons are
    constant-time.
 2. `POST /auth/recover/prove` takes the id and a signature by the stored

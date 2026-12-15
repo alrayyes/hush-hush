@@ -59,15 +59,18 @@ type RecoverProveResponse struct {
 }
 
 // recoveryIDs makes and checks the ids begin hands out.
-type recoveryIDs struct{ key []byte }
+type recoveryIDs struct {
+	key []byte
+	now func() time.Time
+}
 
-func newRecoveryIDs() (recoveryIDs, error) {
+func newRecoveryIDs(now func() time.Time) (recoveryIDs, error) {
 	key := make([]byte, sha256.Size)
 	if _, err := rand.Read(key); err != nil {
 		return recoveryIDs{}, fmt.Errorf("make recovery key: %w", err)
 	}
 
-	return recoveryIDs{key: key}, nil
+	return recoveryIDs{key: key, now: now}, nil
 }
 
 func (r recoveryIDs) mac(label string, parts ...[]byte) []byte {
@@ -78,9 +81,9 @@ func (r recoveryIDs) mac(label string, parts ...[]byte) []byte {
 }
 
 // issue returns expiry || nonce || mac.
-func (r recoveryIDs) issue(now time.Time) ([]byte, error) {
+func (r recoveryIDs) issue() ([]byte, error) {
 	body := make([]byte, 8+recoverNonceSize)
-	binary.BigEndian.PutUint64(body, uint64(now.Add(recoverIDTTL).Unix())) //nolint:gosec // a Unix time after 1970
+	binary.BigEndian.PutUint64(body, uint64(r.now().Add(recoverIDTTL).Unix())) //nolint:gosec // a Unix time after 1970
 
 	if _, err := rand.Read(body[8:]); err != nil {
 		return nil, fmt.Errorf("read random bytes: %w", err)
@@ -90,7 +93,7 @@ func (r recoveryIDs) issue(now time.Time) ([]byte, error) {
 }
 
 // nonce checks the id's shape, MAC and expiry, and returns its nonce.
-func (r recoveryIDs) nonce(id []byte, now time.Time) ([]byte, bool) {
+func (r recoveryIDs) nonce(id []byte) ([]byte, bool) {
 	if len(id) != recoverIDSize {
 		return nil, false
 	}
@@ -100,18 +103,26 @@ func (r recoveryIDs) nonce(id []byte, now time.Time) ([]byte, bool) {
 		return nil, false
 	}
 
-	if now.Unix() >= int64(binary.BigEndian.Uint64(body)) { //nolint:gosec // issued by this process
+	if r.now().Unix() >= int64(binary.BigEndian.Uint64(body)) { //nolint:gosec // issued by this process
 		return nil, false
 	}
 
 	return body[8:], true
 }
 
-func (r recoveryIDs) challenge(id []byte) []byte { return r.mac(labelRecoverChallenge, id) }
+// challenge covers the id's expiry and nonce, not its MAC, so a forged MAC
+// leaves the challenge intact and only the MAC check can refuse it.
+func (r recoveryIDs) challenge(id []byte) []byte {
+	if len(id) < 8+recoverNonceSize {
+		return nil
+	}
+
+	return r.mac(labelRecoverChallenge, id[:8], id[8:8+recoverNonceSize])
+}
 
 func handleBeginRecover(ids recoveryIDs) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		id, err := ids.issue(time.Now())
+		id, err := ids.issue()
 		if err != nil {
 			writeInternalError(w, r, err)
 
@@ -182,9 +193,13 @@ func checkRecoverProof(ids recoveryIDs, req RecoverProveRequest, verifier string
 	id, idErr := base64.StdEncoding.DecodeString(req.ID)
 	message := lengthPrefixed([]byte(labelRecoverProve), id, ids.challenge(id))
 	verified := ed25519.Verify(key, message, sig)
-	nonce, genuine := ids.nonce(id, time.Now())
+	nonce, genuine := ids.nonce(id)
 
-	return nonce, verified && keyErr == nil && genuine && idErr == nil
+	if !verified || keyErr != nil || !genuine || idErr != nil {
+		return nil, false
+	}
+
+	return nonce, true
 }
 
 func startRecoverCeremony(
