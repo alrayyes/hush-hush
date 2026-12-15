@@ -324,6 +324,16 @@ func checkTokenTTL(ttl time.Duration) error {
 	return nil
 }
 
+// auditTokenCmd records a token command in the audit log. The actor is "cli":
+// whoever has shell access to the database, which no token or session names.
+func auditTokenCmd(ctx context.Context, s *store.Store, action store.AuditAction, id string) error {
+	if err := s.RecordAuditLog(ctx, id, action, "", "", "cli", ""); err != nil {
+		return fmt.Errorf("audit %s: %w", action, err)
+	}
+
+	return nil
+}
+
 func newTokenIssueCmd() *cobra.Command {
 	var (
 		description string
@@ -347,6 +357,10 @@ func newTokenIssueCmd() *cobra.Command {
 			wt, token, err := s.CreateWriteToken(cmd.Context(), description, ttl, "")
 			if err != nil {
 				return fmt.Errorf("issue token: %w", err)
+			}
+
+			if err := auditTokenCmd(cmd.Context(), s, store.AuditActionTokenCreate, wt.ID); err != nil {
+				return err
 			}
 
 			if _, err := fmt.Fprintf(cmd.OutOrStdout(),
@@ -415,6 +429,10 @@ func newTokenRotateCmd() *cobra.Command {
 			wt, token, err := s.RotateWriteToken(cmd.Context(), args[0], ttl)
 			if err != nil {
 				return fmt.Errorf("rotate token: %w", err)
+			}
+
+			if err := auditTokenCmd(cmd.Context(), s, store.AuditActionTokenRotate, wt.ID); err != nil {
+				return err
 			}
 
 			if _, err := fmt.Fprintf(cmd.OutOrStdout(),
@@ -487,6 +505,10 @@ func newTokenRevokeCmd() *cobra.Command {
 
 			if err := s.RevokeWriteToken(cmd.Context(), args[0]); err != nil {
 				return fmt.Errorf("revoke token: %w", err)
+			}
+
+			if err := auditTokenCmd(cmd.Context(), s, store.AuditActionTokenRevoke, args[0]); err != nil {
+				return err
 			}
 
 			return nil
