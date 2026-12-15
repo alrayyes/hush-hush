@@ -389,3 +389,27 @@ func TestReplacingThePhraseRecordsThePasskeyUse(t *testing.T) {
 	require.NoError(t, o.store.DB().QueryRowContext(t.Context(), `SELECT sign_count FROM webauthn_credentials`).Scan(&count))
 	require.Positive(t, count)
 }
+
+func TestAStoreFaultWhileRecordingThePasskeyUseAnswers500(t *testing.T) {
+	t.Parallel()
+
+	o := newPhraseOwner(t)
+	_, err := o.store.DB().ExecContext(t.Context(),
+		`CREATE TRIGGER refuse_usage BEFORE UPDATE ON webauthn_credentials BEGIN SELECT RAISE(ABORT, 'disk fault'); END`)
+	require.NoError(t, err)
+
+	rec := o.replacePhrase(t, signsReplacement)
+	require.Equal(t, http.StatusInternalServerError, rec.Code, rec.Body.String())
+}
+
+func TestAStoreFaultDoesNotLeakItsTextToTheClient(t *testing.T) {
+	t.Parallel()
+
+	o := newPhraseOwner(t)
+	_, err := o.store.DB().ExecContext(t.Context(),
+		`CREATE TRIGGER refuse_usage BEFORE UPDATE ON webauthn_credentials BEGIN SELECT RAISE(ABORT, 'disk fault'); END`)
+	require.NoError(t, err)
+
+	rec := o.replacePhrase(t, signsReplacement)
+	require.NotContains(t, rec.Body.String(), "disk fault")
+}
