@@ -34,6 +34,7 @@ import HelpButton from '#lib/help/HelpButton.svelte';
 import LearnMore from '#lib/help/LearnMore.svelte';
 import Pager from '#lib/Pager.svelte';
 import { slicePage } from '#lib/pageMath.js';
+import RecoveryPhrase from '#lib/RecoveryPhrase.svelte';
 import ResultCount from '#lib/ResultCount.svelte';
 import SortHeader from '#lib/SortHeader.svelte';
 import {
@@ -755,6 +756,8 @@ $effect(() => {
 				label="Passkeys pages"
 				keepScroll
 			/>
+
+			<RecoveryPhrase />
 		</Tabs.Content>
 
 		<Tabs.Content value="tokens">

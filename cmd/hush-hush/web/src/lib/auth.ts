@@ -6,10 +6,12 @@ import {
 } from '@simplewebauthn/browser';
 import {
 	beginLogin,
+	beginPhraseReplacement,
 	beginRegistration,
 	finishLogin,
 	finishRegistration,
 	getAuthStatus,
+	putRecoveryPhrase,
 	type RegistrationEscrow,
 } from './api';
 import {
@@ -20,7 +22,9 @@ import {
 	prfSupportProbeExtension,
 	recoverEscrowedIdentity,
 	recoveryVerifier,
+	signPhraseReplacement,
 	signRegistrationEscrow,
+	unwrapIdentityWithRecoveryPhrase,
 	wrapIdentityWithPrf,
 	wrapIdentityWithRecoveryPhrase,
 } from './identity';
@@ -152,4 +156,51 @@ export async function registerPasskey(
 	await finishRegistration(credential, nickname, escrow);
 
 	return { recoveryPhrase };
+}
+
+// NoPasskeyIdentityError says no passkey on this account can open the identity
+// here, so a new phrase can't be made: the identity is only ever opened with a
+// passkey's PRF secret.
+export class NoPasskeyIdentityError extends Error {
+	constructor() {
+		super(
+			'None of your passkeys can unlock your encryption key here, so a new recovery phrase cannot be made. Use a passkey that supports it.',
+		);
+		this.name = 'NoPasskeyIdentityError';
+	}
+}
+
+// replaceRecoveryPhrase makes a new recovery phrase and swaps it in for the
+// old one (ADR 44, "Replacing the phrase while signed in"). The old phrase
+// keeps working until the final call lands. Returns the new phrase, which the
+// caller shows once and never stores.
+export async function replaceRecoveryPhrase(): Promise<string> {
+	const identity = await recoverEscrowedIdentity();
+	if (!identity) {
+		throw new NoPasskeyIdentityError();
+	}
+
+	const phrase = generateRecoveryPhrase();
+	const blob = await wrapIdentityWithRecoveryPhrase(identity, phrase);
+	// A blob that doesn't open with its own phrase would lock the owner out
+	// once the old one is gone, so prove it here, before anything is sent.
+	if ((await unwrapIdentityWithRecoveryPhrase(blob, phrase)) !== identity) {
+		throw new Error('the new recovery phrase did not check out');
+	}
+
+	const verifier = recoveryVerifier(phrase);
+	const begun = await beginPhraseReplacement(verifier);
+	const { publicKey } = begun.options as unknown as {
+		publicKey: PublicKeyCredentialRequestOptionsJSON;
+	};
+	const credential = await startAuthentication({ optionsJSON: publicKey });
+
+	const nonce = Uint8Array.from(atob(begun.nonce), (c) => c.charCodeAt(0));
+	await putRecoveryPhrase({
+		credential: credential as unknown as Record<string, unknown>,
+		recovery_wrapped_identity: blob,
+		recovery_signature: signPhraseReplacement(phrase, nonce, blob),
+	});
+
+	return phrase;
 }
