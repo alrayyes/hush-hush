@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	// Registers the "sqlite" driver with database/sql; nothing here calls
 	// it by name.
@@ -134,6 +135,30 @@ func Open(path string) (*Store, error) {
 	return &Store{db: db, writeLock: make(chan struct{}, 1)}, nil
 }
 
+// migrateSecretIssuedAt adds secret_issued_at, when the current secret was
+// issued, so a token's extension limit (ADR 0043) counts from it. A token
+// that predates the column gets the upgrade time, never its created_at, so
+// an old token isn't born already past its limit. Only NULLs are filled, so
+// a second start changes nothing.
+func migrateSecretIssuedAt(db *sql.DB) error {
+	backfill := map[string]string{
+		"write_tokens":    `UPDATE write_tokens SET secret_issued_at = ? WHERE secret_issued_at IS NULL`,
+		"consumer_tokens": `UPDATE consumer_tokens SET secret_issued_at = ? WHERE secret_issued_at IS NULL`,
+	}
+
+	for table, query := range backfill {
+		if err := addColumnIfMissing(db, table, "secret_issued_at", "TEXT"); err != nil {
+			return err
+		}
+
+		if _, err := db.Exec(query, time.Now().UTC().Format(time.RFC3339)); err != nil {
+			return fmt.Errorf("backfill %s.secret_issued_at: %w", table, err)
+		}
+	}
+
+	return nil
+}
+
 // migrateColumns adds every column that's been added to the schema since
 // this service's first release - CREATE TABLE IF NOT EXISTS is a no-op
 // against a database that already has the table, so each one needs its
@@ -182,6 +207,10 @@ func migrateColumns(db *sql.DB) error {
 	// own last_used_at already gives an admin for a passkey
 	// (openspec/changes/tokens-last-used-at/proposal.md).
 	if err := addColumnIfMissing(db, "write_tokens", "last_used_at", "TEXT"); err != nil {
+		return err
+	}
+
+	if err := migrateSecretIssuedAt(db); err != nil {
 		return err
 	}
 

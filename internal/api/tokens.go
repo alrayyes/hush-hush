@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -80,6 +81,9 @@ type TokenMetadata struct {
 	// own. Always sent by this server.
 	Status         string   `json:"status,omitempty"`
 	AllowedActions []string `json:"allowed_actions,omitempty"`
+	// ExtendableUntil is the latest expiry the token can be given, absent
+	// once it's no longer active.
+	ExtendableUntil string `json:"extendable_until,omitempty"`
 }
 
 // TokenWithValue is the POST /tokens response - the only response that
@@ -98,6 +102,7 @@ type RotateTokenRequest struct {
 
 func tokenMetadataFromStore(t store.WriteToken) TokenMetadata {
 	status := store.StatusOfToken(t.Revoked, t.ExpiresAt, time.Now().UTC())
+	until := extendableUntil(status, t.SecretIssuedAt)
 
 	return TokenMetadata{
 		ID:          t.ID,
@@ -108,9 +113,44 @@ func tokenMetadataFromStore(t store.WriteToken) TokenMetadata {
 		Revoked:     t.Revoked,
 		LastUsedAt:  t.LastUsedAt,
 
-		Status:         string(status),
-		AllowedActions: status.AllowedActions(),
+		Status:          string(status),
+		AllowedActions:  actionsFor(status, t.ExpiresAt, until),
+		ExtendableUntil: until,
 	}
+}
+
+// extendableUntil is the latest expiry an active token can be given:
+// MaxTokenTTL after its secret was issued (ADR 0043). Empty for a token
+// that isn't active or whose issue time is unreadable.
+func extendableUntil(status store.TokenStatus, secretIssuedAt string) string {
+	if status != store.TokenActive {
+		return ""
+	}
+
+	issued, err := time.Parse(time.RFC3339, secretIssuedAt)
+	if err != nil {
+		return ""
+	}
+
+	return issued.Add(MaxTokenTTL).UTC().Format(time.RFC3339)
+}
+
+// actionsFor is the status's allowed actions, with extend added while the
+// token is still short of its limit.
+func actionsFor(status store.TokenStatus, expiresAt, until string) []string {
+	actions := status.AllowedActions()
+	if until == "" {
+		return actions
+	}
+
+	limit, limitErr := time.Parse(time.RFC3339, until)
+	expiry, expiryErr := time.Parse(time.RFC3339, expiresAt)
+
+	if limitErr != nil || expiryErr != nil || !limit.After(expiry) {
+		return actions
+	}
+
+	return []string{"rotate", "extend", "revoke"}
 }
 
 // createTokenBody and createConsumerTokenBody are what the two create
@@ -226,6 +266,71 @@ func handleRotateToken(s objectStore) http.HandlerFunc {
 	})
 }
 
+// handleExtend is handleExtendToken and handleExtendConsumerToken's shared
+// shape (ADR 0043): decode {ttl_seconds}, reject a non-positive TTL, then map
+// the store's answer: unknown id 404, revoked or expired or not later 409,
+// past the limit 422 naming the date.
+func handleExtend[T any](
+	extend func(ctx context.Context, id string, ttl, maxLife time.Duration) (T, error),
+	toResponse func(T) any,
+) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id := r.PathValue("id")
+
+		var req struct {
+			TTLSeconds *int64 `json:"ttl_seconds"`
+		}
+		if !decodeRequest(w, r, &req) {
+			return
+		}
+
+		// Unlike create and rotate there is no default: extending by a
+		// length nobody chose would be a silent 90 days.
+		if req.TTLSeconds == nil {
+			writeError(w, r, http.StatusBadRequest, "ttl_seconds is required")
+
+			return
+		}
+
+		ttl, status, message := resolveTTL(req.TTLSeconds)
+		if status != 0 {
+			writeError(w, r, status, message)
+
+			return
+		}
+
+		v, err := extend(r.Context(), id, ttl, MaxTokenTTL)
+
+		var past *store.PastLimitError
+
+		switch {
+		case err == nil:
+			slog.InfoContext(r.Context(), "token extended", "token_id", id, "ttl_seconds", int64(ttl/time.Second))
+			writeJSON(w, http.StatusOK, toResponse(v))
+		case errors.Is(err, store.ErrTokenNotFound):
+			writeError(w, r, http.StatusNotFound, "unknown token")
+		case errors.Is(err, store.ErrTokenNotExtendable):
+			writeError(w, r, http.StatusConflict, "token can't be extended: it is revoked, expired, or already lasts that long")
+		case errors.As(err, &past):
+			writeError(w, r, http.StatusUnprocessableEntity,
+				"a token can live at most 365 days from when its secret was issued; this one can't go past "+
+					past.Limit.UTC().Format("2006-01-02"))
+		default:
+			writeInternalError(w, r, err)
+		}
+	}
+}
+
+// handleExtendToken moves the expiry of the write token under id.
+func handleExtendToken(s objectStore) http.HandlerFunc {
+	return handleExtend(s.ExtendWriteToken, func(wt store.WriteToken) any { return tokenMetadataFromStore(wt) })
+}
+
+// handleExtendConsumerToken moves the expiry of the consumer token under id.
+func handleExtendConsumerToken(s objectStore) http.HandlerFunc {
+	return handleExtend(s.ExtendConsumerToken, func(ct store.ConsumerToken) any { return consumerTokenMetadataFromStore(ct) })
+}
+
 // handleRevokeToken invalidates the token issued under id. Revoking an id
 // that's already expired, already revoked, or doesn't exist isn't an
 // error - tokens/spec.md's "Revoking an already-expired or unknown
@@ -263,8 +368,9 @@ type ConsumerTokenMetadata struct {
 	Revoked     bool   `json:"revoked"`
 	LastUsedAt  string `json:"last_used_at,omitempty"`
 	// Status and AllowedActions: see TokenMetadata.
-	Status         string   `json:"status,omitempty"`
-	AllowedActions []string `json:"allowed_actions,omitempty"`
+	Status          string   `json:"status,omitempty"`
+	AllowedActions  []string `json:"allowed_actions,omitempty"`
+	ExtendableUntil string   `json:"extendable_until,omitempty"`
 }
 
 // ConsumerTokenWithValue is the POST /tokens/consumer response - the only
@@ -283,6 +389,7 @@ type RotateConsumerTokenRequest struct {
 
 func consumerTokenMetadataFromStore(t store.ConsumerToken) ConsumerTokenMetadata {
 	status := store.StatusOfToken(t.Revoked, t.ExpiresAt, time.Now().UTC())
+	until := extendableUntil(status, t.SecretIssuedAt)
 
 	return ConsumerTokenMetadata{
 		ID:          t.ID,
@@ -293,8 +400,9 @@ func consumerTokenMetadataFromStore(t store.ConsumerToken) ConsumerTokenMetadata
 		Revoked:     t.Revoked,
 		LastUsedAt:  t.LastUsedAt,
 
-		Status:         string(status),
-		AllowedActions: status.AllowedActions(),
+		Status:          string(status),
+		AllowedActions:  actionsFor(status, t.ExpiresAt, until),
+		ExtendableUntil: until,
 	}
 }
 

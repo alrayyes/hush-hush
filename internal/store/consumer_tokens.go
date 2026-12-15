@@ -22,6 +22,9 @@ type ConsumerToken struct {
 	ExpiresAt   string
 	Revoked     bool
 	LastUsedAt  string // "" means never used
+
+	// SecretIssuedAt: see WriteToken.SecretIssuedAt.
+	SecretIssuedAt string
 }
 
 // CreateConsumerToken issues a new read token scoped to consumer, valid
@@ -46,11 +49,13 @@ func (s *Store) CreateConsumerToken(ctx context.Context, consumer, description s
 		Description: description,
 		CreatedAt:   now.Format(time.RFC3339),
 		ExpiresAt:   now.Add(ttl).Format(time.RFC3339),
+
+		SecretIssuedAt: now.Format(time.RFC3339),
 	}
 
 	if _, err := s.execWrite(ctx,
-		`INSERT INTO consumer_tokens (id, consumer, token_hash, description, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)`,
-		ct.ID, ct.Consumer, hashToken(token), ct.Description, ct.CreatedAt, ct.ExpiresAt,
+		`INSERT INTO consumer_tokens (id, consumer, token_hash, description, created_at, expires_at, secret_issued_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		ct.ID, ct.Consumer, hashToken(token), ct.Description, ct.CreatedAt, ct.ExpiresAt, ct.SecretIssuedAt,
 	); err != nil {
 		return ConsumerToken{}, "", fmt.Errorf("create consumer token: %w", err)
 	}
@@ -92,7 +97,7 @@ func (s *Store) AuthenticateConsumerToken(ctx context.Context, token string) (id
 // plaintext.
 func (s *Store) ListConsumerTokens(ctx context.Context) ([]ConsumerToken, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, consumer, description, created_at, expires_at, revoked_at, last_used_at FROM consumer_tokens ORDER BY created_at, id`)
+		`SELECT id, consumer, description, created_at, expires_at, revoked_at, last_used_at, secret_issued_at FROM consumer_tokens ORDER BY created_at, id`)
 	if err != nil {
 		return nil, fmt.Errorf("list consumer tokens: %w", err)
 	}
@@ -101,16 +106,17 @@ func (s *Store) ListConsumerTokens(ctx context.Context) ([]ConsumerToken, error)
 	var tokens []ConsumerToken
 	for rows.Next() {
 		var (
-			t                     ConsumerToken
-			revokedAt, lastUsedAt sql.NullString
+			t                                     ConsumerToken
+			revokedAt, lastUsedAt, secretIssuedAt sql.NullString
 		)
 
-		if err := rows.Scan(&t.ID, &t.Consumer, &t.Description, &t.CreatedAt, &t.ExpiresAt, &revokedAt, &lastUsedAt); err != nil {
+		if err := rows.Scan(&t.ID, &t.Consumer, &t.Description, &t.CreatedAt, &t.ExpiresAt, &revokedAt, &lastUsedAt, &secretIssuedAt); err != nil {
 			return nil, fmt.Errorf("scan consumer token: %w", err)
 		}
 
 		t.Revoked = revokedAt.Valid
 		t.LastUsedAt = lastUsedAt.String
+		t.SecretIssuedAt = secretIssuedAt.String
 		tokens = append(tokens, t)
 	}
 
@@ -161,9 +167,9 @@ func (s *Store) RotateConsumerToken(ctx context.Context, id string, ttl time.Dur
 	expiresAt := now.Add(ttl).Format(time.RFC3339)
 
 	result, err := s.execWrite(ctx,
-		`UPDATE consumer_tokens SET token_hash = ?, expires_at = ?, last_used_at = NULL
+		`UPDATE consumer_tokens SET token_hash = ?, expires_at = ?, last_used_at = NULL, secret_issued_at = ?
 		 WHERE id = ? AND revoked_at IS NULL AND expires_at > ?`,
-		hashToken(token), expiresAt, id, now.Format(time.RFC3339),
+		hashToken(token), expiresAt, now.Format(time.RFC3339), id, now.Format(time.RFC3339),
 	)
 	if err != nil {
 		return ConsumerToken{}, "", fmt.Errorf("rotate consumer token: %w", err)
@@ -181,8 +187,8 @@ func (s *Store) RotateConsumerToken(ctx context.Context, id string, ttl time.Dur
 	var ct ConsumerToken
 
 	if err := s.db.QueryRowContext(ctx,
-		`SELECT id, consumer, description, created_at, expires_at FROM consumer_tokens WHERE id = ?`, id,
-	).Scan(&ct.ID, &ct.Consumer, &ct.Description, &ct.CreatedAt, &ct.ExpiresAt); err != nil {
+		`SELECT id, consumer, description, created_at, expires_at, secret_issued_at FROM consumer_tokens WHERE id = ?`, id,
+	).Scan(&ct.ID, &ct.Consumer, &ct.Description, &ct.CreatedAt, &ct.ExpiresAt, &ct.SecretIssuedAt); err != nil {
 		return ConsumerToken{}, "", fmt.Errorf("rotate consumer token: %w", err)
 	}
 

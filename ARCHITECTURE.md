@@ -38,7 +38,9 @@ UI, and everything - CLI, CI, and the browser - talks to the same API.
   lifetime, 90 days unless the request says otherwise and at most 365,
   enforced by the API and stated in the spec
   ([ADR 29](docs/adr/0029-token-lifetime-default-and-maximum.md)). A token is
-  rotated in place, revoked and, once dead, purged
+  extended up to a year after its secret was issued
+  ([ADR 43](docs/adr/0043-a-token-can-be-extended-up-to-a-limit.md)), rotated
+  in place, revoked and, once dead, purged
   ([ADR 23](docs/adr/0023-token-rotation-in-place.md),
   [ADR 17](docs/adr/0017-token-revocation-soft-delete.md),
   [ADR 25](docs/adr/0025-token-purge-hard-delete-for-dead-tokens.md)), and a

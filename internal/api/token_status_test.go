@@ -41,7 +41,7 @@ func TestListTokensCarriesStatusAndAllowedActions(t *testing.T) {
 	}
 
 	require.Equal(t, "active", byDescription["live"].Status)
-	require.Equal(t, []string{"rotate", "revoke"}, byDescription["live"].AllowedActions)
+	require.Equal(t, []string{"rotate", "extend", "revoke"}, byDescription["live"].AllowedActions)
 	require.Equal(t, "expired", byDescription["expired"].Status)
 	require.Equal(t, []string{"purge"}, byDescription["expired"].AllowedActions)
 	require.Equal(t, "revoked", byDescription["revoked"].Status)
@@ -78,7 +78,7 @@ func TestListConsumerTokensCarriesStatusAndAllowedActions(t *testing.T) {
 	}
 
 	require.Equal(t, "active", byDescription["live"].Status)
-	require.Equal(t, []string{"rotate", "revoke"}, byDescription["live"].AllowedActions)
+	require.Equal(t, []string{"rotate", "extend", "revoke"}, byDescription["live"].AllowedActions)
 	require.Equal(t, "expired", byDescription["expired"].Status)
 	require.Equal(t, []string{"purge"}, byDescription["expired"].AllowedActions)
 	require.Equal(t, "revoked", byDescription["revoked"].Status)
@@ -102,5 +102,5 @@ func TestACreatedTokenIsActiveAndAllowsRotateAndRevoke(t *testing.T) {
 	var created hushhush.TokenWithValue
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &created))
 	require.Equal(t, "active", created.Status)
-	require.Equal(t, []string{"rotate", "revoke"}, created.AllowedActions)
+	require.Equal(t, []string{"rotate", "extend", "revoke"}, created.AllowedActions)
 }

@@ -1536,6 +1536,60 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /tokens/{id}/extend:
+    post:
+      operationId: extendToken
+      x-mcp-excluded: "Extending a token's lifetime is the owner's decision, made in a session: a bearer token must not be able to keep itself alive."
+      summary: Extend a write bearer token
+      description: |
+        Moves the expiry of the write token issued under id to `ttl_seconds`
+        from now, keeping its secret, id and description. Nothing is
+        reissued, so a token in use keeps working.
+
+        A token may live at most 365 days from when its current secret
+        was issued (`extendable_until` on the token); rotating it issues a
+        new secret and restarts that count. A request that lands up to a
+        day past the limit is capped to it. One further past it is a 422
+        that names the limit date.
+
+        An id that is unknown is a 404. One that is revoked, already
+        expired, or already expires at or after the new date is a 409.
+        The update is conditional, so a revoke that lands at the same
+        moment wins.
+      tags: [tokens]
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/tokenId"
+        - $ref: "#/components/parameters/csrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExtendTokenRequest"
+            example:
+              ttl_seconds: 7776000
+      responses:
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "200":
+          description: The expiry was moved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenMetadata"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/TokenNotExtendable"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+
   /tokens/{id}/purge:
     delete:
       operationId: purgeToken
@@ -1716,6 +1770,60 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /consumer-tokens/{id}/extend:
+    post:
+      operationId: extendConsumerToken
+      x-mcp-excluded: "Extending a token's lifetime is the owner's decision, made in a session: a bearer token must not be able to keep itself alive."
+      summary: Extend a consumer read token
+      description: |
+        Moves the expiry of the consumer token issued under id to `ttl_seconds`
+        from now, keeping its secret, id and description. Nothing is
+        reissued, so a token in use keeps working.
+
+        A token may live at most 365 days from when its current secret
+        was issued (`extendable_until` on the token); rotating it issues a
+        new secret and restarts that count. A request that lands up to a
+        day past the limit is capped to it. One further past it is a 422
+        that names the limit date.
+
+        An id that is unknown is a 404. One that is revoked, already
+        expired, or already expires at or after the new date is a 409.
+        The update is conditional, so a revoke that lands at the same
+        moment wins.
+      tags: [tokens]
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/consumerTokenId"
+        - $ref: "#/components/parameters/csrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExtendTokenRequest"
+            example:
+              ttl_seconds: 7776000
+      responses:
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "200":
+          description: The expiry was moved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsumerTokenMetadata"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/TokenNotExtendable"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
 
   /consumer-tokens/{id}/purge:
     delete:
@@ -1999,6 +2107,17 @@ components:
             $ref: "#/components/schemas/Error"
           example:
             error: consumer already exists
+
+    TokenNotExtendable:
+      description: |
+        This token can't be extended: it is revoked, already expired, or
+        the new expiry would not be later than the current one.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: token can't be extended
 
     TokenStillActive:
       description: |
@@ -2736,6 +2855,8 @@ components:
           $ref: "#/components/schemas/TokenStatus"
         allowed_actions:
           $ref: "#/components/schemas/TokenAllowedActions"
+        extendable_until:
+          $ref: "#/components/schemas/TokenExtendableUntil"
 
     TokenStatus:
       type: string
@@ -2751,15 +2872,32 @@ components:
       type: array
       description: |
         What may be done to the token in its current state: `rotate` and
-        `revoke` while it is `active`, only `purge` once it is `expired` or
+        `revoke` while it is `active`, plus `extend` while it is short of
+        its limit (`extendable_until`), only `purge` once it is `expired` or
         `revoked`. The endpoints enforce the same rule themselves - a purge
         of an active token is still a 409 - so a client that acts on a stale
         view gets the server's answer. Hiding a button is cosmetic; this is
         what to show.
       items:
         type: string
-        enum: [rotate, revoke, purge]
-      maxItems: 3
+        enum: [rotate, extend, revoke, purge]
+      maxItems: 4
+
+    TokenExtendableUntil:
+      type: string
+      format: date-time
+      maxLength: 64
+      description: |
+        The latest `expires_at` this token can be given: 365 days after its
+        current secret was issued. Rotating it restarts the count. Read-only,
+        and absent for a token that is no longer active.
+
+    ExtendTokenRequest:
+      type: object
+      required: [ttl_seconds]
+      properties:
+        ttl_seconds:
+          $ref: "#/components/schemas/TokenTtlSeconds"
 
     RotateTokenRequest:
       type: object
@@ -2840,6 +2978,8 @@ components:
           $ref: "#/components/schemas/TokenStatus"
         allowed_actions:
           $ref: "#/components/schemas/TokenAllowedActions"
+        extendable_until:
+          $ref: "#/components/schemas/TokenExtendableUntil"
 
     RotateConsumerTokenRequest:
       type: object

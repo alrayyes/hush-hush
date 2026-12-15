@@ -723,6 +723,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tokens/{id}/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Extend a write bearer token
+         * @description Moves the expiry of the write token issued under id to `ttl_seconds`
+         *     from now, keeping its secret, id and description. Nothing is
+         *     reissued, so a token in use keeps working.
+         *
+         *     A token may live at most 365 days from when its current secret
+         *     was issued (`extendable_until` on the token); rotating it issues a
+         *     new secret and restarts that count. A request that lands up to a
+         *     day past the limit is capped to it. One further past it is a 422
+         *     that names the limit date.
+         *
+         *     An id that is unknown is a 404. One that is revoked, already
+         *     expired, or already expires at or after the new date is a 409.
+         *     The update is conditional, so a revoke that lands at the same
+         *     moment wins.
+         */
+        post: operations["extendToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tokens/{id}/purge": {
         parameters: {
             query?: never;
@@ -829,6 +862,39 @@ export interface paths {
          *     the same as it may create one (alrayyes/hush-hush#467).
          */
         post: operations["rotateConsumerToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/consumer-tokens/{id}/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Extend a consumer read token
+         * @description Moves the expiry of the consumer token issued under id to `ttl_seconds`
+         *     from now, keeping its secret, id and description. Nothing is
+         *     reissued, so a token in use keeps working.
+         *
+         *     A token may live at most 365 days from when its current secret
+         *     was issued (`extendable_until` on the token); rotating it issues a
+         *     new secret and restarts that count. A request that lands up to a
+         *     day past the limit is capped to it. One further past it is a 422
+         *     that names the limit date.
+         *
+         *     An id that is unknown is a 404. One that is revoked, already
+         *     expired, or already expires at or after the new date is a 409.
+         *     The update is conditional, so a revoke that lands at the same
+         *     moment wins.
+         */
+        post: operations["extendConsumerToken"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1379,6 +1445,7 @@ export interface components {
             last_used_at?: string;
             status?: components["schemas"]["TokenStatus"];
             allowed_actions?: components["schemas"]["TokenAllowedActions"];
+            extendable_until?: components["schemas"]["TokenExtendableUntil"];
         };
         /**
          * @description What the token is right now, by the server's own clock: `revoked`
@@ -1391,13 +1458,24 @@ export interface components {
         TokenStatus: "active" | "expired" | "revoked";
         /**
          * @description What may be done to the token in its current state: `rotate` and
-         *     `revoke` while it is `active`, only `purge` once it is `expired` or
+         *     `revoke` while it is `active`, plus `extend` while it is short of
+         *     its limit (`extendable_until`), only `purge` once it is `expired` or
          *     `revoked`. The endpoints enforce the same rule themselves - a purge
          *     of an active token is still a 409 - so a client that acts on a stale
          *     view gets the server's answer. Hiding a button is cosmetic; this is
          *     what to show.
          */
-        TokenAllowedActions: ("rotate" | "revoke" | "purge")[];
+        TokenAllowedActions: ("rotate" | "extend" | "revoke" | "purge")[];
+        /**
+         * Format: date-time
+         * @description The latest `expires_at` this token can be given: 365 days after its
+         *     current secret was issued. Rotating it restarts the count. Read-only,
+         *     and absent for a token that is no longer active.
+         */
+        TokenExtendableUntil: string;
+        ExtendTokenRequest: {
+            ttl_seconds: components["schemas"]["TokenTtlSeconds"];
+        };
         RotateTokenRequest: {
             ttl_seconds: components["schemas"]["TokenTtlSeconds"];
         };
@@ -1441,6 +1519,7 @@ export interface components {
             last_used_at?: string;
             status?: components["schemas"]["TokenStatus"];
             allowed_actions?: components["schemas"]["TokenAllowedActions"];
+            extendable_until?: components["schemas"]["TokenExtendableUntil"];
         };
         RotateConsumerTokenRequest: {
             ttl_seconds: components["schemas"]["TokenTtlSeconds"];
@@ -1557,6 +1636,23 @@ export interface components {
                 /**
                  * @example {
                  *       "error": "consumer already exists"
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /**
+         * @description This token can't be extended: it is revoked, already expired, or
+         *     the new expiry would not be later than the current one.
+         */
+        TokenNotExtendable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": "token can't be extended"
                  *     }
                  */
                 "application/json": components["schemas"]["Error"];
@@ -2973,6 +3069,53 @@ export interface operations {
             422: components["responses"]["UnprocessableEntity"];
         };
     };
+    extendToken: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description The current session's own CSRF token - required on every
+                 *     session-authenticated request that changes state. Delivered as a
+                 *     second, readable `csrf_token` cookie alongside the (httpOnly)
+                 *     session cookie at login/registration time; the frontend reads that
+                 *     cookie and echoes its value back here.
+                 */
+                "X-CSRF-Token": components["parameters"]["csrfToken"];
+            };
+            path: {
+                /** @description The token's id. */
+                id: components["parameters"]["tokenId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "ttl_seconds": 7776000
+                 *     }
+                 */
+                "application/json": components["schemas"]["ExtendTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description The expiry was moved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenMetadata"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["TokenNotExtendable"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
     purgeToken: {
         parameters: {
             query?: never;
@@ -3153,6 +3296,53 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    extendConsumerToken: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description The current session's own CSRF token - required on every
+                 *     session-authenticated request that changes state. Delivered as a
+                 *     second, readable `csrf_token` cookie alongside the (httpOnly)
+                 *     session cookie at login/registration time; the frontend reads that
+                 *     cookie and echoes its value back here.
+                 */
+                "X-CSRF-Token": components["parameters"]["csrfToken"];
+            };
+            path: {
+                /** @description The consumer token's id. */
+                id: components["parameters"]["consumerTokenId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "ttl_seconds": 7776000
+                 *     }
+                 */
+                "application/json": components["schemas"]["ExtendTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description The expiry was moved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsumerTokenMetadata"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["TokenNotExtendable"];
             413: components["responses"]["PayloadTooLarge"];
             422: components["responses"]["UnprocessableEntity"];
         };
