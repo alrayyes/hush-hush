@@ -94,9 +94,8 @@ phrase all still work, and the owner starts again from the phrase. The limit
 is 30 minutes. Starting over isn't the "extend" WCAG 2.2.1 asks for (a warning,
 then at least 20 seconds to extend with a simple action, at least ten times),
 and the criterion's other options, turning the limit off or adjusting it,
-aren't offered either. The limit is a security timeout, which the criterion's
-essential exception covers, so this is a recorded departure and not a claim of
-meeting "extend". The two minutes between `begin` and `prove` is a limit too,
+aren't offered either. The limit is a security timeout. We don't claim the
+essential exception, so this is a recorded departure from 2.2.1. The two minutes between `begin` and `prove` is a limit too,
 but the browser runs both calls at once, so the owner never waits on it. The
 page shows an expiry message: "This took too long, so nothing changed. Your old
 phrase still works, and the new one doesn't. Start again." There is no
@@ -164,7 +163,8 @@ takes one passkey prompt, in this order:
    wraps the identity into the new blob. An account with no identity yet
    follows the section below: the browser makes the identity here, then wraps
    it.
-4. The new verifier signs `phrase-replace-v1 || nonce || H(new blob)`, which
+4. The new verifier signs `phrase-replace-v1 || nonce || H(public_key,
+   wrapped_identity, blob)`, with absent fields included as zero-length. This
    proves the client holds the key and binds the blob to this change.
 
 The operation writes `recovery_phrase_replaced` to the audit log.
@@ -265,9 +265,10 @@ and a notification on replacement and recovery.
   `last_recovery_at` (the date Settings shows), added with
   `addColumnIfMissing`, and the tables `recovery_ceremonies` and
   `recovery_nonces`.
-- An account whose passkeys all lack PRF, with an old blob, can't make a usable
-  phrase, because opening the identity with the old phrase isn't designed
-  here. It stays without phrase recovery until it adds a passkey that has PRF.
+- An account with an identity but no passkey holding a wrapped copy of it can't
+  make a usable phrase, and adding a PRF passkey doesn't change that, because
+  nothing can open the identity to wrap it. Only the old phrase could, and that
+  isn't designed here.
 - A new table also holds the replace challenge (nonce, new verifier, session).
 - Five new operations in `api/openapi.yaml`. They carry `x-mcp-excluded` (a
   browser ceremony an agent can't perform) and `x-cli-excluded`, with the
