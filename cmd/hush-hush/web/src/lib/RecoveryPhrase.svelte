@@ -27,18 +27,22 @@ async function create() {
 	error = '';
 	try {
 		phrase = await replaceRecoveryPhrase();
-		status = await getRecoveryStatus();
 	} catch (err) {
 		error = err instanceof Error ? err.message : 'Failed to make a new phrase.';
 	} finally {
 		pending = false;
+	}
+	if (phrase) {
+		// The phrase is already replaced, so a failed refresh only leaves the
+		// date stale. It must not read as a failed replacement.
+		status = await getRecoveryStatus().catch(() => status);
 	}
 }
 
 // Once the phrase is shown, the only way out is Done after the box is ticked:
 // the server already holds the new one, and this screen is the only copy.
 function hold(event: Event) {
-	if (phrase && !saved) {
+	if (pending || (phrase && !saved)) {
 		event.preventDefault();
 	}
 }
@@ -58,15 +62,15 @@ function finish() {
 			{#if status.hasIdentity}
 				{status.createdAt ? `Made on ${formatDate(status.createdAt)}.` : 'Made before the date was kept.'}
 			{:else}
-				Not set up
+				Not set up.
 			{/if}
 		</p>
 		{#if status.hasIdentity}
 			<Dialog.Root bind:open>
-				<Dialog.Trigger class={buttonVariants({ variant: 'outline' })}>
+				<Dialog.Trigger class={buttonVariants({ variant: 'outline' }) + ' min-h-11 compact:min-h-9'}>
 					Create a new phrase
 				</Dialog.Trigger>
-				<Dialog.Content onEscapeKeydown={hold} showCloseButton={!phrase} onInteractOutside={hold}>
+				<Dialog.Content onEscapeKeydown={hold} showCloseButton={!phrase && !pending} onInteractOutside={hold}>
 					<Dialog.Header>
 						<Dialog.Title>New recovery phrase</Dialog.Title>
 					</Dialog.Header>
@@ -80,7 +84,7 @@ function finish() {
 								<input type="checkbox" bind:checked={saved} />
 								I've saved this phrase somewhere safe
 							</label>
-							<Button disabled={!saved} onclick={finish}>Done</Button>
+							<Button class="min-h-11 compact:min-h-9" disabled={!saved} onclick={finish}>Done</Button>
 						{:else}
 							<p class="m-0 text-sm text-text-muted">
 								You'll tap a passkey to confirm it's you. The new phrase replaces the old one.
@@ -88,7 +92,7 @@ function finish() {
 							{#if error}
 								<p role="alert" class="text-error">{error}</p>
 							{/if}
-							<Button disabled={pending} onclick={create}>Confirm with passkey</Button>
+							<Button class="min-h-11 compact:min-h-9" disabled={pending} onclick={create}>Confirm with passkey</Button>
 						{/if}
 					</div>
 				</Dialog.Content>

@@ -487,6 +487,37 @@ describe('replaceRecoveryPhrase', () => {
 		expect(startAuthentication).toHaveBeenCalledWith({
 			optionsJSON: { challenge: 'phrase-challenge' },
 		});
+		expect(startAuthentication.mock.invocationCallOrder[0]).toBeLessThan(
+			putRecoveryPhrase.mock.invocationCallOrder[0],
+		);
+	});
+
+	it('uploads nothing when the passkey check is refused', async () => {
+		await stubExistingIdentity('AGE-SECRET-KEY-1EXISTINGTESTVECTOR');
+		beginPhraseReplacement.mockResolvedValue({
+			nonce: btoa(String.fromCharCode(...new Uint8Array(16))),
+			options: { publicKey: { challenge: 'phrase-challenge' } },
+		});
+		startAuthentication.mockRejectedValueOnce(new Error('cancelled'));
+		putRecoveryPhrase.mockClear();
+
+		const { replaceRecoveryPhrase } = await import('./auth');
+
+		await expect(replaceRecoveryPhrase()).rejects.toThrow('cancelled');
+		expect(putRecoveryPhrase).not.toHaveBeenCalled();
+	});
+
+	it('returns no phrase when the server refuses the replacement', async () => {
+		await stubExistingIdentity('AGE-SECRET-KEY-1EXISTINGTESTVECTOR');
+		beginPhraseReplacement.mockResolvedValue({
+			nonce: btoa(String.fromCharCode(...new Uint8Array(16))),
+			options: { publicKey: { challenge: 'phrase-challenge' } },
+		});
+		putRecoveryPhrase.mockRejectedValueOnce(new Error('refused'));
+
+		const { replaceRecoveryPhrase } = await import('./auth');
+
+		await expect(replaceRecoveryPhrase()).rejects.toThrow('refused');
 	});
 
 	it('stops before it begins when no passkey can open the identity', async () => {

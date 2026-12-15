@@ -1,4 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import RecoveryPhrase from './RecoveryPhrase.svelte';
 
@@ -34,7 +35,7 @@ test('says there is none when the account has no identity', async () => {
 	stub.getRecoveryStatus.mockResolvedValue({ hasIdentity: false });
 	const screen = await render(RecoveryPhrase);
 
-	await expect.element(screen.getByText('Not set up')).toBeVisible();
+	await expect.element(screen.getByText('Not set up.')).toBeVisible();
 });
 
 test('shows the new phrase once and holds the close button until it is saved', async () => {
@@ -69,4 +70,34 @@ test('shows the reason when no passkey can open the identity', async () => {
 	await expect
 		.element(screen.getByRole('alert'))
 		.toHaveTextContent('No passkey here.');
+});
+
+test('Escape does not close the dialog while the phrase is unsaved', async () => {
+	stub.getRecoveryStatus.mockResolvedValue({ hasIdentity: true });
+	stub.replaceRecoveryPhrase.mockResolvedValue('one two three');
+	const screen = await render(RecoveryPhrase);
+
+	await screen.getByRole('button', { name: 'Create a new phrase' }).click();
+	await screen.getByRole('button', { name: 'Confirm with passkey' }).click();
+	await userEvent.keyboard('{Escape}');
+
+	await expect
+		.element(screen.getByLabelText('New recovery phrase words'))
+		.toBeVisible();
+	expect(screen.getByRole('button', { name: 'Close' }).query()).toBeNull();
+});
+
+test('the dialog cannot be dismissed while the replacement is in flight', async () => {
+	stub.getRecoveryStatus.mockResolvedValue({ hasIdentity: true });
+	stub.replaceRecoveryPhrase.mockReturnValue(new Promise(() => {}));
+	const screen = await render(RecoveryPhrase);
+
+	await screen.getByRole('button', { name: 'Create a new phrase' }).click();
+	await screen.getByRole('button', { name: 'Confirm with passkey' }).click();
+	await userEvent.keyboard('{Escape}');
+
+	await expect
+		.element(screen.getByRole('button', { name: 'Confirm with passkey' }))
+		.toBeVisible();
+	expect(screen.getByRole('button', { name: 'Close' }).query()).toBeNull();
 });
