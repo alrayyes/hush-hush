@@ -222,9 +222,10 @@ this service has today - there's no sign-up flow or invitation to send,
 and no separate default credential to rotate away from. That same
 registration generates your escrowed writer identity and shows its
 break-glass recovery phrase exactly once - write it down before
-continuing, since the server never stores a copy and it's the only way
-back in if every passkey you register is ever lost outside this app's
-own settings page.
+continuing, since the server never stores a copy. The phrase unlocks
+that identity if every passkey you register is ever lost. It doesn't sign
+you in: there's no screen that accepts it yet. If every passkey is gone,
+see "Starting over without a passkey" below.
 
 ```sh
 PUBLIC_URL=http://localhost:8080 ./hush-hush
