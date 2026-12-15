@@ -27,9 +27,15 @@ let error = $state('');
 // registration succeeds (specs/users/spec.md's "Break-glass recovery
 // phrase" requirement: shown once, never re-displayed, never requested
 // back from the server). Navigating away from /login only happens once
-// this dialog closes - dismissing it any way (the "Continue" button, the
-// overlay, Escape) all funnel through the same closeRecoveryPhrase.
+// this dialog closes. Only the "I've saved it" button closes it, and only
+// once the box is ticked: the overlay and Escape are held, because this
+// screen is the only copy of the phrase.
 let recoveryPhrase = $state<string | null>(null);
+let saved = $state(false);
+
+function hold(event: Event) {
+	event.preventDefault();
+}
 
 async function closeRecoveryPhrase() {
 	recoveryPhrase = null;
@@ -178,11 +184,12 @@ async function handleRegister() {
 
 <Dialog.Root
 	open={recoveryPhrase !== null}
-	onOpenChange={(open) => {
-		if (!open) closeRecoveryPhrase();
-	}}
 >
-	<Dialog.Content>
+	<Dialog.Content
+		onEscapeKeydown={hold}
+		onInteractOutside={hold}
+		showCloseButton={false}
+	>
 		<Dialog.Header>
 			<Dialog.Title>Save your recovery phrase</Dialog.Title>
 		</Dialog.Header>
@@ -195,8 +202,16 @@ async function handleRegister() {
 			label="Recovery phrase"
 			noun="recovery phrase"
 		/>
+		<label class="flex min-h-11 compact:min-h-9 items-center gap-2 text-sm">
+			<input type="checkbox" class="size-5" bind:checked={saved} />
+			I've saved this phrase somewhere safe
+		</label>
 		<Dialog.Footer>
-			<Button onclick={closeRecoveryPhrase}>I've saved it</Button>
+			<Button
+				class="min-h-11 compact:min-h-9"
+				disabled={!saved}
+				onclick={closeRecoveryPhrase}>I've saved it</Button
+			>
 		</Dialog.Footer>
 	</Dialog.Content>
 </Dialog.Root>
