@@ -36,6 +36,8 @@ The browser signs with `@noble/curves`, which becomes a direct, exactly pinned
 dependency (age-encryption pulls it in today, which isn't a pin of ours).
 `WebCrypto`'s Ed25519 can't import a seed, so it isn't used.
 
+`H` below is SHA-256 throughout.
+
 Every signature covers a domain-separated message: a label that names the
 operation (`recover-prove-v1`, `recover-complete-v1`, `recover-complete-new-v1`,
 `phrase-replace-v1`)
@@ -46,19 +48,23 @@ produce the same bytes.
 
 1. `POST /auth/recover/begin` returns an id and a challenge. It keeps no state
    and never reads `users`. The id is `expiry || nonce || mac`. The `mac` is
-   a `HMAC` under a key the server holds for this purpose alone, and the
-   challenge is a second `HMAC` of the id under the same key with its own
-   label. A begin flood therefore grows nothing. Comparisons are
+   a `HMAC` under a key the server makes at start-up and keeps in memory only
+   (its config has no secret to reuse, and a restart voids only ids under two
+   minutes old). The challenge is a second `HMAC` of the id under the same key
+   with its own label. A begin flood therefore grows nothing. Comparisons are
    constant-time.
 2. `POST /auth/recover/prove` takes the id and a signature by the stored
    verifier over `recover-prove-v1 || id || challenge`. There is one owner, so
    it carries no user identifier. The server checks the `mac`, the expiry (two
    minutes) and the signature. Only on success does it write a row to
-   `recovery_ceremonies`. The row has its own random 128-bit secret, a
+   `recovery_ceremonies`. The row lives 30 minutes, not two, because the owner
+   creates a passkey, writes down 12 words and presses Finish inside it. The
+   begin id keeps two minutes, since `prove` follows `begin` at once. The row
+   has its own random 128-bit secret, a
    separate unique column for the begin nonce, the WebAuthn session data for a
    new passkey, and an expiry. The response carries the creation options and
    sets a `Secure`, `HttpOnly`, `SameSite=Strict` cookie holding the row's
-   secret, scoped to `Path=/auth/recover/complete` with a two-minute
+   secret, scoped to `Path=/auth/recover/complete` with a 30-minute
    `Max-Age`. The secret has nothing to do with the nonce, so an id seen in
    a log or by an extension can't forge it. The body also carries a public
    ceremony id, which isn't the secret, and the owner's
@@ -81,6 +87,12 @@ produce the same bytes.
    `recovery_used` audit entry, and starts a session. It never changes
    `public_key`, and it rejects an empty blob or verifier. Secrets, consumers
    and tokens stay.
+
+When the 30 minutes pass, nothing has changed: the old passkeys, sessions and
+phrase all still work, and the owner starts again from the phrase. The limit
+is a security timeout the owner can lift by starting over, which is the
+extendable case WCAG 2.2.1 allows, and the page says how long is left and
+what happens at the end.
 
 A used nonce stays recorded until its id expires, in a `recovery_nonces`
 table of its own that `complete`'s deletes spare, so replaying a `prove`
@@ -109,6 +121,9 @@ The server keeps no failure counter and no table a caller without the phrase
 can fill. A failed attempt changes no state. An attacker can't evict the
 owner's challenge, because a challenge isn't stored.
 
+A throttled call answers 429, and the screen says "Too many tries. Wait a
+while, then try again." It can't promise a wait, since the proxy sets it.
+
 Throttling stays the reverse proxy's job, as ADR 30 says, and the README names
 `/auth/recover/` as a route to limit. Without a proxy there is no throttle.
 That is acceptable only because the phrase has 128 bits; the limit keeps noise
@@ -119,29 +134,38 @@ and load down and isn't what protects the account.
 Replacement gets its own operation, `PUT /auth/recovery-phrase`. It doesn't
 loosen `Register` or `requireSameEscrow`, and `public_key` stays write-once.
 It needs a session, the CSRF token and a fresh user-verified WebAuthn
-assertion, so a stolen session cookie alone can't plant a new verifier.
+assertion, so a stolen session cookie alone can't plant a new verifier. It
+takes one passkey prompt, in this order:
 
-The assertion comes from its own `POST /auth/recovery-phrase/begin`, which
-returns a single-use challenge tied to the session and tagged for this
-purpose, so a captured login assertion can't be reused. The challenge commits
-to the change: it is `H(server nonce || new verifier || H(new blob))`. A
-signature by the new verifier over `phrase-replace-v1 || nonce` proves the
-client holds the key. The operation writes `recovery_phrase_replaced` to the
-audit log.
+1. The browser makes the new phrase, its verifier and the new blob first.
+2. `POST /auth/recovery-phrase/begin` takes the new verifier and returns a
+   single-use nonce tied to the session and tagged for this purpose, so a
+   captured login assertion can't be reused. The WebAuthn challenge is
+   `H(nonce || new verifier)`. The challenge lives 30 minutes, for the same
+   reason as the ceremony row, and expiry changes nothing.
+3. One assertion proves presence and, through the PRF extension, opens the
+   identity the new blob wraps. The server asks for the PRF extension, since
+   its WebAuthn library rejects output nobody requested. The browser strips
+   the PRF result from the assertion before it sends it.
+4. The new verifier signs `phrase-replace-v1 || nonce || H(new blob)`, which
+   proves the client holds the key and binds the blob to this change.
+
+The operation writes `recovery_phrase_replaced` to the audit log.
 
 Adding a passkey from a signed-in session is not step-up gated today, so a
 stolen session could register one first and then pass the assertion. That is
 an existing exposure, wider than this decision, and it gets its own ticket.
 
-Making a phrase needs the browser to hold the identity: it unwraps with a PRF
-passkey, or the owner types the old phrase. A session that has neither can't
-make one, and says so.
+Making a phrase needs the browser to hold the identity, so it needs a PRF
+passkey. A session whose passkey can't do that gets "Try another passkey, or
+add one that can." Opening the identity with the old phrase instead isn't
+designed here.
 
 ### A phrase is confirmed before it is stored
 
 The new phrase is generated in the browser, shown, and confirmed by the owner
-(typing back words the page picks) before the upload, for recovery and for
-replacement. Once `complete` commits, the old phrase is gone, and a tab that
+(a tick box reading "I've saved this phrase somewhere safe") before the
+upload, for recovery and for replacement. Once `complete` commits, the old phrase is gone, and a tab that
 died before the new one was shown would leave the identity recoverable from
 nowhere if the new passkey had no PRF wrap. Before upload the client also
 derives the verifier from the phrase, opens its own blob and compares, so a
@@ -160,7 +184,11 @@ phrase" and set a new one while signed in.
 It has no phrase to make: `CurrentUserPublicKey` is empty and the owner
 recipient isn't offered. Setting up a phrase there is a registration with an
 identity attached, which `requireSameEscrow` already allows while `public_key`
-is NULL. No secret was sealed to a key the owner lacks, since the owner
+is NULL. `/auth/register/finish` accepts and stores a verifier and
+`recovery_created_at` on that first registration, with the blob and verifier
+required together and a signature by the new verifier. That path needs only a
+session today (`registrationIsAuthorized`), so a signed-in owner going through
+it must also present the fresh assertion. No secret was sealed to a key the owner lacks, since the owner
 recipient is only offered once a key exists. A secret sealed to the owner's key
 after the identity is lost with no phrase is the unrecoverable case ADR 21
 already names.
@@ -203,8 +231,8 @@ and a notification on replacement and recovery.
 - Five new operations in `api/openapi.yaml`. They carry `x-mcp-excluded` (a
   browser ceremony an agent can't perform) and `x-cli-excluded`, with the
   reason that the phrase never leaves the browser.
-- The server holds a `HMAC` key for challenges, kept the way its other
-  secrets are.
+- The server holds a `HMAC` key for challenges, random at start-up and in
+  memory only.
 - An owner who has lost the phrase and every passkey is still locked out. That
   case stays the README's "Starting over without a passkey".
 - Anyone holding the phrase is the owner. It has the same weight as a passkey
