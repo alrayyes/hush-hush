@@ -3,6 +3,8 @@ package api_test
 import (
 	"bytes"
 	"context"
+	"crypto/ed25519"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -182,6 +184,10 @@ func registerCredentialWithEscrow(
 	req.Nickname = nickname
 	req.Credential = json.RawMessage(attestation)
 
+	if sessionCookie == nil && req.RecoveryWrappedIdentity != "" && req.RecoveryVerifier == "" {
+		signEscrow(&req, base64.RawURLEncoding.EncodeToString(options.Challenge))
+	}
+
 	body, err := json.Marshal(req)
 	require.NoError(t, err)
 
@@ -197,6 +203,15 @@ func registerCredentialWithEscrow(
 	mux.ServeHTTP(finishRec, finishReq)
 
 	return finishRec
+}
+
+// signEscrow gives a first registration the verifier and signature a real
+// client sends with its recovery wrap.
+func signEscrow(req *hushhush.RegistrationFinishRequest, challenge string) {
+	pub, priv, _ := ed25519.GenerateKey(nil)
+	req.RecoveryVerifier = base64.StdEncoding.EncodeToString(pub)
+	req.RecoverySignature = base64.StdEncoding.EncodeToString(
+		ed25519.Sign(priv, escrowMessage(challenge, req.PublicKey, req.RecoveryWrappedIdentity, req.RecoveryVerifier)))
 }
 
 // TestFirstRegistrationStoresEscrowedIdentityPublicKeyAndRecoveryWrap
@@ -334,9 +349,9 @@ func TestRegisteringASecondPRFCapablePasskeyWrapsASecondCopy(t *testing.T) {
 
 // TestALaterRegistrationCannotOverwriteTheEscrowedIdentity covers
 // specs/users/spec.md's "Escrowed identity generated once" scenario against a
-// later registration that sends a different identity: it's refused whole, since
-// storing the passkey would leave its sender holding a recovery phrase that
-// opens nothing and a wrapped copy of a discarded identity.
+// later registration that sends an identity, a recovery wrap or both: a
+// signed-in caller sends none of them, so it's refused whole before anything is
+// stored.
 func TestALaterRegistrationCannotOverwriteTheEscrowedIdentity(t *testing.T) {
 	t.Parallel()
 
@@ -346,15 +361,12 @@ func TestALaterRegistrationCannotOverwriteTheEscrowedIdentity(t *testing.T) {
 		WrappedIdentity:         "wrapped-copy-1",
 	}
 
-	for name, tc := range map[string]struct {
-		publicKey, recoveryWrapped string
-		status, passkeys           int
-	}{
-		"a different identity":      {"age1other", "recovery-wrapped-other", http.StatusConflict, 1},
-		"a different recovery wrap": {"age1original", "recovery-wrapped-other", http.StatusConflict, 1},
-		"a different public key":    {"age1other", "", http.StatusConflict, 1},
-		"a recovery wrap alone":     {"", "recovery-wrapped-other", http.StatusConflict, 1},
-		"the same identity again":   {"age1original", "recovery-wrapped-original", http.StatusCreated, 2},
+	for name, tc := range map[string]struct{ publicKey, recoveryWrapped string }{
+		"a different identity":      {"age1other", "recovery-wrapped-other"},
+		"a different recovery wrap": {"age1original", "recovery-wrapped-other"},
+		"a different public key":    {"age1other", ""},
+		"a recovery wrap alone":     {"", "recovery-wrapped-other"},
+		"the same identity again":   {"age1original", "recovery-wrapped-original"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -369,11 +381,11 @@ func TestALaterRegistrationCannotOverwriteTheEscrowedIdentity(t *testing.T) {
 				RecoveryWrappedIdentity: tc.recoveryWrapped,
 				WrappedIdentity:         "wrapped-copy-2",
 			})
-			require.Equal(t, tc.status, second.Code, second.Body.String())
+			require.Equal(t, http.StatusBadRequest, second.Code, second.Body.String())
 
 			stored, err := s.ListCredentials(t.Context())
 			require.NoError(t, err)
-			require.Len(t, stored, tc.passkeys)
+			require.Len(t, stored, 1)
 
 			var publicKey, recoveryWrapped string
 			require.NoError(t, s.DB().QueryRow(`SELECT public_key, recovery_wrapped_identity FROM users`).Scan(&publicKey, &recoveryWrapped))
