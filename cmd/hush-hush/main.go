@@ -451,6 +451,10 @@ func newTokenExtendCmd() *cobra.Command {
 
 			wt, err := s.ExtendWriteToken(cmd.Context(), args[0], ttl, hushhush.MaxTokenTTL)
 			if err != nil {
+				if errors.Is(err, store.ErrTokenNotExtendable) {
+					return fmt.Errorf("extend token: %w (revoked, expired, or --ttl isn't later than the current expiry)", err)
+				}
+
 				return fmt.Errorf("extend token: %w", err)
 			}
 
@@ -463,7 +467,7 @@ func newTokenExtendCmd() *cobra.Command {
 		},
 	}
 
-	cmd.Flags().DurationVar(&ttl, "ttl", 90*24*time.Hour, "how long from now the token stays valid")
+	cmd.Flags().DurationVar(&ttl, "ttl", hushhush.DefaultTokenTTL, "how long from now the token stays valid, at most "+hushhush.MaxTokenTTL.String())
 
 	return cmd
 }

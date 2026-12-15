@@ -234,6 +234,7 @@ func TestTokenExtendPrintsTheNewExpiry(t *testing.T) {
 
 	out, err := runTokenCmd(t, "token", "extend", id, "--ttl", "720h")
 	require.NoError(t, err)
+	require.Contains(t, out, "id:")
 
 	want := time.Now().Add(720 * time.Hour)
 	m := regexp.MustCompile(`expires_at: (\S+)`).FindStringSubmatch(out)
@@ -247,16 +248,17 @@ func TestTokenExtendUnknownIDFails(t *testing.T) {
 	seedToken(t)
 
 	_, err := runTokenCmd(t, "token", "extend", "nope", "--ttl", "1h")
-	require.Error(t, err)
+	require.ErrorIs(t, err, store.ErrTokenNotFound)
 }
 
 func TestTokenExtendPastTheLimitNamesTheLimit(t *testing.T) {
 	id := seedToken(t)
+	limit := time.Now().Add(8760 * time.Hour).UTC().Format("2006-01-02")
 
 	// The secret was issued now, so 8760h is the limit; two days past it is refused.
 	_, err := runTokenCmd(t, "token", "extend", id, "--ttl", "8808h")
 	require.Error(t, err)
-	require.Contains(t, err.Error(), time.Now().Add(8760*time.Hour).UTC().Format("2006-01-02"))
+	require.Contains(t, err.Error(), limit)
 }
 
 func TestTokenExtendARevokedTokenFails(t *testing.T) {
@@ -265,7 +267,15 @@ func TestTokenExtendARevokedTokenFails(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = runTokenCmd(t, "token", "extend", id, "--ttl", "2h")
-	require.Error(t, err)
+	require.ErrorIs(t, err, store.ErrTokenNotExtendable)
+}
+
+func TestTokenExtendShorterThanTheCurrentExpiryExplainsWhy(t *testing.T) {
+	id := seedToken(t) // lasts an hour
+
+	_, err := runTokenCmd(t, "token", "extend", id, "--ttl", "10m")
+	require.ErrorIs(t, err, store.ErrTokenNotExtendable)
+	require.Contains(t, err.Error(), "--ttl isn't later than the current expiry")
 }
 
 func TestTokenHelpListsExtend(t *testing.T) {
