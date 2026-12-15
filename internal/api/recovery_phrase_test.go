@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"filippo.io/age"
 	"github.com/alrayyes/hush-hush/internal/store"
 	"github.com/descope/virtualwebauthn"
 	"github.com/stretchr/testify/require"
@@ -381,9 +382,9 @@ func TestReplacingThePhraseOnAnAccountWithNoIdentityStoresTheIdentity(t *testing
 
 	o := newBareOwner(t)
 
-	rec := o.replacePhraseWith(t, map[string]any{"public_key": "age1fresh"}, signsIdentity("age1fresh", ""))
+	rec := o.replacePhraseWith(t, map[string]any{"public_key": freshKey}, signsIdentity(freshKey, ""))
 	require.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
-	require.Equal(t, "age1fresh", o.storedPublicKey(t))
+	require.Equal(t, freshKey, o.storedPublicKey(t))
 }
 
 func TestReplacingThePhraseOnAnAccountWithNoIdentityStoresTheBlob(t *testing.T) {
@@ -391,7 +392,7 @@ func TestReplacingThePhraseOnAnAccountWithNoIdentityStoresTheBlob(t *testing.T) 
 
 	o := newBareOwner(t)
 
-	rec := o.replacePhraseWith(t, map[string]any{"public_key": "age1fresh"}, signsIdentity("age1fresh", ""))
+	rec := o.replacePhraseWith(t, map[string]any{"public_key": freshKey}, signsIdentity(freshKey, ""))
 	require.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
 	require.Equal(t, replacementBlob, o.storedBlob(t))
 }
@@ -402,7 +403,7 @@ func TestReplacingThePhraseOnAnAccountWithNoIdentityStoresThePasskeyCopy(t *test
 	o := newBareOwner(t)
 
 	rec := o.replacePhraseWith(t,
-		map[string]any{"public_key": "age1fresh", "wrapped_identity": "prf-copy"}, signsIdentity("age1fresh", "prf-copy"))
+		map[string]any{"public_key": freshKey, "wrapped_identity": "prf-copy"}, signsIdentity(freshKey, "prf-copy"))
 	require.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
 
 	creds, err := o.store.ListCredentials(t.Context())
@@ -434,7 +435,7 @@ func TestAPublicKeySignedForAnotherIsRefused(t *testing.T) {
 
 	o := newBareOwner(t)
 
-	rec := o.replacePhraseWith(t, map[string]any{"public_key": "age1fresh"}, signsIdentity("age1other", ""))
+	rec := o.replacePhraseWith(t, map[string]any{"public_key": freshKey}, signsIdentity(otherKey, ""))
 	require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
 }
 
@@ -444,7 +445,7 @@ func TestAPasskeyCopyNotCoveredByTheSignatureIsRefused(t *testing.T) {
 	o := newBareOwner(t)
 
 	rec := o.replacePhraseWith(t,
-		map[string]any{"public_key": "age1fresh", "wrapped_identity": "prf-copy"}, signsIdentity("age1fresh", ""))
+		map[string]any{"public_key": freshKey, "wrapped_identity": "prf-copy"}, signsIdentity(freshKey, ""))
 	require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
 }
 
@@ -453,7 +454,7 @@ func TestAnAccountWithAnIdentityRefusesAnotherOne(t *testing.T) {
 
 	o := newPhraseOwner(t)
 
-	rec := o.replacePhraseWith(t, map[string]any{"public_key": "age1other"}, signsIdentity("age1other", ""))
+	rec := o.replacePhraseWith(t, map[string]any{"public_key": otherKey}, signsIdentity(otherKey, ""))
 	require.Equal(t, http.StatusConflict, rec.Code, rec.Body.String())
 }
 
@@ -462,7 +463,7 @@ func TestAnAccountWithAnIdentityKeepsItWhenAnotherIsRefused(t *testing.T) {
 
 	o := newPhraseOwner(t)
 
-	o.replacePhraseWith(t, map[string]any{"public_key": "age1other"}, signsIdentity("age1other", ""))
+	o.replacePhraseWith(t, map[string]any{"public_key": otherKey}, signsIdentity(otherKey, ""))
 	require.Equal(t, existingBlob, o.storedBlob(t))
 }
 
@@ -604,4 +605,35 @@ func TestAStoreFaultDoesNotLeakItsTextToTheClient(t *testing.T) {
 
 	rec := o.replacePhrase(t, signsReplacement)
 	require.NotContains(t, rec.Body.String(), "disk fault")
+}
+
+// freshKey and otherKey are real age recipients: the server refuses a public
+// key it can't parse, since a bad one would be stored for good.
+var freshKey, otherKey = newRecipient(), newRecipient()
+
+func newRecipient() string {
+	id, err := age.GenerateX25519Identity() //nolint:staticcheck // short enough for the spec's public_key limit (alrayyes/hush-hush#1199)
+	if err != nil {
+		panic(err)
+	}
+
+	return id.Recipient().String()
+}
+
+func TestReplacePhraseRefusesAPublicKeyThatIsNotAnAgeRecipient(t *testing.T) {
+	t.Parallel()
+
+	o := newBareOwner(t)
+	rec := o.replacePhraseWith(t, map[string]any{"public_key": "age1fresh"}, signsIdentity("age1fresh", ""))
+
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+}
+
+func TestReplacePhraseStoresNothingForAPublicKeyThatIsNotAnAgeRecipient(t *testing.T) {
+	t.Parallel()
+
+	o := newBareOwner(t)
+	o.replacePhraseWith(t, map[string]any{"public_key": "age1fresh"}, signsIdentity("age1fresh", ""))
+
+	require.Empty(t, o.storedPublicKey(t))
 }

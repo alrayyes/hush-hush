@@ -282,3 +282,38 @@ func TestRecoveryCeremonyIsFoundByItsID(t *testing.T) {
 
 	assert.Equal(t, "hash", got.SecretHash)
 }
+
+func TestSetRecoveryIdentityStoresTheKeyOnAnAccountWithNone(t *testing.T) {
+	t.Parallel()
+
+	s := openTestStore(t)
+	require.NoError(t, s.SetRecoveryIdentity(t.Context(), "age1new", "blob", "verifier", "2026-01-01T00:00:00Z", "", ""))
+
+	key, err := s.CurrentUserPublicKey(t.Context())
+	require.NoError(t, err)
+
+	assert.Equal(t, "age1new", key)
+}
+
+func TestSetRecoveryIdentityRefusesAnAccountThatHasOne(t *testing.T) {
+	t.Parallel()
+
+	s, _ := recoveryAccount(t)
+	err := s.SetRecoveryIdentity(t.Context(), "age1other", "blob", "verifier", "2026-01-01T00:00:00Z", "", "")
+
+	assert.ErrorIs(t, err, store.ErrEscrowExists)
+}
+
+func TestSetRecoveryIdentityLeavesNoKeyWhenTheCredentialIsMissing(t *testing.T) {
+	t.Parallel()
+
+	s := openTestStore(t)
+	require.ErrorIs(t,
+		s.SetRecoveryIdentity(t.Context(), "age1new", "blob", "verifier", "2026-01-01T00:00:00Z", "no-such", "copy"),
+		store.ErrCredentialNotFound)
+
+	key, err := s.CurrentUserPublicKey(t.Context())
+	require.NoError(t, err)
+
+	assert.Empty(t, key)
+}

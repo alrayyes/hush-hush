@@ -34,6 +34,7 @@ var (
 	errPhraseVerifierInvalid = errors.New("recovery_verifier is not an Ed25519 public key")
 	errPhraseKeyRequired     = errors.New("public_key is required for an account with no identity")
 	errPhraseCopyNeedsKey    = errors.New("wrapped_identity goes with public_key")
+	errPhraseKeyInvalid      = errors.New("public_key is not an age public key")
 )
 
 // PhraseReplaceBeginRequest is the POST /auth/recovery-phrase/begin body.
@@ -260,7 +261,8 @@ func handleReplacePhrase(s objectStore, wa *webauthn.WebAuthn) http.HandlerFunc 
 		switch err := storePhrase(r, s, ceremony.Verifier, credentialID, req); {
 		case errors.Is(err, store.ErrNoEscrowedIdentity), errors.Is(err, store.ErrEscrowExists):
 			writeError(w, r, http.StatusConflict, err.Error())
-		case errors.Is(err, errPhraseKeyRequired), errors.Is(err, errPhraseCopyNeedsKey):
+		case errors.Is(err, errPhraseKeyRequired), errors.Is(err, errPhraseCopyNeedsKey),
+			errors.Is(err, errPhraseKeyInvalid):
 			writeError(w, r, http.StatusBadRequest, err.Error())
 		case err != nil:
 			writeInternalError(w, r, err)
@@ -295,6 +297,8 @@ func storePhrase(r *http.Request, s objectStore, verifier, credentialID string, 
 		return wrapStore("replace recovery phrase", s.ReplaceRecoveryPhrase(r.Context(), req.RecoveryWrappedIdentity, verifier, now))
 	case req.PublicKey == "":
 		return errPhraseKeyRequired
+	case !isAgeRecipient(req.PublicKey):
+		return errPhraseKeyInvalid
 	default:
 		return wrapStore("set recovery identity", s.SetRecoveryIdentity(r.Context(), req.PublicKey,
 			req.RecoveryWrappedIdentity, verifier, now, credentialID, req.WrappedIdentity))

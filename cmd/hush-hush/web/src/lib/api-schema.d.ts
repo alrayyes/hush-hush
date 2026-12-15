@@ -535,8 +535,8 @@ export interface paths {
          *     where the first two fields are empty for an account that already has
          *     an identity. An account with none sends `public_key` and, if its
          *     passkey has PRF, `wrapped_identity`, and they are stored with the
-         *     phrase in one write; one without `public_key` is a 400. The blob,
-         *     verifier and creation date change in one write, and the old phrase
+         *     phrase in one write; one without `public_key`, or with one that is not
+         *     an age recipient, is a 400. The blob, verifier and creation date change in one write, and the old phrase
          *     stops working at that moment. An account that already has an identity
          *     and gets a `public_key` answers 409 and writes nothing. Each
          *     replacement writes one `recovery_phrase_replaced` audit entry.

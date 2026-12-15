@@ -177,9 +177,14 @@ func (s *Store) SetRecoveryIdentity(ctx context.Context, publicKey, blob, verifi
 	}
 
 	if wrapped != "" {
-		if _, err := tx.ExecContext(ctx, `UPDATE webauthn_credentials SET wrapped_identity = ? WHERE id = ?`,
-			wrapped, credentialID); err != nil {
+		res, err := tx.ExecContext(ctx, `UPDATE webauthn_credentials SET wrapped_identity = ? WHERE id = ?`,
+			wrapped, credentialID)
+		if err != nil {
 			return fmt.Errorf("set wrapped identity: %w", err)
+		}
+
+		if n, err := res.RowsAffected(); err != nil || n == 0 {
+			return ErrCredentialNotFound
 		}
 	}
 
