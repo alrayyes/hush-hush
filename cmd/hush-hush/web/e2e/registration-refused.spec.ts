@@ -54,7 +54,7 @@ async function refuseRegistration(
 	});
 
 	await page.goto('/login');
-	await page.getByRole('button', { name: 'Register passkey' }).click();
+	await page.getByRole('button', { name: 'Create a passkey' }).click();
 }
 
 test('A refused registration shows no recovery phrase and offers the login', async ({
@@ -65,7 +65,7 @@ test('A refused registration shows no recovery phrase and offers the login', asy
 	await expect(page.getByRole('alert')).toContainText("wasn't saved");
 	await expect(page.getByRole('alert')).toContainText('Settings');
 	await expect(
-		page.getByRole('button', { name: 'Log in with a passkey' }),
+		page.getByRole('button', { name: 'Sign in with a passkey' }),
 	).toBeVisible();
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 	expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
