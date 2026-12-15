@@ -9,6 +9,10 @@ import {
 	type Theme,
 } from '#lib/theme.js';
 
+// onchange is told each theme the person picks with this button, so a
+// signed-in page can save it (#1335). Not called for a change from elsewhere.
+let { onchange }: { onchange?: (theme: Theme) => void } = $props();
+
 let theme = $state<Theme>('light');
 
 onMount(() => {
@@ -21,6 +25,20 @@ onMount(() => {
 					readStoredTheme(),
 					window.matchMedia('(prefers-color-scheme: dark)').matches,
 				);
+
+	// The page can change theme without this button, when a signed-in
+	// session adopts the one the server saved. Follow it.
+	const watch = new MutationObserver(() => {
+		const now = document.documentElement.getAttribute('data-theme');
+
+		if (now === 'dark' || now === 'light') theme = now;
+	});
+	watch.observe(document.documentElement, {
+		attributes: true,
+		attributeFilter: ['data-theme'],
+	});
+
+	return () => watch.disconnect();
 });
 
 function toggle() {
@@ -29,6 +47,7 @@ function toggle() {
 	applyTheme(next);
 	storeTheme(next);
 	theme = next;
+	onchange?.(next);
 }
 
 // The label names the action a click performs, not the current state -

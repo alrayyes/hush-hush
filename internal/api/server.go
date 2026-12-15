@@ -81,6 +81,8 @@ type objectStore interface {
 
 	CurrentUserID(ctx context.Context) (string, error)
 	CurrentUserPublicKey(ctx context.Context) (string, error)
+	CurrentUserTheme(ctx context.Context) (string, error)
+	SetCurrentUserTheme(ctx context.Context, theme string) error
 
 	CreateSession(ctx context.Context, sess store.Session) error
 	GetSession(ctx context.Context, id string) (store.Session, error)
@@ -164,6 +166,8 @@ func NewMux(s objectStore, publicURL string, webBuild fs.FS, version string, opt
 	mux.HandleFunc("GET /auth/status", handleAuthStatus(s))
 	mux.HandleFunc("GET /auth/identity", requireWriteAccess(s, false, handleAuthIdentity(s)))
 
+	mux.HandleFunc("GET /preferences", requireSession(s, handleGetPreferences(s)))
+	mux.HandleFunc("PUT /preferences", requireSession(s, requireCSRF(handlePutPreferences(s))))
 	mux.HandleFunc("GET /credentials", requireSession(s, handleListCredentials(s)))
 	mux.HandleFunc("PATCH /credentials/{id}", requireSession(s, requireCSRF(handleRenameCredential(s))))
 	mux.HandleFunc("DELETE /credentials/{id}", requireSession(s, requireCSRF(handleDeleteCredential(s))))

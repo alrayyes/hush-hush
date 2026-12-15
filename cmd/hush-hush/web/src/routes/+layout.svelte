@@ -6,7 +6,7 @@ import ScrollTextIcon from '@lucide/svelte/icons/scroll-text';
 import SettingsIcon from '@lucide/svelte/icons/settings';
 import TerminalIcon from '@lucide/svelte/icons/terminal';
 import UserIcon from '@lucide/svelte/icons/user';
-import { logout } from '#lib/api.js';
+import { getPreferences, logout, putTheme } from '#lib/api.js';
 import favicon from '#lib/assets/favicon.svg';
 import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
 import * as Dialog from '#lib/components/ui/dialog/index.js';
@@ -14,6 +14,13 @@ import Footer from '#lib/Footer.svelte';
 import NavProgress from '#lib/NavProgress.svelte';
 import { parseObjectFilters } from '#lib/object-filters.js';
 import ThemeToggle from '#lib/ThemeToggle.svelte';
+import {
+	applyTheme,
+	readStoredTheme,
+	reconcileTheme,
+	storeTheme,
+	type Theme,
+} from '#lib/theme.js';
 import { goto, invalidate } from '$app/navigation';
 import type { LayoutData } from './$types';
 
@@ -23,6 +30,54 @@ let {
 }: { data: LayoutData; children: import('svelte').Snippet } = $props();
 
 let accountOpen = $state(false);
+
+// #1335: a signed-in owner's theme lives on the server too, so it follows
+// them to another browser. Saving is best effort: the page has already
+// changed, and a failed save must not undo that.
+let chosenHere = false;
+
+// A click on the toggle beats a saved theme still on its way: the owner's
+// latest choice is the one to keep.
+function toggled(theme: Theme) {
+	if (data.authenticated) chosenHere = true;
+	saveTheme(theme);
+}
+
+function saveTheme(theme: Theme) {
+	if (!data.authenticated) return;
+
+	putTheme(theme).catch(() => {});
+}
+
+$effect(() => {
+	if (!data.authenticated) return;
+
+	let live = true;
+
+	getPreferences()
+		.then(({ theme: saved }) => {
+			if (!live || chosenHere) return;
+
+			const shown = document.documentElement.getAttribute('data-theme');
+			const { adopt, save } = reconcileTheme(
+				saved,
+				shown === 'dark' ? 'dark' : 'light',
+				readStoredTheme(),
+			);
+
+			if (adopt) {
+				applyTheme(adopt);
+				storeTheme(adopt);
+			}
+
+			if (save) saveTheme(save);
+		})
+		.catch(() => {});
+
+	return () => {
+		live = false;
+	};
+});
 
 async function handleLogout() {
 	await logout();
@@ -107,7 +162,7 @@ const section = $derived(
 		</nav>
 	{/if}
 	<div class="topbar-actions ml-auto hidden items-center gap-2 md:flex">
-		<ThemeToggle />
+		<ThemeToggle onchange={toggled} />
 		{#if data.authenticated}
 			<Button variant="outline" onclick={handleLogout}>Log out</Button>
 		{/if}
@@ -127,7 +182,7 @@ const section = $derived(
 						<Dialog.Title>Account</Dialog.Title>
 					</Dialog.Header>
 					<div class="flex items-center gap-2">
-						<ThemeToggle />
+						<ThemeToggle onchange={toggled} />
 						<Button
 							variant="outline"
 							class="min-h-11"
@@ -140,7 +195,7 @@ const section = $derived(
 				</Dialog.Content>
 			</Dialog.Root>
 		{:else}
-			<ThemeToggle />
+			<ThemeToggle onchange={toggled} />
 		{/if}
 	</div>
 </header>

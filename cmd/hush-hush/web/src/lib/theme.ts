@@ -66,3 +66,27 @@ export function applyTheme(theme: Theme): void {
 		.querySelector('meta[name="theme-color"]')
 		?.setAttribute('content', themeColor(theme));
 }
+
+// What a signed-in page does once it knows the owner's saved theme
+// (#1335). The server's choice wins over what this browser had. When the
+// server holds none yet, a choice already made here is sent up so it is
+// remembered from now on. A saved theme that is already showing is still
+// written through when localStorage lacks it. `current` is the theme showing, `local` what
+// localStorage holds.
+export function reconcileTheme(
+	saved: string | null | undefined,
+	current: Theme,
+	local: Theme | null,
+): { adopt?: Theme; save?: Theme } {
+	if (isTheme(saved ?? null)) {
+		return saved === current && saved === local
+			? {}
+			: { adopt: saved as Theme };
+	}
+
+	if (saved === null || saved === undefined) {
+		return local ? { save: local } : {};
+	}
+
+	return {};
+}

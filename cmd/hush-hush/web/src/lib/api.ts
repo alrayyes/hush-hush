@@ -636,3 +636,22 @@ export async function getHealth(): Promise<Health> {
 
 	return res.json();
 }
+
+type Preferences = Schemas['Preferences'];
+
+// The owner's saved display settings (#1335). Session only, so call it
+// when signed in.
+export async function getPreferences(): Promise<Preferences> {
+	const res = await request('/preferences');
+
+	return (await res.json()) as Preferences;
+}
+
+export async function putTheme(theme: 'light' | 'dark'): Promise<Preferences> {
+	const res = await request('/preferences', {
+		method: 'PUT',
+		body: JSON.stringify({ theme }),
+	});
+
+	return (await res.json()) as Preferences;
+}
