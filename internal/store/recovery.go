@@ -42,11 +42,26 @@ func (s *Store) CurrentUserRecovery(ctx context.Context) (verifier, wrapped stri
 }
 
 // SaveRecoveryCeremony keeps a proven recovery sign-in. It first drops expired
-// ceremonies, and refuses a begin nonce that has proved before.
+// ceremonies and spent nonces, and refuses a begin nonce that has proved before.
 func (s *Store) SaveRecoveryCeremony(ctx context.Context, c RecoveryCeremony) error {
-	if _, err := s.execWrite(ctx,
-		`DELETE FROM recovery_ceremonies WHERE expires_at < ?`, time.Now().UTC().Format(time.RFC3339)); err != nil {
+	now := time.Now().UTC().Format(time.RFC3339)
+
+	if _, err := s.execWrite(ctx, `DELETE FROM recovery_ceremonies WHERE expires_at < ?`, now); err != nil {
 		return fmt.Errorf("clean up recovery ceremonies: %w", err)
+	}
+
+	if _, err := s.execWrite(ctx, `DELETE FROM recovery_nonces WHERE expires_at < ?`, now); err != nil {
+		return fmt.Errorf("clean up recovery nonces: %w", err)
+	}
+
+	var spent int
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM recovery_nonces WHERE nonce = ?`, c.BeginNonce).Scan(&spent); err != nil {
+		return fmt.Errorf("check recovery nonce: %w", err)
+	}
+
+	if spent > 0 {
+		return ErrRecoveryNonceUsed
 	}
 
 	if _, err := s.execWrite(ctx,
@@ -58,6 +73,109 @@ func (s *Store) SaveRecoveryCeremony(ctx context.Context, c RecoveryCeremony) er
 		}
 
 		return fmt.Errorf("save recovery ceremony: %w", err)
+	}
+
+	return nil
+}
+
+// ErrRecoveryMaterialMissing is what CompleteRecovery returns when the new
+// recovery blob or verifier is empty.
+var ErrRecoveryMaterialMissing = errors.New("recovery blob or verifier missing")
+
+// RecoveryCompletion is everything a finished recovery sign-in writes at once.
+type RecoveryCompletion struct {
+	CeremonyID       string
+	Credential       Credential
+	RecoveryBlob     string
+	RecoveryVerifier string
+	Session          Session
+	IP               string
+}
+
+// CompleteRecovery consumes the ceremony and swaps the owner's sign-in
+// material in one transaction: every old passkey, session, other ceremony and
+// the old phrase go, and the new passkey, session and phrase arrive. Nothing
+// changes when any step fails.
+func (s *Store) CompleteRecovery(ctx context.Context, c RecoveryCompletion) error {
+	if c.RecoveryBlob == "" || c.RecoveryVerifier == "" {
+		return ErrRecoveryMaterialMissing
+	}
+
+	tx, release, err := s.beginWrite(ctx)
+	if err != nil {
+		return fmt.Errorf("begin recovery completion: %w", err)
+	}
+	defer release()
+
+	defer func() { _ = tx.Rollback() }()
+
+	now := time.Now().UTC().Format(time.RFC3339)
+
+	if err := consumeRecoveryCeremony(ctx, tx, c.CeremonyID, now); err != nil {
+		return err
+	}
+
+	var userID string
+	if err := tx.QueryRowContext(ctx, `SELECT id FROM users LIMIT 1`).Scan(&userID); err != nil {
+		return fmt.Errorf("select owner: %w", err)
+	}
+
+	steps := []struct {
+		what  string
+		query string
+		args  []any
+	}{
+		{"drop passkeys", `DELETE FROM webauthn_credentials`, nil},
+		{"drop sessions", `DELETE FROM sessions`, nil},
+		{"store passkey", insertCredentialQuery, insertCredentialArgs(c.Credential)},
+		{"store session", insertSessionQuery, insertSessionArgs(c.Session)},
+		{
+			"replace phrase", `UPDATE users SET recovery_wrapped_identity = ?, recovery_verifier = ?,
+			recovery_created_at = ?, last_recovery_at = ? WHERE id = ?`,
+			[]any{c.RecoveryBlob, c.RecoveryVerifier, now, now, userID},
+		},
+		{
+			"audit", `INSERT INTO audit_log (object_id, action, caller, ip, timestamp, actor_type, actor_id, variant_id)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+			[]any{
+				userID, string(AuditActionRecoveryUsed), "recovery phrase", nullableString(c.IP), now,
+				"user", userID, nil,
+			},
+		},
+	}
+
+	for _, step := range steps {
+		if _, err := tx.ExecContext(ctx, step.query, step.args...); err != nil {
+			return fmt.Errorf("%s: %w", step.what, err)
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit recovery completion: %w", err)
+	}
+
+	return nil
+}
+
+// consumeRecoveryCeremony removes the ceremony, if it is still live, and every
+// other one. The nonces of all of them stay spent until their ids expire.
+func consumeRecoveryCeremony(ctx context.Context, tx *sql.Tx, id, now string) error {
+	if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO recovery_nonces (nonce, expires_at)
+		SELECT begin_nonce, expires_at FROM recovery_ceremonies`); err != nil {
+		return fmt.Errorf("keep spent recovery nonces: %w", err)
+	}
+
+	res, err := tx.ExecContext(ctx, `DELETE FROM recovery_ceremonies WHERE id = ? AND expires_at >= ?`, id, now)
+	if err != nil {
+		return fmt.Errorf("consume recovery ceremony: %w", err)
+	}
+
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return ErrRecoveryCeremonyNotFound
+	}
+
+	if _, err := tx.ExecContext(ctx, `DELETE FROM recovery_ceremonies`); err != nil {
+		return fmt.Errorf("drop other recovery ceremonies: %w", err)
 	}
 
 	return nil
@@ -94,4 +212,17 @@ func (s *Store) RecoveryCeremonyCount(ctx context.Context) int {
 	}
 
 	return n
+}
+
+// CurrentUserLastRecoveryAt is when the owner last signed in with the recovery
+// phrase, or empty when they never have.
+func (s *Store) CurrentUserLastRecoveryAt(ctx context.Context) (string, error) {
+	var at sql.NullString
+
+	err := s.db.QueryRowContext(ctx, `SELECT last_recovery_at FROM users LIMIT 1`).Scan(&at)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return "", fmt.Errorf("select last recovery: %w", err)
+	}
+
+	return at.String, nil
 }
