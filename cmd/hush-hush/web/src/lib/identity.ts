@@ -9,6 +9,9 @@
 // register.go) only ever stores what this module already wrapped; it has
 // no code path that unwraps or regenerates any of it.
 
+import { ed25519 } from '@noble/curves/ed25519.js';
+import { hkdf } from '@noble/hashes/hkdf.js';
+import { sha256 } from '@noble/hashes/sha2.js';
 import { generateMnemonic, mnemonicToSeedSync } from '@scure/bip39';
 import { wordlist as englishWordlist } from '@scure/bip39/wordlists/english.js';
 import {
@@ -218,6 +221,77 @@ export function generateRecoveryPhrase(): string {
 // bespoke KDF given the phrase already carries 128 bits of entropy.
 function recoveryPhraseSecret(phrase: string): Uint8Array {
 	return mnemonicToSeedSync(phrase);
+}
+
+// RECOVERY_SIGN_INFO labels the key the recovery phrase signs with, so the
+// signing key and the wrapping key never come from the same derivation
+// (ADR 44). The public half is the verifier the server keeps; the server
+// then accepts a new phrase only from someone who can sign with the old one.
+const RECOVERY_SIGN_INFO = new TextEncoder().encode(
+	'hush-hush/escrowed-identity/recovery-sign-v1',
+);
+const REGISTER_ESCROW_LABEL = 'register-escrow-v1';
+
+function recoverySigningKey(phrase: string): Uint8Array {
+	return hkdf(
+		sha256,
+		recoveryPhraseSecret(phrase),
+		undefined,
+		RECOVERY_SIGN_INFO,
+		32,
+	);
+}
+
+// recoveryVerifier is the Ed25519 public key for a phrase, in standard
+// base64 as the API takes it.
+export function recoveryVerifier(phrase: string): string {
+	return bytesToBase64(ed25519.getPublicKey(recoverySigningKey(phrase)));
+}
+
+// lengthPrefixed joins fields as internal/api/recoverysig.go does: four bytes
+// big-endian length, then the field, so no two lists give the same bytes.
+function lengthPrefixed(...parts: Uint8Array[]): Uint8Array {
+	const out = new Uint8Array(parts.reduce((n, p) => n + 4 + p.length, 0));
+	const view = new DataView(out.buffer);
+	let offset = 0;
+	for (const part of parts) {
+		view.setUint32(offset, part.length);
+		out.set(part, offset + 4);
+		offset += 4 + part.length;
+	}
+
+	return out;
+}
+
+export interface RegistrationEscrowFields {
+	challenge: string;
+	publicKey: string;
+	recoveryWrappedIdentity: string;
+	recoveryVerifier: string;
+}
+
+// signRegistrationEscrow proves the phrase's owner made this first
+// registration: the signature covers the registration challenge and the three
+// fields the server stores with the verifier.
+export function signRegistrationEscrow(
+	phrase: string,
+	fields: RegistrationEscrowFields,
+): string {
+	const text = (value: string) => new TextEncoder().encode(value);
+	const stored = sha256(
+		lengthPrefixed(
+			text(fields.publicKey),
+			text(fields.recoveryWrappedIdentity),
+			text(fields.recoveryVerifier),
+		),
+	);
+	const message = lengthPrefixed(
+		text(REGISTER_ESCROW_LABEL),
+		text(fields.challenge),
+		stored,
+	);
+
+	return bytesToBase64(ed25519.sign(message, recoverySigningKey(phrase)));
 }
 
 // wrapIdentityWithPrf/unwrapIdentityWithPrf wrap and unwrap the escrowed
