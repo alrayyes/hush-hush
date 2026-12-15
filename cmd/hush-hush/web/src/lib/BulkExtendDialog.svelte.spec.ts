@@ -195,3 +195,25 @@ test('focus moves to the button that closes the results', async () => {
 		.element(screen.getByRole('button', { name: 'Done' }))
 		.toHaveFocus();
 });
+
+test('says nothing about success while the requests are still in flight', async () => {
+	let release: (value: { expires_at: string }) => void = () => {};
+	const extend = vi.fn(
+		() =>
+			new Promise<{ expires_at: string }>((resolve) => {
+				release = resolve;
+			}),
+	);
+	const screen = await render(
+		BulkExtendDialog,
+		props(extend, { tokens: [row('a')] }),
+	);
+
+	await screen.getByRole('button', { name: 'Extend 1 token' }).click();
+
+	await expect
+		.element(screen.getByText('1 token extended'))
+		.not.toBeInTheDocument();
+	release({ expires_at: '2030-05-05T00:00:00Z' });
+	await expect.element(screen.getByText('1 token extended')).toBeVisible();
+});

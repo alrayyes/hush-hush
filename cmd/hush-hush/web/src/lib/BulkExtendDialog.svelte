@@ -120,8 +120,11 @@ async function run(list: Row[]) {
 
 async function submit(event: SubmitEvent) {
 	event.preventDefault();
-	total = chosen.length;
-	await run(chosen);
+	// Set after the replies: the results view reads `total`, and it must not
+	// claim success while requests are still in flight.
+	const list = chosen;
+	await run(list);
+	total = list.length;
 }
 
 async function retry() {
@@ -165,6 +168,7 @@ const word = (n: number) => `${String(n)} token${n === 1 ? '' : 's'}`;
 								id={`bulk-${token.id}`}
 								bind:checked={() => picked[token.id] ?? true, (v) => (picked[token.id] = v)}
 								aria-describedby={`bulk-${token.id}-msg`}
+								disabled={busy}
 							/>
 						{/if}
 						<div class="min-w-0">
