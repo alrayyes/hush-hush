@@ -93,6 +93,14 @@ type RegistrationFinishRequest struct {
 	// identity already recorded, so a wrong decision stores nothing.
 	PublicKey               string `json:"public_key,omitempty" maxLength:"512"`
 	RecoveryWrappedIdentity string `json:"recovery_wrapped_identity,omitempty" maxLength:"4096"`
+
+	// RecoveryVerifier is the base64 Ed25519 public key the browser derived from
+	// the recovery phrase, and RecoverySignature its base64 signature over this
+	// registration (recoverysig.go). Sent together, and only with
+	// RecoveryWrappedIdentity: the signature shows the browser holds the phrase
+	// whose verifier the server is about to trust.
+	RecoveryVerifier  string `json:"recovery_verifier,omitempty" maxLength:"64"`
+	RecoverySignature string `json:"recovery_signature,omitempty" maxLength:"128"`
 }
 
 // handleBeginRegistration starts a WebAuthn registration ceremony.
@@ -177,7 +185,7 @@ func handleFinishRegistration(s objectStore, wa *webauthn.WebAuthn) http.Handler
 			return
 		}
 
-		credential, err := verifyRegistration(r, s, wa, user, req.Credential)
+		credential, err := verifyRegistration(r, s, wa, user, req)
 		if err != nil {
 			writeError(w, r, http.StatusBadRequest, err.Error())
 
@@ -230,6 +238,7 @@ func persistAndAuthenticate(w http.ResponseWriter, r *http.Request, s objectStor
 	reg := store.Registration{
 		Credential: stored, PublicKey: req.PublicKey,
 		RecoveryWrappedIdentity: req.RecoveryWrappedIdentity,
+		RecoveryVerifier:        req.RecoveryVerifier,
 	}
 
 	if !hasValidSession(r, s) {
@@ -272,13 +281,13 @@ var (
 // browser's attestation response, and verifies it - split out of
 // handleFinishRegistration so that function's own branching stays
 // readable.
-func verifyRegistration(r *http.Request, s objectStore, wa *webauthn.WebAuthn, user adminUser, raw json.RawMessage) (*webauthn.Credential, error) {
+func verifyRegistration(r *http.Request, s objectStore, wa *webauthn.WebAuthn, user adminUser, req RegistrationFinishRequest) (*webauthn.Credential, error) {
 	session, err := consumeCeremony(r, s, "registration")
 	if err != nil {
 		return nil, errRegistrationCeremonyExpired
 	}
 
-	parsed, err := protocol.ParseCredentialCreationResponseBytes(raw)
+	parsed, err := protocol.ParseCredentialCreationResponseBytes(req.Credential)
 	if err != nil {
 		return nil, errMalformedCredentialResponse
 	}
@@ -286,6 +295,10 @@ func verifyRegistration(r *http.Request, s objectStore, wa *webauthn.WebAuthn, u
 	credential, err := wa.CreateCredential(user, session, parsed)
 	if err != nil {
 		return nil, fmt.Errorf("verify registration: %w", err)
+	}
+
+	if err := verifyRecoveryEscrow(req, session.Challenge); err != nil {
+		return nil, err
 	}
 
 	return credential, nil

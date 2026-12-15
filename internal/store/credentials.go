@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 )
 
 // ErrCredentialNotFound is returned when no credential exists under a
@@ -93,6 +94,11 @@ type Registration struct {
 	PublicKey               string
 	RecoveryWrappedIdentity string
 
+	// RecoveryVerifier is the base64 Ed25519 public key derived from the
+	// recovery phrase, which the server checks recovery signatures against. The
+	// store records when it arrived. Empty stores none.
+	RecoveryVerifier string
+
 	// First marks a registration allowed only because no account existed. It
 	// stores nothing if one does by now.
 	First bool
@@ -144,7 +150,14 @@ func insertRegistration(ctx context.Context, tx *sql.Tx, reg Registration) error
 	}
 
 	if reg.PublicKey != "" {
-		if _, err := tx.ExecContext(ctx, setUserEscrowQuery, reg.PublicKey, reg.RecoveryWrappedIdentity, c.UserID); err != nil {
+		var createdAt any
+		if reg.RecoveryVerifier != "" {
+			createdAt = time.Now().UTC().Format(time.RFC3339)
+		}
+
+		if _, err := tx.ExecContext(ctx, setUserEscrowQuery,
+			reg.PublicKey, reg.RecoveryWrappedIdentity, nullableString(reg.RecoveryVerifier), createdAt, c.UserID,
+		); err != nil {
 			return fmt.Errorf("set user escrow: %w", err)
 		}
 	}
