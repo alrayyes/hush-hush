@@ -240,8 +240,8 @@ Sign in, then "Can't sign in?", then "Use your recovery phrase". It asks for
 the twelve words, makes a new passkey and shows a replacement phrase. Only
 the last button changes anything: your old passkeys and old phrase stop
 working then, and Settings shows the date the phrase was used. The words
-never leave the browser. The steps have 30 minutes. If you have neither a
-passkey nor the phrase, see "Starting over without a passkey" below.
+never leave the browser. The steps have 30 minutes. If you have lost both the
+passkey and the phrase, see "Starting over without a passkey" below.
 
 ```sh
 PUBLIC_URL=http://localhost:8080 ./hush-hush
