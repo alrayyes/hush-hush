@@ -348,8 +348,7 @@ func (e serverFault) Error() string { return e.err.Error() }
 func (e serverFault) Unwrap() error { return e.err }
 
 func writeReplaceError(w http.ResponseWriter, r *http.Request, err error) {
-	var fault serverFault
-	if errors.As(err, &fault) {
+	if _, ok := errors.AsType[serverFault](err); ok {
 		writeInternalError(w, r, err)
 
 		return

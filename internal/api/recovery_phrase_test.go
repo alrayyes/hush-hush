@@ -321,8 +321,8 @@ func TestAReplacementFromAnotherSessionIsRefused(t *testing.T) {
 	}
 	require.NoError(t, o.store.CreateSession(t.Context(), other))
 
-	o.session = &http.Cookie{Name: "session", Value: other.ID}
-	o.csrf = &http.Cookie{Name: "csrf_token", Value: other.CSRFToken}
+	o.session = &http.Cookie{Name: "session", Value: other.ID, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode}
+	o.csrf = &http.Cookie{Name: "csrf_token", Value: other.CSRFToken, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode}
 
 	rec := o.do(http.MethodPut, "/auth/recovery-phrase",
 		putBody(t, json.RawMessage(b.assertion), ed25519.Sign(b.key, replaceMessage(b.nonce, replacementBlob))), b.ceremony)
