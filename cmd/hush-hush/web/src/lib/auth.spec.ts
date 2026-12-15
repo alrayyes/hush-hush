@@ -1,3 +1,5 @@
+import { ed25519 } from '@noble/curves/ed25519.js';
+import { sha256 } from '@noble/hashes/sha2.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { unwrapIdentityWithPrf, wrapIdentityWithPrf } from './identity';
 
@@ -221,6 +223,54 @@ describe('registerPasskey', () => {
 			prfSecret,
 		);
 		expect(recovered).toMatch(/^AGE-SECRET-KEY-1/);
+	});
+
+	// ADR 44: the recovery verifier is a public key derived from the phrase, and
+	// the first registration carries a signature from it over that registration's
+	// challenge and the three fields stored with it. The server checks the
+	// signature before it keeps the verifier, so a verifier nobody can sign for is
+	// never stored. The message layout below is internal/api/recoverysig.go's
+	// escrowMessage: a length prefix is four bytes big-endian.
+	it('on a first-ever registration, signs the registration with a key derived from the recovery phrase', async () => {
+		getAuthStatus.mockResolvedValue(false);
+		startRegistration.mockResolvedValue({
+			id: 'new-cred',
+			clientExtensionResults: nonPrfExtensionResults,
+		});
+
+		const { registerPasskey } = await import('./auth');
+		await registerPasskey();
+
+		const [, , escrow] = finishRegistration.mock.calls[0];
+		const lp = (...parts: Uint8Array[]) =>
+			new Uint8Array(
+				parts.flatMap((part) => [
+					...new Uint8Array(new Uint32Array([part.length]).buffer).reverse(),
+					...part,
+				]),
+			);
+		const text = (value: string) => new TextEncoder().encode(value);
+		const message = lp(
+			text('register-escrow-v1'),
+			text(beginRegistrationResponse.publicKey.challenge),
+			sha256(
+				lp(
+					text(escrow.public_key),
+					text(escrow.recovery_wrapped_identity),
+					text(escrow.recovery_verifier),
+				),
+			),
+		);
+		const fromBase64 = (value: string) =>
+			Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
+
+		expect(
+			ed25519.verify(
+				fromBase64(escrow.recovery_signature),
+				message,
+				fromBase64(escrow.recovery_verifier),
+			),
+		).toBe(true);
 	});
 
 	// tasks.md 3.1/3.3 and specs/users/spec.md's "Authenticator without PRF
