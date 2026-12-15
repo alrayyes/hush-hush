@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"os"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -324,4 +326,79 @@ func TestTokenHelpListsPurge(t *testing.T) {
 	out, err := runTokenCmd(t, "token", "--help")
 	require.NoError(t, err)
 	require.Contains(t, out, "purge")
+}
+
+// auditActions returns the actions the audit log holds for one token id, and
+// the actor type of the last entry.
+func auditActions(t *testing.T, path, id string) ([]string, string) {
+	t.Helper()
+
+	s, err := store.Open(path)
+	require.NoError(t, err)
+
+	defer func() { require.NoError(t, s.Close()) }()
+
+	entries, err := s.QueryAuditLog(t.Context(), store.AuditLogFilter{ObjectID: id, Limit: 100})
+	require.NoError(t, err)
+
+	var actions []string
+
+	actor := ""
+
+	for _, e := range entries {
+		actions = append(actions, string(e.Action))
+		actor = e.ActorType
+	}
+
+	return actions, actor
+}
+
+func runToken(t *testing.T, path string, args ...string) string {
+	t.Helper()
+
+	viper.Reset()
+	t.Setenv("DB_PATH", path)
+
+	root := newRootCmd()
+	root.SetArgs(append([]string{"token"}, args...))
+
+	var out bytes.Buffer
+	root.SetOut(&out)
+	require.NoError(t, root.Execute())
+
+	return out.String()
+}
+
+func TestTheTokenCommandsAreAudited(t *testing.T) {
+	path := dbPath(t)
+
+	out := runToken(t, path, "issue", "--description", "a")
+
+	var id string
+
+	for line := range strings.SplitSeq(out, "\n") {
+		if rest, ok := strings.CutPrefix(line, "id:"); ok {
+			id = strings.TrimSpace(rest)
+		}
+	}
+
+	require.NotEmpty(t, id)
+
+	runToken(t, path, "rotate", id)
+	runToken(t, path, "revoke", id)
+
+	actions, actor := auditActions(t, path, id)
+	require.ElementsMatch(t, []string{"token_create", "token_rotate", "token_revoke"}, actions)
+	require.Equal(t, "cli", actor)
+}
+
+func TestTokenExtendIsAudited(t *testing.T) {
+	id := seedToken(t)
+
+	_, err := runTokenCmd(t, "token", "extend", id, "--ttl", "720h")
+	require.NoError(t, err)
+
+	actions, actor := auditActions(t, os.Getenv("DB_PATH"), id)
+	require.Equal(t, []string{"token_extend"}, actions)
+	require.Equal(t, "cli", actor)
 }
