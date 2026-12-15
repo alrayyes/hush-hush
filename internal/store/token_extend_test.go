@@ -2,7 +2,6 @@ package store_test
 
 import (
 	"database/sql"
-	"errors"
 	"testing"
 	"time"
 
@@ -80,7 +79,7 @@ func TestExtendWriteTokenRefusesMoreThanADayPastTheLimit(t *testing.T) {
 	_, err = s.ExtendWriteToken(t.Context(), wt.ID, 12*24*time.Hour, yearLife)
 
 	var past *store.PastLimitError
-	require.True(t, errors.As(err, &past))
+	require.ErrorAs(t, err, &past)
 	require.WithinDuration(t, time.Now().Add(10*24*time.Hour), past.Limit, time.Minute)
 }
 
@@ -199,7 +198,7 @@ func TestExtendConsumerTokenRefusesMoreThanADayPastTheLimit(t *testing.T) {
 	_, err = s.ExtendConsumerToken(t.Context(), ct.ID, 12*24*time.Hour, yearLife)
 
 	var past *store.PastLimitError
-	require.True(t, errors.As(err, &past))
+	require.ErrorAs(t, err, &past)
 }
 
 func TestExtendConsumerTokenRefusesARevokedToken(t *testing.T) {

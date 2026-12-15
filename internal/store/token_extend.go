@@ -70,52 +70,11 @@ func (s *Store) ExtendConsumerToken(ctx context.Context, id string, ttl, maxLife
 // extend is the one place the extension rules live. table is one of this
 // package's own two token tables, never caller input.
 func (s *Store) extend(ctx context.Context, table, id string, ttl, maxLife time.Duration) error {
-	var (
-		expiresAt, issuedAt string
-		revokedAt           sql.NullString
-	)
-
-	err := s.db.QueryRowContext(ctx,
-		`SELECT expires_at, revoked_at, secret_issued_at FROM `+table+` WHERE id = ?`, id,
-	).Scan(&expiresAt, &revokedAt, &issuedAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return ErrTokenNotFound
-	}
-
-	if err != nil {
-		return fmt.Errorf("extend token: %w", err)
-	}
-
-	current, err := time.Parse(time.RFC3339, expiresAt)
-	if err != nil {
-		return fmt.Errorf("parse token expiry: %w", err)
-	}
-
-	issued, err := time.Parse(time.RFC3339, issuedAt)
-	if err != nil {
-		return fmt.Errorf("parse token secret_issued_at: %w", err)
-	}
-
 	now := time.Now().UTC()
-	if revokedAt.Valid || !current.After(now) {
-		return ErrTokenNotExtendable
-	}
 
-	limit := issued.Add(maxLife)
-	target := now.Add(ttl)
-
-	if target.After(limit) {
-		if target.Sub(limit) > extendGrace {
-			return &PastLimitError{Limit: limit}
-		}
-
-		target = limit
-	}
-
-	// Compare at the stored precision, or a sub-second gain reads as one.
-	target = target.Truncate(time.Second)
-	if !target.After(current) {
-		return ErrTokenNotExtendable
+	target, err := s.extendTarget(ctx, table, id, now, ttl, maxLife)
+	if err != nil {
+		return err
 	}
 
 	// Conditional, so a revoke that lands in between wins.
@@ -137,4 +96,57 @@ func (s *Store) extend(ctx context.Context, table, id string, ttl, maxLife time.
 	}
 
 	return nil
+}
+
+// extendTarget reads the token and works out its new expiry: ttl from now,
+// capped to the limit when within the grace, refused past it.
+func (s *Store) extendTarget(ctx context.Context, table, id string, now time.Time, ttl, maxLife time.Duration) (time.Time, error) {
+	var (
+		expiresAt, issuedAt string
+		revokedAt           sql.NullString
+	)
+
+	err := s.db.QueryRowContext(ctx,
+		`SELECT expires_at, revoked_at, secret_issued_at FROM `+table+` WHERE id = ?`, id,
+	).Scan(&expiresAt, &revokedAt, &issuedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return time.Time{}, ErrTokenNotFound
+	}
+
+	if err != nil {
+		return time.Time{}, fmt.Errorf("extend token: %w", err)
+	}
+
+	current, err := time.Parse(time.RFC3339, expiresAt)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("parse token expiry: %w", err)
+	}
+
+	issued, err := time.Parse(time.RFC3339, issuedAt)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("parse token secret_issued_at: %w", err)
+	}
+
+	if revokedAt.Valid || !current.After(now) {
+		return time.Time{}, ErrTokenNotExtendable
+	}
+
+	limit := issued.Add(maxLife)
+	target := now.Add(ttl)
+
+	if target.After(limit) {
+		if target.Sub(limit) > extendGrace {
+			return time.Time{}, &PastLimitError{Limit: limit}
+		}
+
+		target = limit
+	}
+
+	// Compare at the stored precision, or a sub-second gain reads as one.
+	target = target.Truncate(time.Second)
+	if !target.After(current) {
+		return time.Time{}, ErrTokenNotExtendable
+	}
+
+	return target, nil
 }

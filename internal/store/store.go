@@ -139,6 +139,30 @@ func Open(path string) (*Store, error) {
 // this service's first release - CREATE TABLE IF NOT EXISTS is a no-op
 // against a database that already has the table, so each one needs its
 // own idempotent path to reach an existing file.
+// migrateSecretIssuedAt adds secret_issued_at, when the current secret was
+// issued, so a token's extension limit (ADR 0043) counts from it. A token
+// that predates the column gets the upgrade time, never its created_at, so
+// an old token isn't born already past its limit. Only NULLs are filled, so
+// a second start changes nothing.
+func migrateSecretIssuedAt(db *sql.DB) error {
+	backfill := map[string]string{
+		"write_tokens":    `UPDATE write_tokens SET secret_issued_at = ? WHERE secret_issued_at IS NULL`,
+		"consumer_tokens": `UPDATE consumer_tokens SET secret_issued_at = ? WHERE secret_issued_at IS NULL`,
+	}
+
+	for table, query := range backfill {
+		if err := addColumnIfMissing(db, table, "secret_issued_at", "TEXT"); err != nil {
+			return err
+		}
+
+		if _, err := db.Exec(query, time.Now().UTC().Format(time.RFC3339)); err != nil {
+			return fmt.Errorf("backfill %s.secret_issued_at: %w", table, err)
+		}
+	}
+
+	return nil
+}
+
 func migrateColumns(db *sql.DB) error {
 	if err := addColumnIfMissing(db, "audit_log", "ip", "TEXT NOT NULL DEFAULT ''"); err != nil {
 		return err
@@ -186,20 +210,8 @@ func migrateColumns(db *sql.DB) error {
 		return err
 	}
 
-	// secret_issued_at: when the current secret was issued, so a token's
-	// extension limit (ADR 0043) counts from it. A token that predates the
-	// column gets the upgrade time, never its created_at, so an old token
-	// isn't born already past its limit. Only NULLs are filled, so a
-	// second start changes nothing.
-	for _, table := range []string{"write_tokens", "consumer_tokens"} {
-		if err := addColumnIfMissing(db, table, "secret_issued_at", "TEXT"); err != nil {
-			return err
-		}
-
-		if _, err := db.Exec(`UPDATE `+table+` SET secret_issued_at = ? WHERE secret_issued_at IS NULL`,
-			time.Now().UTC().Format(time.RFC3339)); err != nil {
-			return fmt.Errorf("backfill %s.secret_issued_at: %w", table, err)
-		}
+	if err := migrateSecretIssuedAt(db); err != nil {
+		return err
 	}
 
 	// backup_eligible: the WebAuthn BE flag captured at registration -
