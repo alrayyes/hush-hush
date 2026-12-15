@@ -200,3 +200,11 @@ CREATE TABLE IF NOT EXISTS recovery_ceremonies (
     created_at TEXT NOT NULL,
     expires_at TEXT NOT NULL
 );
+
+-- Begin nonces of recovery sign-ins that completed (ADR 44). A completed
+-- ceremony's row is gone, so its nonce is kept here until the id that carried
+-- it has expired, and the same id can't prove again in the meantime.
+CREATE TABLE IF NOT EXISTS recovery_nonces (
+    nonce TEXT PRIMARY KEY,
+    expires_at TEXT NOT NULL
+);

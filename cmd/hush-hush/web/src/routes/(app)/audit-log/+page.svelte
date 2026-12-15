@@ -318,6 +318,7 @@ const actionPillClass: Record<string, string> = {
 	token_extend: 'border-warning text-warning',
 	token_revoke: 'border-error text-error',
 	token_purge: 'border-error text-error',
+	recovery_used: 'border-warning text-warning',
 };
 
 function downloadBlob(content: string, mimeType: string, filename: string) {

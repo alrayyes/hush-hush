@@ -596,6 +596,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/recover/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish a recovery sign-in with a new passkey and a new phrase
+         * @description Needs the ceremony cookie from `/auth/recover/prove`. Takes the new
+         *     passkey, the identity wrapped under it, the new recovery blob and
+         *     verifier, and two signatures over a hash of those fields and the
+         *     ceremony id: one by the old verifier, one by the new. In one
+         *     transaction it consumes the ceremony, then removes every old passkey,
+         *     session and the old phrase, stores the new ones and writes a
+         *     `recovery_used` audit entry. It starts a session that does not count
+         *     as a recent passkey check, so adding a passkey still asks for one.
+         *     A missing, expired or wrong ceremony, and a signature that does not
+         *     verify, all answer the same 401, and nothing changes.
+         */
+        post: operations["completeRecovery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/logout": {
         parameters: {
             query?: never;
@@ -1305,7 +1334,7 @@ export interface components {
              *     `object_id` is the token's id and never its secret.
              * @enum {string}
              */
-            action: "create" | "read" | "update" | "delete" | "token_create" | "token_rotate" | "token_extend" | "token_revoke" | "token_purge";
+            action: "create" | "read" | "update" | "delete" | "token_create" | "token_rotate" | "token_extend" | "token_revoke" | "token_purge" | "recovery_used";
             /** Format: date-time */
             timestamp: string;
             /** @description The caller's presented identity, if any. */
@@ -1428,6 +1457,24 @@ export interface components {
             /** @description The identity wrapped under the old recovery phrase. */
             recovery_wrapped_identity: string;
         };
+        RecoverCompleteRequest: {
+            ceremony_id: string;
+            /** @description The new passkey's attestation from `navigator.credentials.create`. */
+            credential: {
+                [key: string]: unknown;
+            };
+            nickname?: string;
+            /** @description The identity wrapped under the new passkey, when it supports PRF. */
+            wrapped_identity?: string;
+            /** @description The identity wrapped under the new recovery phrase. */
+            recovery_wrapped_identity: string;
+            /** @description Base64 of the new phrase's 32-byte Ed25519 verifier key. */
+            recovery_verifier: string;
+            /** @description Base64 signature by the old verifier. */
+            old_signature: string;
+            /** @description Base64 signature by the new verifier. */
+            new_signature: string;
+        };
         PhraseReplaceBeginRequest: {
             /** @description Base64 of the new phrase's 32-byte Ed25519 verifier key. */
             recovery_verifier: string;
@@ -1464,6 +1511,12 @@ export interface components {
              *     before the server kept the date.
              */
             recovery_created_at?: string;
+            /**
+             * Format: date-time
+             * @description When the recovery phrase last signed the owner in. Absent if it
+             *     never has.
+             */
+            last_recovery_at?: string;
         };
         /**
          * @description A WebAuthn `PublicKeyCredentialCreationOptions` object, passed
@@ -2980,6 +3033,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecoverProveResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    completeRecovery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecoverCompleteRequest"];
+            };
+        };
+        responses: {
+            /** @description The new passkey; the new session cookies are set. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Credential"];
                 };
             };
             400: components["responses"]["BadRequest"];

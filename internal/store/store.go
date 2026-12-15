@@ -322,7 +322,11 @@ func migrateUserColumns(db *sql.DB) error {
 		return err
 	}
 
-	return addColumnIfMissing(db, "users", "recovery_created_at", "TEXT")
+	if err := addColumnIfMissing(db, "users", "recovery_created_at", "TEXT"); err != nil {
+		return err
+	}
+
+	return addColumnIfMissing(db, "users", "last_recovery_at", "TEXT")
 }
 
 // addObjectsSlugColumn adds objects.slug (the caller-facing identifier

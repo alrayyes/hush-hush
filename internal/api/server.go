@@ -89,6 +89,9 @@ type objectStore interface {
 	ReplaceRecoveryPhrase(ctx context.Context, blob, verifier, createdAt string) error
 	CurrentUserRecovery(ctx context.Context) (verifier, wrapped string, err error)
 	SaveRecoveryCeremony(ctx context.Context, c store.RecoveryCeremony) error
+	RecoveryCeremony(ctx context.Context, id string) (store.RecoveryCeremony, error)
+	CompleteRecovery(ctx context.Context, c store.RecoveryCompletion) error
+	CurrentUserLastRecoveryAt(ctx context.Context) (string, error)
 	CurrentUserTheme(ctx context.Context) (string, error)
 	SetCurrentUserTheme(ctx context.Context, theme string) error
 
@@ -495,6 +498,7 @@ func registerRecoverRoutes(mux limitedMux, s objectStore, wa *webauthn.WebAuthn,
 
 	mux.HandleFunc("POST /auth/recover/begin", handleBeginRecover(ids))
 	mux.HandleFunc("POST /auth/recover/prove", handleProveRecover(s, wa, ids))
+	mux.HandleFunc("POST /auth/recover/complete", handleCompleteRecover(s, wa))
 }
 
 // registerOwnerAuthRoutes wires the status and identity reads and the two calls

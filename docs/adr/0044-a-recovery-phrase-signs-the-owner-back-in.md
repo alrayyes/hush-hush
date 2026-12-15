@@ -80,8 +80,10 @@ produce the same bytes.
    `recover-complete-v1 || ceremony id || H(payload)`. The cookie secret isn't
    signed, because page script can't read a `HttpOnly` cookie. The server
    checks it separately, and also checks that the id names the same row.
-   `H(payload)` hashes the attestation, the wrapped identity, the new blob
-   and the new verifier as length-prefixed fields in that fixed order. A
+   `H(payload)` hashes the wrapped identity, the new blob and the new
+   verifier as length-prefixed fields in that fixed order. The attestation
+   isn't in the hash: it only verifies against the challenge of the ceremony
+   the cookie names, so it can't come from another ceremony. A
    second signature by the new verifier over `recover-complete-new-v1 ||
    ceremony id || H(payload)` proves the client holds the new key. One
    transaction then consumes
