@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.7.0](https://github.com/alrayyes/hush-hush/compare/v5.6.0...v5.7.0) (2026-12-15)
+
+
+### Features
+
+* **web:** extend a token from the settings lists ([#1362](https://github.com/alrayyes/hush-hush/issues/1362)) ([e4fc257](https://github.com/alrayyes/hush-hush/commit/e4fc2572045ca0acf68d358a90b40f0adcaccbfa))
+* **web:** return to the page you came from after signing in ([#1378](https://github.com/alrayyes/hush-hush/issues/1378)) ([361ff97](https://github.com/alrayyes/hush-hush/commit/361ff97ccd919c5013ae2c40c15b2d7789373931))
+
 ## [5.6.0](https://github.com/alrayyes/hush-hush/compare/v5.5.0...v5.6.0) (2026-12-15)
 
 
