@@ -17,7 +17,7 @@ export const load: PageLoad = async ({
 	untrack,
 }) => {
 	// The (app) layout's sign-in check has to pass before anything is asked for.
-	// Untracked: Log out reruns that check, and must not rerun this with it.
+	// Untracked: Sign out reruns that check, and must not rerun this with it.
 	await untrack(() => parent());
 	depends('app:objects');
 
