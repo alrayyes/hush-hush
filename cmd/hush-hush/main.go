@@ -477,6 +477,10 @@ func newTokenExtendCmd() *cobra.Command {
 				return fmt.Errorf("extend token: %w", err)
 			}
 
+			if err := auditTokenCmd(cmd.Context(), s, store.AuditActionTokenExtend, wt.ID); err != nil {
+				return err
+			}
+
 			if _, err := fmt.Fprintf(cmd.OutOrStdout(), "id:         %s\nexpires_at: %s\n",
 				wt.ID, wt.ExpiresAt); err != nil {
 				return fmt.Errorf("write extended token: %w", err)

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -388,5 +389,16 @@ func TestTheTokenCommandsAreAudited(t *testing.T) {
 
 	actions, actor := auditActions(t, path, id)
 	require.ElementsMatch(t, []string{"token_create", "token_rotate", "token_revoke"}, actions)
+	require.Equal(t, "cli", actor)
+}
+
+func TestTokenExtendIsAudited(t *testing.T) {
+	id := seedToken(t)
+
+	_, err := runTokenCmd(t, "token", "extend", id, "--ttl", "720h")
+	require.NoError(t, err)
+
+	actions, actor := auditActions(t, os.Getenv("DB_PATH"), id)
+	require.Equal(t, []string{"token_extend"}, actions)
 	require.Equal(t, "cli", actor)
 }
