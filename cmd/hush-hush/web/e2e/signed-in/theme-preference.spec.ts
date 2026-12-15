@@ -30,4 +30,15 @@ test('a theme chosen once is still there after localStorage is cleared', async (
 	await page.reload();
 
 	await expect.poll(theme).toBe(other);
+
+	// Put the owner's theme back so later specs start where this one did.
+	const restored = page.waitForResponse(
+		(res) =>
+			res.url().endsWith('/preferences') && res.request().method() === 'PUT',
+	);
+	await page
+		.getByRole('button', { name: /switch to (dark|light) mode/i })
+		.first()
+		.click();
+	expect((await restored).status()).toBe(200);
 });

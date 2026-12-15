@@ -223,6 +223,26 @@ test('flipping the toggle while signed in saves the new theme', async () => {
 	expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
 });
 
+test('a toggle made before the saved theme arrives is not reverted by it', async () => {
+	let arrive: (v: { theme: string | null }) => void = () => {};
+	stub.getPreferences.mockReturnValue(
+		new Promise((resolve) => {
+			arrive = resolve;
+		}),
+	);
+	const screen = await render(Layout, { data, children });
+
+	await screen.getByRole('button', { name: 'Account menu' }).click();
+	await screen
+		.getByRole('dialog', { name: 'Account' })
+		.getByRole('button', { name: 'Switch to dark mode' })
+		.click();
+	arrive({ theme: 'light' });
+	await new Promise((r) => setTimeout(r, 50));
+
+	expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+});
+
 test('a failed save does not undo the visible change', async () => {
 	stub.putTheme.mockRejectedValue(new Error('down'));
 	const screen = await render(Layout, { data, children });

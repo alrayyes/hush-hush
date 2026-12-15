@@ -130,8 +130,12 @@ describe('reconcileTheme', () => {
 		expect(reconcileTheme('dark', 'light', null)).toEqual({ adopt: 'dark' });
 	});
 
-	it('leaves the page alone when the saved theme is already showing', () => {
+	it('leaves the page alone when the saved theme is already showing and stored', () => {
 		expect(reconcileTheme('dark', 'dark', 'dark')).toEqual({});
+	});
+
+	it('writes a saved theme through when localStorage lacks it, though it is showing', () => {
+		expect(reconcileTheme('dark', 'dark', null)).toEqual({ adopt: 'dark' });
 	});
 
 	it('lets the saved theme win over a different local choice', () => {

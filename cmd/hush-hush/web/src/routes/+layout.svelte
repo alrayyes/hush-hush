@@ -34,6 +34,15 @@ let accountOpen = $state(false);
 // #1335: a signed-in owner's theme lives on the server too, so it follows
 // them to another browser. Saving is best effort: the page has already
 // changed, and a failed save must not undo that.
+let chosenHere = false;
+
+// A click on the toggle beats a saved theme still on its way: the owner's
+// latest choice is the one to keep.
+function toggled(theme: Theme) {
+	chosenHere = true;
+	saveTheme(theme);
+}
+
 function saveTheme(theme: Theme) {
 	if (!data.authenticated) return;
 
@@ -47,7 +56,7 @@ $effect(() => {
 
 	getPreferences()
 		.then(({ theme: saved }) => {
-			if (!live) return;
+			if (!live || chosenHere) return;
 
 			const shown = document.documentElement.getAttribute('data-theme');
 			const { adopt, save } = reconcileTheme(
@@ -153,7 +162,7 @@ const section = $derived(
 		</nav>
 	{/if}
 	<div class="topbar-actions ml-auto hidden items-center gap-2 md:flex">
-		<ThemeToggle onchange={saveTheme} />
+		<ThemeToggle onchange={toggled} />
 		{#if data.authenticated}
 			<Button variant="outline" onclick={handleLogout}>Log out</Button>
 		{/if}
@@ -173,7 +182,7 @@ const section = $derived(
 						<Dialog.Title>Account</Dialog.Title>
 					</Dialog.Header>
 					<div class="flex items-center gap-2">
-						<ThemeToggle onchange={saveTheme} />
+						<ThemeToggle onchange={toggled} />
 						<Button
 							variant="outline"
 							class="min-h-11"
@@ -186,7 +195,7 @@ const section = $derived(
 				</Dialog.Content>
 			</Dialog.Root>
 		{:else}
-			<ThemeToggle onchange={saveTheme} />
+			<ThemeToggle onchange={toggled} />
 		{/if}
 	</div>
 </header>
