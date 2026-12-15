@@ -104,6 +104,23 @@ func TestExtendTokenWithZeroTTLIsBadRequest(t *testing.T) {
 	require.Equal(t, http.StatusBadRequest, extend(t, mux, s, "/tokens/"+wt.ID+"/extend", 0).Code)
 }
 
+func TestExtendTokenWithoutTTLIsRejected(t *testing.T) {
+	t.Parallel()
+
+	mux, s := newTestMux(t)
+	wt, _, err := s.CreateWriteToken(t.Context(), "ci", 10*day, "admin")
+	require.NoError(t, err)
+
+	cookie := seedSession(t, s)
+	sess, err := s.GetSession(t.Context(), cookie.Value)
+	require.NoError(t, err)
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, tokenRequest(t, http.MethodPost, "/tokens/"+wt.ID+"/extend", []byte(`{}`), cookie, sess.CSRFToken, true))
+
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+}
+
 func TestExtendTokenNeedsASession(t *testing.T) {
 	t.Parallel()
 

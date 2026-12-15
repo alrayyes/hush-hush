@@ -135,10 +135,6 @@ func Open(path string) (*Store, error) {
 	return &Store{db: db, writeLock: make(chan struct{}, 1)}, nil
 }
 
-// migrateColumns adds every column that's been added to the schema since
-// this service's first release - CREATE TABLE IF NOT EXISTS is a no-op
-// against a database that already has the table, so each one needs its
-// own idempotent path to reach an existing file.
 // migrateSecretIssuedAt adds secret_issued_at, when the current secret was
 // issued, so a token's extension limit (ADR 0043) counts from it. A token
 // that predates the column gets the upgrade time, never its created_at, so
@@ -163,6 +159,10 @@ func migrateSecretIssuedAt(db *sql.DB) error {
 	return nil
 }
 
+// migrateColumns adds every column that's been added to the schema since
+// this service's first release - CREATE TABLE IF NOT EXISTS is a no-op
+// against a database that already has the table, so each one needs its
+// own idempotent path to reach an existing file.
 func migrateColumns(db *sql.DB) error {
 	if err := addColumnIfMissing(db, "audit_log", "ip", "TEXT NOT NULL DEFAULT ''"); err != nil {
 		return err

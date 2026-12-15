@@ -284,6 +284,14 @@ func handleExtend[T any](
 			return
 		}
 
+		// Unlike create and rotate there is no default: extending by a
+		// length nobody chose would be a silent 90 days.
+		if req.TTLSeconds == nil {
+			writeError(w, r, http.StatusBadRequest, "ttl_seconds is required")
+
+			return
+		}
+
 		ttl, status, message := resolveTTL(req.TTLSeconds)
 		if status != 0 {
 			writeError(w, r, status, message)

@@ -72,6 +72,9 @@ func (s *Store) ExtendConsumerToken(ctx context.Context, id string, ttl, maxLife
 func (s *Store) extend(ctx context.Context, table, id string, ttl, maxLife time.Duration) error {
 	now := time.Now().UTC()
 
+	// The read and the UPDATE below aren't one transaction. A rotate in
+	// between leaves a target worked out from the older, earlier limit, so
+	// it can only come out lower than the new limit allows, never higher.
 	target, err := s.extendTarget(ctx, table, id, now, ttl, maxLife)
 	if err != nil {
 		return err
