@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.13.0](https://github.com/alrayyes/hush-hush/compare/v5.12.0...v5.13.0) (2026-12-15)
+
+
+### Features
+
+* **api:** audit a replaced recovery phrase ([#1397](https://github.com/alrayyes/hush-hush/issues/1397)) ([30ab637](https://github.com/alrayyes/hush-hush/commit/30ab637ecd8a26826be756ae5d4ab05f309ad445))
+
 ## [5.12.0](https://github.com/alrayyes/hush-hush/compare/v5.11.0...v5.12.0) (2026-12-15)
 
 
