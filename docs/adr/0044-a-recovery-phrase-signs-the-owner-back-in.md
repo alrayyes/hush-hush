@@ -106,7 +106,7 @@ use, and a notification on replacement and recovery.
 - **Throttling at the proxy.** ADR 30 already decided this. The server has no
   per-address view behind a proxy.
 - **Notification in the app only.** There is no email or phone to notify. The
-  audit log and Settings carry it, and an owner who doesn't look sees nothing.
+  audit log and Settings carry it, and an owner who never looks sees nothing.
   This doesn't meet the rule's letter.
 
 ## Consequences
