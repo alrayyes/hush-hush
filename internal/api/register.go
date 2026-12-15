@@ -20,7 +20,7 @@ import (
 const ceremonyTTL = 5 * time.Minute
 
 // errFreshCheckRequired is what a registration without a recent passkey check
-// is told, so the page knows to ask for a tap rather than sign the owner out.
+// is told.
 const errFreshCheckRequired = "a recent passkey check is needed to add a passkey"
 
 const (
@@ -254,7 +254,7 @@ func persistAndAuthenticate(w http.ResponseWriter, r *http.Request, s objectStor
 
 // registrationIsAuthorized reports whether a registration ceremony may
 // proceed: anonymous when no admin account exists yet, otherwise only with a
-// session from a passkey check in the last couple of minutes. A session alone
+// session from a passkey check in the last few minutes. A session alone
 // isn't enough, or a stolen cookie could plant a passkey that outlives it.
 func registrationIsAuthorized(r *http.Request, s objectStore, user adminUser) bool {
 	return len(user.credentials) == 0 || hasFreshSession(r, s)

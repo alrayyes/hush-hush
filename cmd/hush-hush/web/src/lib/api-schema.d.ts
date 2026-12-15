@@ -408,7 +408,7 @@ export interface paths {
          *     credential-creation options a browser passes to
          *     `navigator.credentials.create()`. Anonymous when no admin account
          *     exists yet (this is how the account is first created). Otherwise it
-         *     needs a session issued by a passkey login in the last two minutes,
+         *     needs a session issued by a passkey login in the last five minutes,
          *     so a session on its own, such as a stolen cookie, can't add a
          *     passkey: sign in again with an existing passkey first.
          */
@@ -435,7 +435,7 @@ export interface paths {
          *     creates the account; every later call adds another credential to
          *     it. A caller without a valid session gets a new one; a signed-in
          *     caller keeps theirs. Adding to an existing account needs a session
-         *     issued by a passkey login in the last two minutes, and a caller
+         *     issued by a passkey login in the last five minutes, and a caller
          *     without one gets a 401 and nothing is stored. The escrowed
          *     identity is written once: a request that sends a different one is
          *     refused whole.

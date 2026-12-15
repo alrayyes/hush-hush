@@ -174,7 +174,7 @@ takes one passkey prompt, in this order:
 
 The operation writes `recovery_phrase_replaced` to the audit log.
 
-Adding a passkey needs a passkey login in the last two minutes, not just a
+Adding a passkey needs a passkey login in the last five minutes, not just a
 session. A stolen session therefore can't register one first and then pass the
 assertion: the server answers 401 to `/auth/register/begin` and `/finish`
 until the owner taps an existing passkey. The first-ever registration, with
