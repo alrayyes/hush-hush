@@ -208,8 +208,12 @@ and set a new one while signed in.
 
 Every new install starts here. `/auth/register/finish` accepts and stores
 `recovery_verifier` on the first registration. The blob and verifier are
-required together: a registration with only one of them is refused, and one with
-neither signs nothing and needs no `register-escrow-v1` signature. The server
+required together: a verifier without a blob, or a verifier and signature
+without each other, is refused, and one with neither signs nothing and needs no
+`register-escrow-v1` signature. A blob with no verifier is still accepted while
+clients from before the verifier exist; it stores no verifier and no date, so
+Settings shows "Not set up". The server may refuse it once the web client sends
+both. The server
 sets `recovery_created_at` itself and never reads it from the client. The
 registration challenge is the one in the consumed ceremony session, not a new
 field. The new verifier signs `register-escrow-v1 || registration challenge ||

@@ -314,7 +314,15 @@ func migrateUserColumns(db *sql.DB) error {
 		return err
 	}
 
-	return nil
+	// recovery_verifier: the base64 Ed25519 public key derived from the
+	// recovery phrase, which the server checks recovery signatures against
+	// (ADR 44). recovery_created_at is when that phrase was made, set by the
+	// server. Both are NULL for a phrase made before the verifier existed.
+	if err := addColumnIfMissing(db, "users", "recovery_verifier", "TEXT"); err != nil {
+		return err
+	}
+
+	return addColumnIfMissing(db, "users", "recovery_created_at", "TEXT")
 }
 
 // addObjectsSlugColumn adds objects.slug (the caller-facing identifier

@@ -1358,6 +1358,24 @@ export interface components {
              *     this already-wrapped copy.
              */
             recovery_wrapped_identity?: string;
+            /**
+             * @description The base64 Ed25519 public key the browser derived from the
+             *     recovery phrase. The server stores it to check later recovery
+             *     signatures, and never sees the phrase or its private half. Sent
+             *     with `recovery_signature` and `recovery_wrapped_identity`, on the
+             *     account's first-ever registration only.
+             */
+            recovery_verifier?: string;
+            /**
+             * @description The base64 signature the verifier makes over this registration:
+             *     the label `register-escrow-v1`, the registration challenge, and a
+             *     hash of `public_key`, `recovery_wrapped_identity` and
+             *     `recovery_verifier`, each length-prefixed. A request with one of
+             *     `recovery_verifier` and `recovery_signature` but not the other,
+             *     or a signature that doesn't check, is refused with a 400 and
+             *     stores nothing.
+             */
+            recovery_signature?: string;
         };
         /**
          * @description A WebAuthn `PublicKeyCredentialRequestOptions` object, passed
