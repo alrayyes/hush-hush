@@ -1,5 +1,14 @@
 # Changelog
 
+## [5.5.0](https://github.com/alrayyes/hush-hush/compare/v5.4.0...v5.5.0) (2026-12-15)
+
+
+### Features
+
+* audit token actions ([#1365](https://github.com/alrayyes/hush-hush/issues/1365)) ([de762b9](https://github.com/alrayyes/hush-hush/commit/de762b9d668126091b142359a413685d692a0d80))
+* **cli:** add token purge ([#1364](https://github.com/alrayyes/hush-hush/issues/1364)) ([ab9453c](https://github.com/alrayyes/hush-hush/commit/ab9453cfc7b4e0c1df29933fcfb2ec9c5fcdf3fd)), closes [#1350](https://github.com/alrayyes/hush-hush/issues/1350)
+* **web:** show the changelog as a list grouped by day ([#1367](https://github.com/alrayyes/hush-hush/issues/1367)) ([68c009c](https://github.com/alrayyes/hush-hush/commit/68c009c6e1b740ee455722b6f02b322d5ee02781))
+
 ## [5.4.0](https://github.com/alrayyes/hush-hush/compare/v5.3.0...v5.4.0) (2026-12-15)
 
 
