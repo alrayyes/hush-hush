@@ -282,9 +282,10 @@ func serve() error {
 func newTokenCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "token",
-		Short: "Issue, list, rotate, and revoke write-path tokens",
+		Short: "Issue, list, extend, rotate, and revoke write-path tokens",
 	}
 
+	cmd.AddCommand(newTokenExtendCmd())
 	cmd.AddCommand(newTokenIssueCmd())
 	cmd.AddCommand(newTokenListCmd())
 	cmd.AddCommand(newTokenRevokeCmd())
@@ -427,6 +428,46 @@ func newTokenRotateCmd() *cobra.Command {
 	}
 
 	cmd.Flags().DurationVar(&ttl, "ttl", 90*24*time.Hour, "how long the rotated token stays valid")
+
+	return cmd
+}
+
+// newTokenExtendCmd moves a bearer token's expiry to --ttl from now, keeping
+// its secret (alrayyes/hush-hush#1355). The store stops it at the token's
+// limit; consumer tokens are extended from the web UI only.
+func newTokenExtendCmd() *cobra.Command {
+	var ttl time.Duration
+
+	cmd := &cobra.Command{
+		Use:   "extend <id>",
+		Short: "Move a token's expiry to --ttl from now, keeping its secret",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			s, err := openStoreForTokenCmd()
+			if err != nil {
+				return err
+			}
+			defer func() { _ = s.Close() }()
+
+			wt, err := s.ExtendWriteToken(cmd.Context(), args[0], ttl, hushhush.MaxTokenTTL)
+			if err != nil {
+				if errors.Is(err, store.ErrTokenNotExtendable) {
+					return fmt.Errorf("extend token: %w (revoked, expired, or --ttl isn't later than the current expiry)", err)
+				}
+
+				return fmt.Errorf("extend token: %w", err)
+			}
+
+			if _, err := fmt.Fprintf(cmd.OutOrStdout(), "id:         %s\nexpires_at: %s\n",
+				wt.ID, wt.ExpiresAt); err != nil {
+				return fmt.Errorf("write extended token: %w", err)
+			}
+
+			return nil
+		},
+	}
+
+	cmd.Flags().DurationVar(&ttl, "ttl", hushhush.DefaultTokenTTL, "how long from now the token stays valid, at most "+hushhush.MaxTokenTTL.String())
 
 	return cmd
 }
