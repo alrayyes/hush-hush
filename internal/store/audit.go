@@ -9,17 +9,25 @@ import (
 	"time"
 )
 
-// AuditAction is one of the four actions the audit log records. Matches
-// components.schemas.AuditLogEntry's action enum in api/openapi.yaml.
+// AuditAction is one of the actions the audit log records: four about
+// objects and five about tokens. Matches components.schemas.AuditLogEntry's
+// action enum in api/openapi.yaml.
 type AuditAction string
 
-// The four actions the audit log records - matches
-// components.schemas.AuditLogEntry's action enum in api/openapi.yaml.
+// The actions the audit log records - matches
+// components.schemas.AuditLogEntry's action enum in api/openapi.yaml. A
+// token action's object id is the token's id, never its secret.
 const (
 	AuditActionCreate AuditAction = "create"
 	AuditActionRead   AuditAction = "read"
 	AuditActionUpdate AuditAction = "update"
 	AuditActionDelete AuditAction = "delete"
+
+	AuditActionTokenCreate AuditAction = "token_create"
+	AuditActionTokenRotate AuditAction = "token_rotate"
+	AuditActionTokenExtend AuditAction = "token_extend"
+	AuditActionTokenRevoke AuditAction = "token_revoke"
+	AuditActionTokenPurge  AuditAction = "token_purge"
 )
 
 // AuditOption sets an optional field on an audit entry.
