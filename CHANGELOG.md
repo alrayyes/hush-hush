@@ -1,5 +1,19 @@
 # Changelog
 
+## [5.10.0](https://github.com/alrayyes/hush-hush/compare/v5.9.0...v5.10.0) (2026-12-15)
+
+
+### Features
+
+* **api:** replace the recovery phrase with a fresh passkey check ([#1387](https://github.com/alrayyes/hush-hush/issues/1387)) ([7c90440](https://github.com/alrayyes/hush-hush/commit/7c904409b10d0f8605bfda42ca4b2d09cedf98eb))
+* **web:** replace the recovery phrase from settings ([#1390](https://github.com/alrayyes/hush-hush/issues/1390)) ([67e7a2a](https://github.com/alrayyes/hush-hush/commit/67e7a2a246fb5cf1603f955285fd4d70bbc7feca)), closes [#1344](https://github.com/alrayyes/hush-hush/issues/1344)
+* **web:** sign the first registration with a key derived from the recovery phrase ([#1388](https://github.com/alrayyes/hush-hush/issues/1388)) ([d2aeddf](https://github.com/alrayyes/hush-hush/commit/d2aeddf206f7640409eb0d00909a9798d2616929)), closes [#1344](https://github.com/alrayyes/hush-hush/issues/1344)
+
+
+### Bug Fixes
+
+* **web:** hold the first recovery phrase dialog until it is marked saved ([#1391](https://github.com/alrayyes/hush-hush/issues/1391)) ([3738f34](https://github.com/alrayyes/hush-hush/commit/3738f34b9175fa2387acd80aefb231b3b407231b))
+
 ## [5.9.0](https://github.com/alrayyes/hush-hush/compare/v5.8.1...v5.9.0) (2026-12-15)
 
 
