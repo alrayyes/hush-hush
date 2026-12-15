@@ -154,17 +154,17 @@ takes one passkey prompt, in this order:
 1. The browser makes the new phrase and its verifier. The blob can't exist
    yet: it wraps the identity, which step 3 opens.
 2. `POST /auth/recovery-phrase/begin` takes the new verifier. It stores the
-   nonce, the verifier and the session id in one row, and `PUT` later reads the
-   verifier from that row, so the client re-sends nothing the server holds.
-   The row is single-use, scoped to that session and tagged for this purpose,
-   so a captured login assertion can't be reused. The WebAuthn challenge is
-   `H(label || nonce || new verifier)` with label `phrase-replace-challenge-v1`
-   and length-prefixed fields. The challenge lives 30 minutes, for the same
-   reason as the ceremony row, and expiry changes nothing.
+   nonce, the verifier and the session id in one ceremony row of kind
+   `phrase-replace`, and `PUT` later reads the verifier from that row, so the
+   client re-sends nothing the server holds. The row is single-use and scoped
+   to that session, so a captured login assertion can't be reused. The WebAuthn
+   challenge is `SHA-256(lp(label) || lp(nonce) || lp(new verifier))` with
+   label `phrase-replace-challenge-v1` and `lp` a 4-byte big-endian length
+   prefix. The assertion requires user verification. The row lives 30 minutes,
+   so there's time to write the phrase down, and expiry changes nothing.
 3. One assertion proves presence and, through the PRF extension, opens the
-   identity the new blob wraps. The server asks for the PRF extension, since
-   its WebAuthn library rejects output nobody requested. The browser strips
-   the PRF result from the assertion before it sends it. The browser then
+   identity the new blob wraps. The browser strips the PRF result from the
+   assertion before it sends it, so the server never asks for the extension. The browser then
    wraps the identity into the new blob. An account with no identity yet
    follows the section below: the browser makes the identity here, then wraps
    it.
@@ -172,7 +172,10 @@ takes one passkey prompt, in this order:
    wrapped_identity, blob)`, with absent fields included as zero-length. This
    proves the client holds the key and binds the blob to this change.
 
-The operation writes `recovery_phrase_replaced` to the audit log.
+The operation changes the blob, verifier and `recovery_created_at` in one
+write. The first version of it doesn't write an audit entry or accept an
+account with no identity yet: the audit log is per object, so an entry for the
+account needs its own design, and an account with no identity answers 409.
 
 Adding a passkey needs a passkey login in the last five minutes, not just a
 session. A stolen session therefore can't register one first and then pass the

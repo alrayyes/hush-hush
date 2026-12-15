@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/alrayyes/hush-hush/internal/store"
+	"github.com/go-webauthn/webauthn/webauthn"
 )
 
 // MuxOption sets an optional NewMux setting.
@@ -83,6 +84,8 @@ type objectStore interface {
 
 	CurrentUserID(ctx context.Context) (string, error)
 	CurrentUserPublicKey(ctx context.Context) (string, error)
+	CurrentUserRecoveryCreatedAt(ctx context.Context) (string, error)
+	ReplaceRecoveryPhrase(ctx context.Context, blob, verifier, createdAt string) error
 	CurrentUserTheme(ctx context.Context) (string, error)
 	SetCurrentUserTheme(ctx context.Context, theme string) error
 
@@ -164,9 +167,8 @@ func NewMux(s objectStore, publicURL string, webBuild fs.FS, version string, opt
 	mux.HandleFunc("POST /auth/register/finish", handleFinishRegistration(s, wa))
 	mux.HandleFunc("POST /auth/login/begin", handleBeginLogin(s, wa))
 	mux.HandleFunc("POST /auth/login/finish", handleFinishLogin(s, wa))
+	registerOwnerAuthRoutes(mux, s, wa)
 	mux.HandleFunc("POST /auth/logout", requireSession(s, requireCSRF(handleLogout(s))))
-	mux.HandleFunc("GET /auth/status", handleAuthStatus(s))
-	mux.HandleFunc("GET /auth/identity", requireWriteAccess(s, false, handleAuthIdentity(s)))
 
 	mux.HandleFunc("GET /preferences", requireSession(s, handleGetPreferences(s)))
 	mux.HandleFunc("PUT /preferences", requireSession(s, requireCSRF(handlePutPreferences(s))))
@@ -473,4 +475,13 @@ func readinessFor(o muxOptions, s readinessChecker) *Readiness {
 	}
 
 	return NewReadiness(s)
+}
+
+// registerOwnerAuthRoutes wires the status and identity reads and the two calls
+// that replace the recovery phrase.
+func registerOwnerAuthRoutes(mux limitedMux, s objectStore, wa *webauthn.WebAuthn) {
+	mux.HandleFunc("POST /auth/recovery-phrase/begin", requireSession(s, requireCSRF(handleBeginPhraseReplace(s, wa))))
+	mux.HandleFunc("PUT /auth/recovery-phrase", requireSession(s, requireCSRF(handleReplacePhrase(s, wa))))
+	mux.HandleFunc("GET /auth/status", handleAuthStatus(s))
+	mux.HandleFunc("GET /auth/identity", requireWriteAccess(s, false, handleAuthIdentity(s)))
 }
