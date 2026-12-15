@@ -126,6 +126,7 @@ var pageRoutes = []string{
 	"/disclaimer",
 	"/license",
 	"/login",
+	"/login/recover",
 	"/privacy",
 	"/secrets/{slug}",
 	"/settings",
