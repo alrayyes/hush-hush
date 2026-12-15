@@ -1212,10 +1212,11 @@ export interface components {
             /**
              * @description The kind of verified credential that authenticated this call -
              *     absent for an unauthenticated read. Unlike caller, this is
-             *     never self-reported.
+             *     never self-reported. `cli` is a `hush-hush token` command run on
+             *     the server's own host, which no credential names.
              * @enum {string}
              */
-            actor_type?: "token" | "session" | "consumer_token";
+            actor_type?: "token" | "session" | "consumer_token" | "cli";
             /**
              * @description The specific token id or admin account this call was
              *     authenticated as - absent for an unauthenticated read.

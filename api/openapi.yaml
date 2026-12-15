@@ -2536,11 +2536,12 @@ components:
           maxLength: 45
         actor_type:
           type: string
-          enum: [token, session, consumer_token]
+          enum: [token, session, consumer_token, cli]
           description: |
             The kind of verified credential that authenticated this call -
             absent for an unauthenticated read. Unlike caller, this is
-            never self-reported.
+            never self-reported. `cli` is a `hush-hush token` command run on
+            the server's own host, which no credential names.
         actor_id:
           type: string
           description: |

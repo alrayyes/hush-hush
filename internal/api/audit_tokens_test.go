@@ -205,3 +205,14 @@ func TestMCPConsumerTokenToolsAreAudited(t *testing.T) {
 	require.ElementsMatch(t, []string{"token_create", "token_rotate", "token_revoke", "token_purge"}, actionsOf(got))
 	require.Equal(t, "token", got[0].ActorType, "an MCP call by a write token is attributed to that token")
 }
+
+func TestAnAuditRowWrittenByTheCLIIsServed(t *testing.T) {
+	t.Parallel()
+
+	f := newTokenAuditFixture(t)
+	require.NoError(t, f.s.RecordAuditLog(t.Context(), "tok-1", store.AuditActionTokenCreate, "", "", "cli", ""))
+
+	got := f.entries(t, "tok-1")
+	require.Len(t, got, 1)
+	require.Equal(t, "cli", got[0].ActorType)
+}
