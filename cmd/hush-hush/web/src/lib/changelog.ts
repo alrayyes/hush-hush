@@ -118,5 +118,10 @@ export function imageTag(version: string): string {
 // and a few others shipped without assets, and a direct link would 404.
 // The tag, unlike the image version, does carry the `v`.
 export function releaseUrl(version: string): string {
-	return `https://github.com/alrayyes/Hush-Hush/releases/tag/v${version}`;
+	return `${releasesUrl()}/tag/v${version}`;
+}
+
+// Every release on GitHub, for a reader who wants more than the page shows.
+export function releasesUrl(): string {
+	return 'https://github.com/alrayyes/Hush-Hush/releases';
 }
