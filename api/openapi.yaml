@@ -2820,6 +2820,7 @@ components:
         recovery_created_at:
           type: string
           format: date-time
+          maxLength: 40
           description: |
             When the current recovery phrase was made. Absent for a phrase made
             before the server kept the date.
