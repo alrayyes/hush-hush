@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	// Registers the "sqlite" driver with database/sql; nothing here calls
 	// it by name.
@@ -183,6 +184,22 @@ func migrateColumns(db *sql.DB) error {
 	// (openspec/changes/tokens-last-used-at/proposal.md).
 	if err := addColumnIfMissing(db, "write_tokens", "last_used_at", "TEXT"); err != nil {
 		return err
+	}
+
+	// secret_issued_at: when the current secret was issued, so a token's
+	// extension limit (ADR 0043) counts from it. A token that predates the
+	// column gets the upgrade time, never its created_at, so an old token
+	// isn't born already past its limit. Only NULLs are filled, so a
+	// second start changes nothing.
+	for _, table := range []string{"write_tokens", "consumer_tokens"} {
+		if err := addColumnIfMissing(db, table, "secret_issued_at", "TEXT"); err != nil {
+			return err
+		}
+
+		if _, err := db.Exec(`UPDATE `+table+` SET secret_issued_at = ? WHERE secret_issued_at IS NULL`,
+			time.Now().UTC().Format(time.RFC3339)); err != nil {
+			return fmt.Errorf("backfill %s.secret_issued_at: %w", table, err)
+		}
 	}
 
 	// backup_eligible: the WebAuthn BE flag captured at registration -

@@ -111,7 +111,8 @@ CREATE TABLE IF NOT EXISTS write_tokens (
     created_at TEXT NOT NULL,
     expires_at TEXT NOT NULL,
     owner TEXT,
-    revoked_at TEXT
+    revoked_at TEXT,
+    secret_issued_at TEXT
 );
 
 -- Scopes a read to one consumer: GET /objects/{slug} accepts this
@@ -131,7 +132,8 @@ CREATE TABLE IF NOT EXISTS consumer_tokens (
     created_at TEXT NOT NULL,
     expires_at TEXT NOT NULL,
     revoked_at TEXT,
-    last_used_at TEXT
+    last_used_at TEXT,
+    secret_issued_at TEXT
 );
 
 -- Each account is a real row here now, keyed by an id generated the same
