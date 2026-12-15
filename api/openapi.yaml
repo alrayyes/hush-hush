@@ -2651,6 +2651,7 @@ components:
         theme:
           type: [string, "null"]
           enum: [light, dark, null]
+          x-go-type: "*string"
           description: |
             The saved colour theme, null until one is chosen. A PUT must
             send `light` or `dark`.
