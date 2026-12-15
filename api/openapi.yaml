@@ -1254,6 +1254,71 @@ paths:
                 $ref: "#/components/schemas/Error"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
+  /auth/recover/begin:
+    post:
+      operationId: beginRecovery
+      x-cli-excluded: "Web-only: it signs in with a recovery phrase typed into the browser, which also makes the new passkey."
+      x-mcp-excluded: "Signs the owner in from a browser with no session, and a bearer-token MCP call has no use for it."
+      summary: Start signing in with the recovery phrase
+      description: |
+        Keeps nothing and reads no account data, so it answers the same way
+        whether or not an owner exists. It returns a signed `id` that is good
+        for 2 minutes and a `challenge` derived from it. The browser signs
+        `lp("recover-prove-v1") || lp(id) || lp(challenge)` with the key made
+        from the recovery phrase, where `lp` is a 4-byte big-endian length
+        prefix, and sends that to `/auth/recover/prove`.
+      tags: [auth]
+      security: []
+      responses:
+        "200":
+          description: The signed id and its challenge.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoverBeginResponse"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /auth/recover/prove:
+    post:
+      operationId: proveRecovery
+      x-cli-excluded: "Web-only: it signs in with a recovery phrase typed into the browser, which also makes the new passkey."
+      x-mcp-excluded: "Signs the owner in from a browser with no session, and a bearer-token MCP call has no use for it."
+      summary: Prove the recovery phrase and get options for a new passkey
+      description: |
+        Checks that the id is genuine, unexpired and unused, and that the
+        signature verifies against the stored recovery verifier. On success it
+        keeps a recovery ceremony for 30 minutes and returns the options for
+        creating a new passkey, a ceremony id and the identity wrapped under
+        the old phrase. The ceremony's own secret travels only in a `Secure`,
+        `HttpOnly`, `SameSite=Strict` cookie scoped to `/auth/recover/complete`.
+        Every failure, including an account with no verifier, answers one
+        identical 401, so the call doesn't tell a stranger which part was
+        wrong. There is no lockout counter; the proxy in front limits the rate.
+      tags: [auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecoverProveRequest"
+      responses:
+        "200":
+          description: The ceremony, with the options for a new passkey.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoverProveResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
   /auth/logout:
     post:
       operationId: logout
@@ -2768,6 +2833,46 @@ components:
             session - still a 200, so a client can ask without being
             answered with a 401.
 
+    RecoverBeginResponse:
+      type: object
+      required: [id, challenge]
+      properties:
+        id:
+          type: string
+          description: Base64 of the expiry, a random nonce and a MAC over both.
+          maxLength: 128
+        challenge:
+          type: string
+          description: Base64 of the HMAC of the id the verifier signs over.
+          maxLength: 64
+    RecoverProveRequest:
+      type: object
+      required: [id, signature]
+      properties:
+        id:
+          type: string
+          description: The id `/auth/recover/begin` returned.
+          maxLength: 128
+        signature:
+          type: string
+          description: Base64 Ed25519 signature over `recover-prove-v1`, the id and the challenge.
+          maxLength: 128
+    RecoverProveResponse:
+      type: object
+      required: [ceremony_id, options, recovery_wrapped_identity]
+      properties:
+        ceremony_id:
+          type: string
+          description: Public id of the ceremony the complete call signs over.
+          maxLength: 64
+        options:
+          type: object
+          additionalProperties: true
+          description: WebAuthn creation options for `navigator.credentials.create`.
+        recovery_wrapped_identity:
+          type: string
+          description: The identity wrapped under the old recovery phrase.
+          maxLength: 4096
     PhraseReplaceBeginRequest:
       type: object
       required: [recovery_verifier]

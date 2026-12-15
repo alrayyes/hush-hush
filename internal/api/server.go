@@ -21,6 +21,7 @@ type MuxOption func(*muxOptions)
 type muxOptions struct {
 	instanceLabel string
 	readiness     *Readiness
+	now           func() time.Time
 }
 
 // WithInstanceLabel sets the operator's short label for this instance,
@@ -86,6 +87,8 @@ type objectStore interface {
 	CurrentUserPublicKey(ctx context.Context) (string, error)
 	CurrentUserRecoveryCreatedAt(ctx context.Context) (string, error)
 	ReplaceRecoveryPhrase(ctx context.Context, blob, verifier, createdAt string) error
+	CurrentUserRecovery(ctx context.Context) (verifier, wrapped string, err error)
+	SaveRecoveryCeremony(ctx context.Context, c store.RecoveryCeremony) error
 	CurrentUserTheme(ctx context.Context) (string, error)
 	SetCurrentUserTheme(ctx context.Context, theme string) error
 
@@ -168,6 +171,7 @@ func NewMux(s objectStore, publicURL string, webBuild fs.FS, version string, opt
 	mux.HandleFunc("POST /auth/login/begin", handleBeginLogin(s, wa))
 	mux.HandleFunc("POST /auth/login/finish", handleFinishLogin(s, wa))
 	registerOwnerAuthRoutes(mux, s, wa)
+	registerRecoverRoutes(mux, s, wa, o.now)
 	mux.HandleFunc("POST /auth/logout", requireSession(s, requireCSRF(handleLogout(s))))
 
 	mux.HandleFunc("GET /preferences", requireSession(s, handleGetPreferences(s)))
@@ -475,6 +479,22 @@ func readinessFor(o muxOptions, s readinessChecker) *Readiness {
 	}
 
 	return NewReadiness(s)
+}
+
+// registerRecoverRoutes wires the calls that sign the owner in with the
+// recovery phrase. They need no session: the phrase is the credential.
+func registerRecoverRoutes(mux limitedMux, s objectStore, wa *webauthn.WebAuthn, now func() time.Time) {
+	if now == nil {
+		now = time.Now
+	}
+
+	ids, err := newRecoveryIDs(now)
+	if err != nil {
+		panic(err) // no randomness at start-up means nothing here can be trusted
+	}
+
+	mux.HandleFunc("POST /auth/recover/begin", handleBeginRecover(ids))
+	mux.HandleFunc("POST /auth/recover/prove", handleProveRecover(s, wa, ids))
 }
 
 // registerOwnerAuthRoutes wires the status and identity reads and the two calls
