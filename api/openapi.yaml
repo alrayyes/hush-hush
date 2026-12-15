@@ -1794,7 +1794,7 @@ paths:
   /consumer-tokens/{id}/extend:
     post:
       operationId: extendConsumerToken
-      x-cli-excluded: "Consumer tokens are managed from the web UI and MCP; the server command covers write tokens."
+      x-cli-excluded: "Web UI only: extending a consumer token's lifetime is the owner's decision, made in a session; the server command covers write tokens."
       x-mcp-excluded: "Extending a token's lifetime is the owner's decision, made in a session: a bearer token must not be able to keep itself alive."
       summary: Extend a consumer read token
       description: |
