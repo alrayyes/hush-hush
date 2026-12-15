@@ -214,6 +214,12 @@ committed. Change the spec, then run `bun run generate:api` in
 hook run `bun run generate:api:check`, which fails on a stale file without
 writing it. A spec change that breaks a call site then fails `bun run check`.
 
+A token, passkey, preference or session operation also needs a `hush-hush
+token` command, or `x-cli-excluded: "<reason>"` on it in the spec, next to
+the MCP rule (`x-mcp-excluded`). `cmd/hush-hush/cli_parity_test.go` fails on
+an operation with neither and names it. Say why a command is missing, since a
+client may lack a capability on purpose.
+
 ## Contract tests
 
 `internal/api` carries the provider side of a [Pact](https://pact.io)

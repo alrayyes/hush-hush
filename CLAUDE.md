@@ -73,6 +73,13 @@ Full list and what each one does: [CONTRIBUTING.md](CONTRIBUTING.md).
   operation to it in `mcpOperationTool`. The extension covers the `/mcp`
   endpoint only: WebMCP tools run as the signed-in session, so they keep their
   own list.
+- **A new token, passkey, preference or session operation needs a
+  `hush-hush token` command in the same pull request, or the spec's
+  `x-cli-excluded: "<reason>"` on it.** `cmd/hush-hush/cli_parity_test.go`
+  reads the spec and fails on one with neither, naming it. Add the command,
+  then map the operation in `cliTokenCommand`. Objects, consumers, the audit
+  log, health and `/mcp` aren't checked: the object client is
+  `hush-hush-cli`.
 - **Dependabot raises the dependency pull requests here**, not Renovate -
   GitHub-primary repos use GitHub-native Dependabot
   (`.github/dependabot.yml`); Renovate is the answer on a Forgejo instance
