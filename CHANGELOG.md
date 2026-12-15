@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.14.0](https://github.com/alrayyes/hush-hush/compare/v5.13.0...v5.14.0) (2026-12-15)
+
+
+### Features
+
+* **api:** let an account with no identity set one up through the phrase replace ([#1401](https://github.com/alrayyes/hush-hush/issues/1401)) ([33dd861](https://github.com/alrayyes/hush-hush/commit/33dd861e6d27a86259f3141d7b805260ff1aed41))
+
 ## [5.13.0](https://github.com/alrayyes/hush-hush/compare/v5.12.0...v5.13.0) (2026-12-15)
 
 
