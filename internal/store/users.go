@@ -126,3 +126,41 @@ func (s *Store) SetUserEscrow(ctx context.Context, id, publicKey, recoveryWrappe
 
 	return nil
 }
+
+// ErrNoEscrowedIdentity is what ReplaceRecoveryPhrase returns for an account
+// that has no escrowed identity yet: there is nothing for a new phrase to wrap.
+var ErrNoEscrowedIdentity = errors.New("no escrowed identity to replace a recovery phrase for")
+
+// ReplaceRecoveryPhrase swaps the recovery blob, its verifier and the time it
+// was made, together, so a blob never sits beside another phrase's verifier.
+func (s *Store) ReplaceRecoveryPhrase(ctx context.Context, blob, verifier, createdAt string) error {
+	res, err := s.execWrite(ctx,
+		`UPDATE users SET recovery_wrapped_identity = ?, recovery_verifier = ?, recovery_created_at = ?
+		WHERE public_key IS NOT NULL`, blob, verifier, createdAt)
+	if err != nil {
+		return fmt.Errorf("replace recovery phrase: %w", err)
+	}
+
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("replace recovery phrase: %w", err)
+	}
+
+	if n == 0 {
+		return ErrNoEscrowedIdentity
+	}
+
+	return nil
+}
+
+// CurrentUserRecoveryCreatedAt returns when the owner's recovery phrase was
+// made, empty for a phrase made before verifiers existed or no phrase at all.
+func (s *Store) CurrentUserRecoveryCreatedAt(ctx context.Context) (string, error) {
+	var createdAt sql.NullString
+
+	if err := s.db.QueryRowContext(ctx, `SELECT recovery_created_at FROM users LIMIT 1`).Scan(&createdAt); err != nil {
+		return "", fmt.Errorf("select recovery created at: %w", err)
+	}
+
+	return createdAt.String, nil
+}

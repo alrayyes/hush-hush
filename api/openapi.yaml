@@ -1167,6 +1167,93 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
+  /auth/recovery-phrase/begin:
+    post:
+      operationId: beginRecoveryPhraseReplacement
+      x-cli-excluded: "Web-only: the new phrase is made in the browser, which holds the passkey's PRF secret."
+      x-mcp-excluded: "Needs a signed-in browser session, its CSRF token and a passkey touch, and a bearer-token MCP call has none of them."
+      summary: Start replacing the recovery phrase
+      description: |
+        Keeps the verifier of a new recovery phrase with a fresh nonce for
+        30 minutes and asks the passkey for an assertion that requires user
+        verification. The challenge is
+        `SHA-256(lp("phrase-replace-challenge-v1") || lp(nonce) || lp(verifier))`,
+        where `lp` is a 4-byte big-endian length prefix, so the assertion
+        covers this nonce and verifier. The ceremony cookie it sets is
+        single use and belongs to the session that asked.
+      tags: [auth]
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/csrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PhraseReplaceBeginRequest"
+      responses:
+        "200":
+          description: The nonce and the passkey assertion options.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PhraseReplaceBeginResponse"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: The account has no escrowed identity for a phrase to wrap.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /auth/recovery-phrase:
+    put:
+      operationId: replaceRecoveryPhrase
+      x-cli-excluded: "Web-only: the new phrase is made in the browser, which holds the passkey's PRF secret."
+      x-mcp-excluded: "Needs a signed-in browser session, its CSRF token and a passkey touch, and a bearer-token MCP call has none of them."
+      summary: Replace the recovery phrase
+      description: |
+        Finishes a replacement. Nothing is stored unless the passkey's
+        user-verified assertion is valid, the ceremony belongs to this session
+        and the new verifier's signature checks. The signature is over
+        `lp("phrase-replace-v1") || lp(nonce) || lp(SHA-256(lp("") || lp("") || lp(blob)))`.
+        The blob, verifier and creation date change in one write, and the old
+        phrase stops working at that moment.
+      tags: [auth]
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/csrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PhraseReplaceRequest"
+      responses:
+        "204":
+          description: The new phrase replaced the old one.
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: The account has no escrowed identity for a phrase to wrap.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
   /auth/logout:
     post:
       operationId: logout
@@ -2681,6 +2768,42 @@ components:
             session - still a 200, so a client can ask without being
             answered with a 401.
 
+    PhraseReplaceBeginRequest:
+      type: object
+      required: [recovery_verifier]
+      properties:
+        recovery_verifier:
+          type: string
+          description: Base64 of the new phrase's 32-byte Ed25519 verifier key.
+          maxLength: 64
+    PhraseReplaceBeginResponse:
+      type: object
+      required: [nonce, options]
+      properties:
+        nonce:
+          type: string
+          description: Base64 of the 16-byte nonce the new verifier signs over.
+          maxLength: 64
+        options:
+          type: object
+          additionalProperties: true
+          description: WebAuthn assertion options for `navigator.credentials.get`.
+    PhraseReplaceRequest:
+      type: object
+      required: [credential, recovery_wrapped_identity, recovery_signature]
+      properties:
+        credential:
+          type: object
+          additionalProperties: true
+          description: The passkey's assertion response.
+        recovery_wrapped_identity:
+          type: string
+          description: The identity wrapped under the new phrase.
+          maxLength: 4096
+        recovery_signature:
+          type: string
+          description: Base64 Ed25519 signature by the new verifier.
+          maxLength: 128
     OwnerIdentity:
       type: object
       properties:
@@ -2694,6 +2817,13 @@ components:
             - age1qyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqssgxdaz2
 
           maxLength: 512
+        recovery_created_at:
+          type: string
+          format: date-time
+          maxLength: 40
+          description: |
+            When the current recovery phrase was made. Absent for a phrase made
+            before the server kept the date.
     RegistrationOptions:
       type: object
       description: |

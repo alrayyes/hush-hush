@@ -44,6 +44,9 @@ type OwnerIdentity struct {
 	// additional sealing recipient when the create/edit dialog's
 	// owner-recipient checkbox is checked.
 	PublicKey string `json:"public_key,omitempty"`
+	// RecoveryCreatedAt is when the current recovery phrase was made (RFC 3339),
+	// absent for a phrase made before the server kept the date.
+	RecoveryCreatedAt string `json:"recovery_created_at,omitempty"`
 }
 
 // handleAuthIdentity reports the owner's escrowed identity public key. It
@@ -65,6 +68,13 @@ func handleAuthIdentity(s objectStore) http.HandlerFunc {
 			return
 		}
 
-		writeJSON(w, http.StatusOK, OwnerIdentity{PublicKey: publicKey})
+		createdAt, err := s.CurrentUserRecoveryCreatedAt(r.Context())
+		if err != nil {
+			writeInternalError(w, r, err)
+
+			return
+		}
+
+		writeJSON(w, http.StatusOK, OwnerIdentity{PublicKey: publicKey, RecoveryCreatedAt: createdAt})
 	}
 }
