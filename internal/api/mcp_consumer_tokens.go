@@ -19,11 +19,11 @@ var (
 // which /consumer-tokens serves over HTTP. That route takes a write token or a
 // session, as /mcp does, so a tool widens no access: a consumer token reads
 // less than the write token that mints it.
-func addMCPConsumerTokenTools(srv *mcp.Server, s objectStore) {
+func addMCPConsumerTokenTools(srv *mcp.Server, s objectStore, who auditWho) {
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "create_consumer_token",
 		Description: "Issue a read token scoped to one consumer. The raw value is in this result and never again: store it now. ttl_seconds defaults to 90 days and is at most 365 days.",
-	}, mcpCreateConsumerToken(s))
+	}, mcpCreateConsumerToken(s, who))
 
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "list_consumer_tokens",
@@ -33,17 +33,17 @@ func addMCPConsumerTokenTools(srv *mcp.Server, s objectStore) {
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "rotate_consumer_token",
 		Description: "Replace a consumer token's secret and expiry. The new raw value is in this result and never again. Fails for an unknown, revoked or expired token.",
-	}, mcpRotateConsumerToken(s))
+	}, mcpRotateConsumerToken(s, who))
 
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "revoke_consumer_token",
 		Description: "Invalidate a consumer token now. Revoking one that is already revoked, expired or unknown is not an error.",
-	}, mcpRevokeConsumerToken(s))
+	}, mcpRevokeConsumerToken(s, who))
 
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "purge_consumer_token",
 		Description: "Permanently remove a consumer token that is already revoked or expired. Fails for an active one.",
-	}, mcpPurgeConsumerToken(s))
+	}, mcpPurgeConsumerToken(s, who))
 }
 
 // mcpCreateConsumerTokenInput is the "create_consumer_token" tool's input -
@@ -56,7 +56,7 @@ type mcpCreateConsumerTokenInput struct {
 
 // mcpCreateConsumerToken is the "create_consumer_token" tool's handler - the
 // same issue handleCreateConsumerToken (tokens.go) performs over HTTP.
-func mcpCreateConsumerToken(s objectStore) mcp.ToolHandlerFor[mcpCreateConsumerTokenInput, ConsumerTokenWithValue] {
+func mcpCreateConsumerToken(s objectStore, who auditWho) mcp.ToolHandlerFor[mcpCreateConsumerTokenInput, ConsumerTokenWithValue] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in mcpCreateConsumerTokenInput) (*mcp.CallToolResult, ConsumerTokenWithValue, error) {
 		if err := checkLimits(in); err != nil {
 			return nil, ConsumerTokenWithValue{}, err
@@ -74,6 +74,10 @@ func mcpCreateConsumerToken(s objectStore) mcp.ToolHandlerFor[mcpCreateConsumerT
 		ct, value, err := s.CreateConsumerToken(ctx, in.Consumer, in.Description, ttl)
 		if err != nil {
 			return nil, ConsumerTokenWithValue{}, mcpInternalError(ctx, "create_consumer_token", err)
+		}
+
+		if err := who.recordMCP(ctx, s, store.AuditActionTokenCreate, ct.ID, "create_consumer_token"); err != nil {
+			return nil, ConsumerTokenWithValue{}, err
 		}
 
 		return nil, ConsumerTokenWithValue{ConsumerTokenMetadata: consumerTokenMetadataFromStore(ct), Value: value}, nil
@@ -141,7 +145,7 @@ type mcpRotateConsumerTokenInput struct {
 
 // mcpRotateConsumerToken is the "rotate_consumer_token" tool's handler - the
 // same replacement handleRotateConsumerToken (tokens.go) performs over HTTP.
-func mcpRotateConsumerToken(s objectStore) mcp.ToolHandlerFor[mcpRotateConsumerTokenInput, ConsumerTokenWithValue] {
+func mcpRotateConsumerToken(s objectStore, who auditWho) mcp.ToolHandlerFor[mcpRotateConsumerTokenInput, ConsumerTokenWithValue] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in mcpRotateConsumerTokenInput) (*mcp.CallToolResult, ConsumerTokenWithValue, error) {
 		if err := checkLimits(in); err != nil {
 			return nil, ConsumerTokenWithValue{}, err
@@ -161,6 +165,10 @@ func mcpRotateConsumerToken(s objectStore) mcp.ToolHandlerFor[mcpRotateConsumerT
 			return nil, ConsumerTokenWithValue{}, mcpInternalError(ctx, "rotate_consumer_token", err)
 		}
 
+		if err := who.recordMCP(ctx, s, store.AuditActionTokenRotate, in.ID, "rotate_consumer_token"); err != nil {
+			return nil, ConsumerTokenWithValue{}, err
+		}
+
 		return nil, ConsumerTokenWithValue{ConsumerTokenMetadata: consumerTokenMetadataFromStore(ct), Value: value}, nil
 	}
 }
@@ -168,13 +176,19 @@ func mcpRotateConsumerToken(s objectStore) mcp.ToolHandlerFor[mcpRotateConsumerT
 // mcpRevokeConsumerToken is the "revoke_consumer_token" tool's handler - the
 // same invalidation handleRevokeConsumerToken (tokens.go) performs over HTTP,
 // including its no-error answer for an unknown id.
-func mcpRevokeConsumerToken(s objectStore) mcp.ToolHandlerFor[mcpConsumerTokenIDInput, mcpRevokeOutput] {
+func mcpRevokeConsumerToken(s objectStore, who auditWho) mcp.ToolHandlerFor[mcpConsumerTokenIDInput, mcpRevokeOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in mcpConsumerTokenIDInput) (*mcp.CallToolResult, mcpRevokeOutput, error) {
 		if err := checkLimits(in); err != nil {
 			return nil, mcpRevokeOutput{}, err
 		}
 
-		if err := s.RevokeConsumerToken(ctx, in.ID); err != nil && !errors.Is(err, store.ErrTokenNotFound) {
+		switch err := s.RevokeConsumerToken(ctx, in.ID); {
+		case err == nil:
+			if err := who.recordMCP(ctx, s, store.AuditActionTokenRevoke, in.ID, "revoke_consumer_token"); err != nil {
+				return nil, mcpRevokeOutput{}, err
+			}
+		case errors.Is(err, store.ErrTokenNotFound):
+		default:
 			return nil, mcpRevokeOutput{}, mcpInternalError(ctx, "revoke_consumer_token", err)
 		}
 
@@ -189,7 +203,7 @@ type mcpRevokeOutput struct {
 
 // mcpPurgeConsumerToken is the "purge_consumer_token" tool's handler - the
 // same removal handlePurgeConsumerToken (tokens.go) performs over HTTP.
-func mcpPurgeConsumerToken(s objectStore) mcp.ToolHandlerFor[mcpConsumerTokenIDInput, mcpDeleteOutput] {
+func mcpPurgeConsumerToken(s objectStore, who auditWho) mcp.ToolHandlerFor[mcpConsumerTokenIDInput, mcpDeleteOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in mcpConsumerTokenIDInput) (*mcp.CallToolResult, mcpDeleteOutput, error) {
 		if err := checkLimits(in); err != nil {
 			return nil, mcpDeleteOutput{}, err
@@ -203,6 +217,10 @@ func mcpPurgeConsumerToken(s objectStore) mcp.ToolHandlerFor[mcpConsumerTokenIDI
 			return nil, mcpDeleteOutput{}, errMCPTokenStillActive
 		default:
 			return nil, mcpDeleteOutput{}, mcpInternalError(ctx, "purge_consumer_token", err)
+		}
+
+		if err := who.recordMCP(ctx, s, store.AuditActionTokenPurge, in.ID, "purge_consumer_token"); err != nil {
+			return nil, mcpDeleteOutput{}, err
 		}
 
 		return nil, mcpDeleteOutput{Deleted: true}, nil
