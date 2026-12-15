@@ -437,8 +437,9 @@ export interface paths {
          *     caller keeps theirs. Adding to an existing account needs a session
          *     issued by a passkey login in the last five minutes, and a caller
          *     without one gets a 401 and nothing is stored. The escrowed
-         *     identity is written once: a request that sends a different one is
-         *     refused whole.
+         *     identity is written once, on the first registration: a signed-in
+         *     caller that sends `public_key`, a recovery blob or a verifier gets a
+         *     400 and nothing is stored, and so does a blob with no verifier.
          */
         post: operations["finishRegistration"];
         delete?: never;
@@ -2822,7 +2823,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            /** @description The request sent a `public_key` or `recovery_wrapped_identity` other than the ones already recorded for the account. No passkey was stored. */
+            /** @description A first registration lost a race with another one that stored a different `public_key` or `recovery_wrapped_identity` for the account. No passkey was stored. */
             409: {
                 headers: {
                     [name: string]: unknown;
