@@ -591,6 +591,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the owner's saved preferences
+         * @description The web UI reads this after sign-in so a colour theme chosen on
+         *     one device follows the owner to the next. `theme` is null until
+         *     one has been chosen.
+         */
+        get: operations["getPreferences"];
+        /**
+         * Save the owner's preferences
+         * @description Saves the colour theme, `light` or `dark`. Any other value, or no
+         *     value, is a 422 and nothing is stored.
+         */
+        put: operations["putPreferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/credentials/{id}": {
         parameters: {
             query?: never;
@@ -1295,6 +1322,14 @@ export interface components {
              *     PRF secret or the break-glass recovery phrase.
              */
             wrapped_identity?: string;
+        };
+        Preferences: {
+            /**
+             * @description The saved colour theme, null until one is chosen. A PUT must
+             *     send `light` or `dark`.
+             * @enum {string|null}
+             */
+            theme: "light" | "dark" | null;
         };
         CredentialRenameRequest: {
             /** @example YubiKey 5C - office */
@@ -2633,6 +2668,73 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The saved preferences. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "theme": "dark"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Preferences"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    putPreferences: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description The current session's own CSRF token - required on every
+                 *     session-authenticated request that changes state. Delivered as a
+                 *     second, readable `csrf_token` cookie alongside the (httpOnly)
+                 *     session cookie at login/registration time; the frontend reads that
+                 *     cookie and echoes its value back here.
+                 */
+                "X-CSRF-Token": components["parameters"]["csrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "theme": "dark"
+                 *     }
+                 */
+                "application/json": components["schemas"]["Preferences"];
+            };
+        };
+        responses: {
+            /** @description The preferences were saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preferences"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["UnprocessableEntity"];
         };
     };
     deleteCredential: {

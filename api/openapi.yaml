@@ -77,6 +77,8 @@ tags:
       account, and the browser session that results.
   - name: credentials
     description: Managing the admin account's registered passkeys.
+  - name: preferences
+    description: The signed-in owner's saved display settings.
   - name: tokens
     description: |
       HTTP management of write bearer tokens - create, list, revoke -
@@ -1267,6 +1269,63 @@ paths:
       parameters:
         - $ref: "#/components/parameters/pageLimit"
         - $ref: "#/components/parameters/pageOffset"
+  /preferences:
+    get:
+      operationId: getPreferences
+      x-mcp-excluded: "A display setting of the web UI, read by the signed-in session only; an MCP client has no screen to theme."
+      summary: Read the owner's saved preferences
+      description: |
+        The web UI reads this after sign-in so a colour theme chosen on
+        one device follows the owner to the next. `theme` is null until
+        one has been chosen.
+      tags: [preferences]
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: The saved preferences.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Preferences"
+              example:
+                theme: dark
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    put:
+      operationId: putPreferences
+      x-mcp-excluded: "A display setting of the web UI, written by the signed-in session only; an MCP client has no screen to theme."
+      summary: Save the owner's preferences
+      description: |
+        Saves the colour theme, `light` or `dark`. Any other value, or no
+        value, is a 422 and nothing is stored.
+      tags: [preferences]
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/csrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Preferences"
+            example:
+              theme: dark
+      responses:
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "200":
+          description: The preferences were saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Preferences"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+
   /credentials/{id}:
     patch:
       operationId: renameCredential
@@ -2585,6 +2644,17 @@ components:
             PRF secret or the break-glass recovery phrase.
 
           maxLength: 4096
+    Preferences:
+      type: object
+      required: [theme]
+      properties:
+        theme:
+          type: [string, "null"]
+          enum: [light, dark, null]
+          description: |
+            The saved colour theme, null until one is chosen. A PUT must
+            send `light` or `dark`.
+
     CredentialRenameRequest:
       type: object
       required: [nickname]

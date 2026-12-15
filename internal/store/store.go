@@ -232,24 +232,7 @@ func migrateColumns(db *sql.DB) error {
 		return err
 	}
 
-	// users.public_key/recovery_wrapped_identity: the user's escrowed
-	// writer identity (specs/users/spec.md's "Escrowed writer identity"
-	// and "Break-glass recovery phrase" requirements) - a real age
-	// keypair generated client-side once, whose private key never
-	// reaches this server unwrapped. public_key is the age recipient
-	// string, safe to store in the clear; recovery_wrapped_identity is
-	// the private key wrapped by a key derived from the one-time
-	// break-glass recovery phrase - never the phrase itself, which this
-	// server never sees at all. Both nullable until a first registration
-	// establishes them (tasks.md group 3's job, not this migration's) -
-	// there's nothing to backfill for a pre-existing user, since there
-	// was no client-side identity to generate before this change
-	// shipped.
-	if err := addColumnIfMissing(db, "users", "public_key", "TEXT"); err != nil {
-		return err
-	}
-
-	if err := addColumnIfMissing(db, "users", "recovery_wrapped_identity", "TEXT"); err != nil {
+	if err := migrateUserColumns(db); err != nil {
 		return err
 	}
 
@@ -268,6 +251,41 @@ func migrateColumns(db *sql.DB) error {
 	}
 
 	return addObjectsSlugColumn(db)
+}
+
+// migrateUserColumns adds the users columns that arrived after the table's
+// first release, broken out of migrateColumns to keep its cyclomatic
+// complexity down.
+func migrateUserColumns(db *sql.DB) error {
+	// users.public_key/recovery_wrapped_identity: the user's escrowed
+	// writer identity (specs/users/spec.md's "Escrowed writer identity"
+	// and "Break-glass recovery phrase" requirements) - a real age
+	// keypair generated client-side once, whose private key never
+	// reaches this server unwrapped. public_key is the age recipient
+	// string, safe to store in the clear; recovery_wrapped_identity is
+	// the private key wrapped by a key derived from the one-time
+	// break-glass recovery phrase - never the phrase itself, which this
+	// server never sees at all. Both nullable until a first registration
+	// establishes them (tasks.md group 3's job, not this migration's) -
+	// there's nothing to backfill for a pre-existing user, since there
+	// was no client-side identity to generate before this change
+	// shipped.
+	if err := addColumnIfMissing(db, "users", "public_key", "TEXT"); err != nil {
+		return err
+	}
+
+	// theme: the owner's saved colour theme, "light" or "dark", nullable
+	// until chosen (#1335). The store validates the value, not a CHECK,
+	// since ALTER TABLE ADD COLUMN can't add one in SQLite.
+	if err := addColumnIfMissing(db, "users", "theme", "TEXT"); err != nil {
+		return err
+	}
+
+	if err := addColumnIfMissing(db, "users", "recovery_wrapped_identity", "TEXT"); err != nil {
+		return err
+	}
+
+	return nil
 }
 
 // addObjectsSlugColumn adds objects.slug (the caller-facing identifier
