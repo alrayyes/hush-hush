@@ -196,6 +196,22 @@ export async function getOwnerIdentity(): Promise<string | undefined> {
 	return body.public_key;
 }
 
+// getRecoveryStatus says whether the account has a recovery phrase and when it
+// was made. createdAt is undefined for a phrase made before the server kept the
+// date, so `hasIdentity` is what tells "no phrase yet" apart from "date unknown".
+export async function getRecoveryStatus(): Promise<{
+	hasIdentity: boolean;
+	createdAt?: string;
+}> {
+	const res = await request('/auth/identity');
+	const body = (await res.json()) as Schemas['OwnerIdentity'];
+
+	return {
+		hasIdentity: Boolean(body.public_key),
+		createdAt: body.recovery_created_at,
+	};
+}
+
 // checkSession reports whether the current visitor holds a valid session.
 // It reads it from /auth/status rather than probing a session-gated endpoint
 // and treating its 401 as "no": the browser logs every 401 to the console
