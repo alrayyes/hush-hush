@@ -1567,4 +1567,18 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	// What is left of the session is the next specs' starting point: they run
 	// after this one, signed in as the user it registered (e2e/session.ts).
 	await context.storageState({ path: SESSION_FILE });
+
+	// #1341: the way back. A visit to Settings with no session is sent to
+	// sign-in, and signing in with the passkey this journey registered lands on
+	// Settings, not Secrets. No lower layer proves the redirect, the stored
+	// destination and the passkey ceremony meeting in one tab. The cookies go
+	// without a sign-out, so the saved session above stays valid.
+	await context.clearCookies();
+	await page.goto('/settings');
+	await page.waitForURL('/login');
+	await expect(
+		page.getByText('Sign in to continue to Settings.'),
+	).toBeVisible();
+	await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
+	await page.waitForURL('/settings');
 });

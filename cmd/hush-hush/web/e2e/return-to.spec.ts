@@ -3,8 +3,8 @@ import { expect, test } from '@playwright/test';
 
 // No lower layer can prove this: the redirect out of (app)/+layout.ts, the
 // stored destination and the sign-in panel only meet in a real browser on the
-// real server. The return trip after the passkey prompt is a component test
-// (login.svelte.spec.ts), since a passkey needs the authenticator.
+// real server. The return trip after the passkey prompt is the end of
+// journey.spec.ts, which owns the one passkey the server accepts.
 test('a signed-out visit to Settings is told where sign-in leads', async ({
 	page,
 }) => {

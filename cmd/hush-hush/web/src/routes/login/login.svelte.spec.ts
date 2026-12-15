@@ -135,3 +135,30 @@ test('a signed-in visitor opening the page goes on, with no sign-in button', asy
 		screen.getByRole('button', { name: 'Sign in with a passkey' }).elements(),
 	).toHaveLength(0);
 });
+
+test('a first registration lands on the remembered page once the phrase is saved', async () => {
+	stub.getAuthStatus.mockResolvedValue(false);
+	stub.registerPasskey.mockResolvedValue({ recoveryPhrase: 'one two three' });
+	sessionStorage.setItem('hush-hush:return-to', '/consumers');
+	const screen = await render(Page);
+
+	await screen.getByRole('button', { name: 'Create a passkey' }).click();
+	await screen.getByRole('button', { name: "I've saved it" }).click();
+
+	await expect
+		.poll(() => vi.mocked(goto).mock.calls[0]?.[0])
+		.toBe('/consumers');
+});
+
+test('a registration with no phrase to show goes to the remembered page', async () => {
+	stub.getAuthStatus.mockResolvedValue(false);
+	stub.registerPasskey.mockResolvedValue({});
+	sessionStorage.setItem('hush-hush:return-to', '/audit-log');
+	const screen = await render(Page);
+
+	await screen.getByRole('button', { name: 'Create a passkey' }).click();
+
+	await expect
+		.poll(() => vi.mocked(goto).mock.calls[0]?.[0])
+		.toBe('/audit-log');
+});

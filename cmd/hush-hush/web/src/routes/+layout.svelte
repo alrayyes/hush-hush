@@ -80,8 +80,8 @@ $effect(() => {
 });
 
 async function handleLogout() {
-	await logout();
 	clearDestination();
+	await logout();
 	await invalidate('app:auth');
 	await goto('/login');
 }

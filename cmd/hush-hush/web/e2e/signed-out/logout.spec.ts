@@ -22,6 +22,12 @@ test('Sign out leaves for the login page, and a public page then has no nav', as
 	await page.waitForLoadState('networkidle');
 	expect(refused).toEqual([]);
 
+	// #1341: a signed-out visitor who signs in next goes to Secrets, not to a
+	// page remembered from before.
+	expect(
+		await page.evaluate(() => sessionStorage.getItem('hush-hush:return-to')),
+	).toBeNull();
+
 	await page.goto('/changelog');
 	await expect(page.locator('nav')).toHaveCount(0);
 });
