@@ -587,6 +587,9 @@ $effect(() => {
 						</Dialog.Header>
 						<form onsubmit={submitAdd}>
 							<div class="space-y-4">
+								<p class="m-0 text-sm text-text-muted">
+									You'll tap one of your passkeys first, to confirm it's you. Then you'll set up the new one.
+								</p>
 								<div class="space-y-1">
 									<Label for="add-nickname">Nickname (optional)</Label>
 									<Input id="add-nickname" class="w-full" bind:value={addNickname} />

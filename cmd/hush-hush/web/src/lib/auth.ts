@@ -87,6 +87,13 @@ export async function registerPasskey(
 ): Promise<RegisterPasskeyResult> {
 	const isFirstRegistration = !(await getAuthStatus());
 
+	// Adding another passkey needs a passkey tap just before it: the server
+	// refuses a session that didn't come from a login in the last two minutes,
+	// so a stolen session cookie can't plant a passkey of its own.
+	if (!isFirstRegistration) {
+		await login();
+	}
+
 	const { publicKey } = (await beginRegistration()) as unknown as {
 		publicKey: PublicKeyCredentialCreationOptionsJSON;
 	};
