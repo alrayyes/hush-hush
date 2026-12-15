@@ -67,4 +67,19 @@ describe('return-to', () => {
 
 		expect(takeDestination()).toBe('/');
 	});
+
+	it('remembers one secret page and calls it the secret', () => {
+		rememberDestination('/secrets/abc.def');
+
+		expect(destinationLabel()).toBe('the secret');
+	});
+
+	it.each(['/secrets/a/b', '/secrets/', '/secrets/..'])(
+		'refuses %s',
+		(path) => {
+			rememberDestination(path);
+
+			expect(takeDestination()).toBe('/');
+		},
+	);
 });

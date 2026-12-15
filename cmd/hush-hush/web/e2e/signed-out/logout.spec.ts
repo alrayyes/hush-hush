@@ -15,6 +15,11 @@ test('Sign out leaves for the login page, and a public page then has no nav', as
 		if (response.status() === 401) refused.push(response.url());
 	});
 
+	// A page remembered earlier in this tab, which sign-out must forget.
+	await page.evaluate(() =>
+		sessionStorage.setItem('hush-hush:return-to', '/consumers'),
+	);
+
 	// Sign out lives in .topbar-actions, not <nav> - it's an account
 	// action, not a navigation link (#294).
 	await page.getByRole('button', { name: 'Sign out' }).click();

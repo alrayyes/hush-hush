@@ -18,7 +18,7 @@ function known(value: string | null): string | null {
 	if (!value?.startsWith('/') || value.startsWith('//')) return null;
 
 	const [pathname] = value.split('?', 1);
-	const secret = /^\/secrets\/[A-Za-z0-9._~-]+$/.test(pathname);
+	const secret = /^\/secrets\/(?!\.+$)[A-Za-z0-9._~-]+$/.test(pathname);
 
 	if (!secret && !(pathname in labels)) return null;
 
