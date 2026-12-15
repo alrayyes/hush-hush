@@ -8,6 +8,7 @@ import {
 	releaseUrl,
 } from '#lib/changelog.js';
 import { createCopier } from '#lib/clipboard.js';
+import BackLink from '#lib/BackLink.svelte';
 import { Button } from '#lib/components/ui/button/index.js';
 import type { PageData } from './$types';
 
@@ -64,6 +65,7 @@ onDestroy(copier.dispose);
 {/snippet}
 
 <main class="mx-auto my-8 max-w-280 px-4">
+	<BackLink />
 	<h1>Changelog</h1>
 	{#if releases.length > 0}
 		<div class="space-y-4">
