@@ -28,6 +28,8 @@ const (
 	AuditActionTokenExtend AuditAction = "token_extend"
 	AuditActionTokenRevoke AuditAction = "token_revoke"
 	AuditActionTokenPurge  AuditAction = "token_purge"
+	// AuditActionRecoveryUsed is a sign-in through the recovery phrase.
+	AuditActionRecoveryUsed AuditAction = "recovery_used"
 )
 
 // AuditOption sets an optional field on an audit entry.
