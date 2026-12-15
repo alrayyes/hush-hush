@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"regexp"
 	"testing"
 	"time"
 
@@ -194,4 +195,93 @@ func TestTokenRotateRejectsATTLAboveTheMaximum(t *testing.T) {
 	err = root.Execute()
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "8760h")
+}
+
+func seedToken(t *testing.T) string {
+	t.Helper()
+
+	path := dbPath(t)
+	s, err := store.Open(path)
+	require.NoError(t, err)
+	wt, _, err := s.CreateWriteToken(t.Context(), "a", time.Hour, "")
+	require.NoError(t, err)
+	require.NoError(t, s.Close())
+
+	viper.Reset()
+	t.Setenv("DB_PATH", path)
+
+	return wt.ID
+}
+
+func runTokenCmd(t *testing.T, args ...string) (string, error) {
+	t.Helper()
+
+	root := newRootCmd()
+	root.SetArgs(args)
+	var out bytes.Buffer
+	root.SetOut(&out)
+	root.SetErr(new(bytes.Buffer))
+
+	err := root.Execute()
+
+	return out.String(), err
+}
+
+// alrayyes/hush-hush#1355: extend counts the TTL from now and prints the
+// expiry the store actually saved.
+func TestTokenExtendPrintsTheNewExpiry(t *testing.T) {
+	id := seedToken(t)
+
+	out, err := runTokenCmd(t, "token", "extend", id, "--ttl", "720h")
+	require.NoError(t, err)
+	require.Contains(t, out, "id:")
+
+	want := time.Now().Add(720 * time.Hour)
+	m := regexp.MustCompile(`expires_at: (\S+)`).FindStringSubmatch(out)
+	require.Len(t, m, 2, out)
+	got, perr := time.Parse(time.RFC3339, m[1])
+	require.NoError(t, perr)
+	require.WithinDuration(t, want, got, time.Minute)
+}
+
+func TestTokenExtendUnknownIDFails(t *testing.T) {
+	seedToken(t)
+
+	_, err := runTokenCmd(t, "token", "extend", "nope", "--ttl", "1h")
+	require.ErrorIs(t, err, store.ErrTokenNotFound)
+}
+
+func TestTokenExtendPastTheLimitNamesTheLimit(t *testing.T) {
+	id := seedToken(t)
+	limit := time.Now().Add(8760 * time.Hour).UTC().Format("2006-01-02")
+
+	// The secret was issued now, so 8760h is the limit; two days past it is refused.
+	_, err := runTokenCmd(t, "token", "extend", id, "--ttl", "8808h")
+	require.Error(t, err)
+	require.Contains(t, err.Error(), limit)
+}
+
+func TestTokenExtendARevokedTokenFails(t *testing.T) {
+	id := seedToken(t)
+	_, err := runTokenCmd(t, "token", "revoke", id)
+	require.NoError(t, err)
+
+	_, err = runTokenCmd(t, "token", "extend", id, "--ttl", "2h")
+	require.ErrorIs(t, err, store.ErrTokenNotExtendable)
+}
+
+func TestTokenExtendShorterThanTheCurrentExpiryExplainsWhy(t *testing.T) {
+	id := seedToken(t) // lasts an hour
+
+	_, err := runTokenCmd(t, "token", "extend", id, "--ttl", "10m")
+	require.ErrorIs(t, err, store.ErrTokenNotExtendable)
+	require.Contains(t, err.Error(), "--ttl isn't later than the current expiry")
+}
+
+func TestTokenHelpListsExtend(t *testing.T) {
+	dbPath(t)
+
+	out, err := runTokenCmd(t, "token", "--help")
+	require.NoError(t, err)
+	require.Contains(t, out, "extend")
 }
