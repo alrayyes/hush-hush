@@ -41,11 +41,11 @@ func escrowMessage(challenge, publicKey, wrapped, verifier string) []byte {
 }
 
 // verifyRecoveryEscrow checks the recovery fields of a registration. A request
-// with no verifier passes, which is a phrase made before verifiers existed; one
-// with a verifier needs the wrapped identity and a signature from that verifier
-// over this registration's challenge.
+// with none of them passes, which is a registration that brings no identity; a
+// wrapped identity needs a verifier and a signature from it over this
+// registration's challenge.
 func verifyRecoveryEscrow(req RegistrationFinishRequest, challenge string) error {
-	if req.RecoveryVerifier == "" && req.RecoverySignature == "" {
+	if req.RecoveryVerifier == "" && req.RecoverySignature == "" && req.RecoveryWrappedIdentity == "" {
 		return nil
 	}
 

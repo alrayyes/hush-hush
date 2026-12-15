@@ -211,6 +211,15 @@ func handleFinishRegistration(s objectStore, wa *webauthn.WebAuthn) http.Handler
 	}
 }
 
+var errEscrowOnFirstRegistration = errors.New("escrow fields belong to the first registration only")
+
+// carriesEscrow reports whether the request brings an identity or a phrase,
+// which only the account's first registration may do.
+func carriesEscrow(req RegistrationFinishRequest) bool {
+	return req.PublicKey != "" || req.RecoveryWrappedIdentity != "" || req.RecoveryVerifier != "" ||
+		req.RecoverySignature != ""
+}
+
 // writeRegistrationError answers a registration that couldn't be stored. One
 // that lost the race to claim the account is refused like any other request
 // without a session. One that brought a second escrowed identity is a conflict
@@ -282,6 +291,10 @@ var (
 // handleFinishRegistration so that function's own branching stays
 // readable.
 func verifyRegistration(r *http.Request, s objectStore, wa *webauthn.WebAuthn, user adminUser, req RegistrationFinishRequest) (*webauthn.Credential, error) {
+	if carriesEscrow(req) && hasValidSession(r, s) {
+		return nil, errEscrowOnFirstRegistration
+	}
+
 	session, err := consumeCeremony(r, s, "registration")
 	if err != nil {
 		return nil, errRegistrationCeremonyExpired
