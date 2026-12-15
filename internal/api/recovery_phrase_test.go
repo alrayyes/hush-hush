@@ -4,13 +4,16 @@ import (
 	"bytes"
 	"crypto/ed25519"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
+	"filippo.io/age"
 	"github.com/alrayyes/hush-hush/internal/store"
 	"github.com/descope/virtualwebauthn"
 	"github.com/stretchr/testify/require"
@@ -66,7 +69,11 @@ func (o phraseOwner) do(method, path, body string, cookies ...*http.Cookie) *htt
 }
 
 func replaceMessage(nonce []byte, blob string) []byte {
-	fields := sha256.Sum256(lengthPrefixed(nil, nil, []byte(blob)))
+	return replaceMessageFor(nonce, "", "", blob)
+}
+
+func replaceMessageFor(nonce []byte, publicKey, wrapped, blob string) []byte {
+	fields := sha256.Sum256(lengthPrefixed([]byte(publicKey), []byte(wrapped), []byte(blob)))
 
 	return lengthPrefixed([]byte("phrase-replace-v1"), nonce, fields[:])
 }
@@ -102,17 +109,30 @@ func (o phraseOwner) beginReplace(t *testing.T, verifier string) (*httptest.Resp
 func (o phraseOwner) replacePhrase(t *testing.T, sign func(nonce []byte, key ed25519.PrivateKey) []byte) *httptest.ResponseRecorder {
 	t.Helper()
 
+	return o.replacePhraseWith(t, nil, sign)
+}
+
+// replacePhraseWith is replacePhrase with extra body fields, such as the
+// public_key an account with no identity sends.
+func (o phraseOwner) replacePhraseWith(
+	t *testing.T, extra map[string]any, sign func(nonce []byte, key ed25519.PrivateKey) []byte,
+) *httptest.ResponseRecorder {
+	t.Helper()
+
 	pub, priv, err := ed25519.GenerateKey(nil)
 	require.NoError(t, err)
 
 	beginRec, nonce, assertion := o.beginReplace(t, base64.StdEncoding.EncodeToString(pub))
 	require.Equal(t, http.StatusOK, beginRec.Code, beginRec.Body.String())
 
-	body, err := json.Marshal(map[string]any{
+	fields := map[string]any{
 		"credential":                json.RawMessage(assertion),
 		"recovery_wrapped_identity": replacementBlob,
 		"recovery_signature":        base64.StdEncoding.EncodeToString(sign(nonce, priv)),
-	})
+	}
+	maps.Copy(fields, extra)
+
+	body, err := json.Marshal(fields)
 	require.NoError(t, err)
 
 	return o.do(http.MethodPut, "/auth/recovery-phrase", string(body), cookieFrom(t, beginRec, "webauthn_ceremony"))
@@ -120,6 +140,15 @@ func (o phraseOwner) replacePhrase(t *testing.T, sign func(nonce []byte, key ed2
 
 func signsReplacement(nonce []byte, key ed25519.PrivateKey) []byte {
 	return ed25519.Sign(key, replaceMessage(nonce, replacementBlob))
+}
+
+func (o phraseOwner) storedBlobOrEmpty(t *testing.T) string {
+	t.Helper()
+
+	var blob sql.NullString
+	require.NoError(t, o.store.DB().QueryRow(`SELECT recovery_wrapped_identity FROM users`).Scan(&blob))
+
+	return blob.String
 }
 
 func (o phraseOwner) storedBlob(t *testing.T) string {
@@ -307,21 +336,135 @@ func TestAReplacementCeremonyWorksOnce(t *testing.T) {
 	require.Equal(t, http.StatusBadRequest, again.Code, again.Body.String())
 }
 
-func TestAnAccountWithNoEscrowedIdentityCannotBeginAReplacement(t *testing.T) {
-	t.Parallel()
+// newBareOwner is a signed-in owner with a passkey and no escrowed identity.
+func newBareOwner(t *testing.T) phraseOwner {
+	t.Helper()
 
-	mux, _ := newTestMux(t)
+	mux, s := newTestMux(t)
 	authenticator, credential, rec := registerCredential(t, mux, nil, "passkey")
-	o := phraseOwner{
-		mux: mux, authenticator: authenticator, credential: credential,
+	credential.Counter = 1
+
+	return phraseOwner{
+		mux: mux, store: s, authenticator: authenticator, credential: credential,
 		session: cookieFrom(t, rec, "session"), csrf: cookieFrom(t, rec, "csrf_token"),
 	}
+}
+
+func (o phraseOwner) storedPublicKey(t *testing.T) string {
+	t.Helper()
+
+	var key sql.NullString
+	require.NoError(t, o.store.DB().QueryRow(`SELECT public_key FROM users`).Scan(&key))
+
+	return key.String
+}
+
+func signsIdentity(publicKey, wrapped string) func([]byte, ed25519.PrivateKey) []byte {
+	return func(nonce []byte, key ed25519.PrivateKey) []byte {
+		return ed25519.Sign(key, replaceMessageFor(nonce, publicKey, wrapped, replacementBlob))
+	}
+}
+
+func TestAnAccountWithNoIdentityCanBeginAReplacement(t *testing.T) {
+	t.Parallel()
+
+	o := newBareOwner(t)
 
 	pub, _, err := ed25519.GenerateKey(nil)
 	require.NoError(t, err)
 
 	got, _, _ := o.beginReplace(t, base64.StdEncoding.EncodeToString(pub))
-	require.Equal(t, http.StatusConflict, got.Code, got.Body.String())
+	require.Equal(t, http.StatusOK, got.Code, got.Body.String())
+}
+
+func TestReplacingThePhraseOnAnAccountWithNoIdentityStoresTheIdentity(t *testing.T) {
+	t.Parallel()
+
+	o := newBareOwner(t)
+
+	rec := o.replacePhraseWith(t, map[string]any{"public_key": freshKey}, signsIdentity(freshKey, ""))
+	require.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
+	require.Equal(t, freshKey, o.storedPublicKey(t))
+}
+
+func TestReplacingThePhraseOnAnAccountWithNoIdentityStoresTheBlob(t *testing.T) {
+	t.Parallel()
+
+	o := newBareOwner(t)
+
+	rec := o.replacePhraseWith(t, map[string]any{"public_key": freshKey}, signsIdentity(freshKey, ""))
+	require.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
+	require.Equal(t, replacementBlob, o.storedBlob(t))
+}
+
+func TestReplacingThePhraseOnAnAccountWithNoIdentityStoresThePasskeyCopy(t *testing.T) {
+	t.Parallel()
+
+	o := newBareOwner(t)
+
+	rec := o.replacePhraseWith(t,
+		map[string]any{"public_key": freshKey, "wrapped_identity": "prf-copy"}, signsIdentity(freshKey, "prf-copy"))
+	require.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
+
+	creds, err := o.store.ListCredentials(t.Context())
+	require.NoError(t, err)
+	require.Len(t, creds, 1)
+	require.Equal(t, "prf-copy", creds[0].WrappedIdentity)
+}
+
+func TestANoIdentityReplacementWithoutAPublicKeyIsRefused(t *testing.T) {
+	t.Parallel()
+
+	o := newBareOwner(t)
+
+	rec := o.replacePhrase(t, signsReplacement)
+	require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+}
+
+func TestANoIdentityReplacementWithoutAPublicKeyStoresNothing(t *testing.T) {
+	t.Parallel()
+
+	o := newBareOwner(t)
+
+	o.replacePhrase(t, signsReplacement)
+	require.Empty(t, o.storedBlobOrEmpty(t))
+}
+
+func TestAPublicKeySignedForAnotherIsRefused(t *testing.T) {
+	t.Parallel()
+
+	o := newBareOwner(t)
+
+	rec := o.replacePhraseWith(t, map[string]any{"public_key": freshKey}, signsIdentity(otherKey, ""))
+	require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+}
+
+func TestAPasskeyCopyNotCoveredByTheSignatureIsRefused(t *testing.T) {
+	t.Parallel()
+
+	o := newBareOwner(t)
+
+	rec := o.replacePhraseWith(t,
+		map[string]any{"public_key": freshKey, "wrapped_identity": "prf-copy"}, signsIdentity(freshKey, ""))
+	require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+}
+
+func TestAnAccountWithAnIdentityRefusesAnotherOne(t *testing.T) {
+	t.Parallel()
+
+	o := newPhraseOwner(t)
+
+	rec := o.replacePhraseWith(t, map[string]any{"public_key": otherKey}, signsIdentity(otherKey, ""))
+	require.Equal(t, http.StatusConflict, rec.Code, rec.Body.String())
+}
+
+func TestAnAccountWithAnIdentityKeepsItWhenAnotherIsRefused(t *testing.T) {
+	t.Parallel()
+
+	o := newPhraseOwner(t)
+
+	o.replacePhraseWith(t, map[string]any{"public_key": otherKey}, signsIdentity(otherKey, ""))
+	require.Equal(t, existingBlob, o.storedBlob(t))
 }
 
 // begunReplacement is one begin call's outcome: the ceremony cookie, the nonce,
@@ -462,4 +605,35 @@ func TestAStoreFaultDoesNotLeakItsTextToTheClient(t *testing.T) {
 
 	rec := o.replacePhrase(t, signsReplacement)
 	require.NotContains(t, rec.Body.String(), "disk fault")
+}
+
+// freshKey and otherKey are real age recipients: the server refuses a public
+// key it can't parse, since a bad one would be stored for good.
+var freshKey, otherKey = newRecipient(), newRecipient()
+
+func newRecipient() string {
+	id, err := age.GenerateX25519Identity() //nolint:staticcheck // short enough for the spec's public_key limit (alrayyes/hush-hush#1199)
+	if err != nil {
+		panic(err)
+	}
+
+	return id.Recipient().String()
+}
+
+func TestReplacePhraseRefusesAPublicKeyThatIsNotAnAgeRecipient(t *testing.T) {
+	t.Parallel()
+
+	o := newBareOwner(t)
+	rec := o.replacePhraseWith(t, map[string]any{"public_key": "age1fresh"}, signsIdentity("age1fresh", ""))
+
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+}
+
+func TestReplacePhraseStoresNothingForAPublicKeyThatIsNotAnAgeRecipient(t *testing.T) {
+	t.Parallel()
+
+	o := newBareOwner(t)
+	o.replacePhraseWith(t, map[string]any{"public_key": "age1fresh"}, signsIdentity("age1fresh", ""))
+
+	require.Empty(t, o.storedPublicKey(t))
 }

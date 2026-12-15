@@ -87,6 +87,7 @@ type objectStore interface {
 	CurrentUserPublicKey(ctx context.Context) (string, error)
 	CurrentUserRecoveryCreatedAt(ctx context.Context) (string, error)
 	ReplaceRecoveryPhrase(ctx context.Context, blob, verifier, createdAt string) error
+	SetRecoveryIdentity(ctx context.Context, publicKey, blob, verifier, createdAt, credentialID, wrapped string) error
 	CurrentUserRecovery(ctx context.Context) (verifier, wrapped string, err error)
 	SaveRecoveryCeremony(ctx context.Context, c store.RecoveryCeremony) error
 	RecoveryCeremony(ctx context.Context, id string) (store.RecoveryCeremony, error)

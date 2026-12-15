@@ -11,6 +11,7 @@ import {
 	finishLogin,
 	finishRegistration,
 	getAuthStatus,
+	getRecoveryStatus,
 	putRecoveryPhrase,
 	type RegistrationEscrow,
 } from './api';
@@ -175,7 +176,12 @@ export class NoPasskeyIdentityError extends Error {
 // keeps working until the final call lands. Returns the new phrase, which the
 // caller shows once and never stores.
 export async function replaceRecoveryPhrase(): Promise<string> {
-	const identity = await recoverEscrowedIdentity();
+	const { hasIdentity } = await getRecoveryStatus();
+	// An account with no identity has nothing to open: make one now, so the
+	// owner gets a phrase without registering another passkey (ADR 44, "An
+	// account with no escrowed identity").
+	const made = hasIdentity ? undefined : await generateEscrowedIdentity();
+	const identity = made ? made.identity : await recoverEscrowedIdentity();
 	if (!identity) {
 		throw new NoPasskeyIdentityError();
 	}
@@ -196,11 +202,37 @@ export async function replaceRecoveryPhrase(): Promise<string> {
 	const credential = await startAuthentication({ optionsJSON: publicKey });
 
 	const nonce = Uint8Array.from(atob(begun.nonce), (c) => c.charCodeAt(0));
+	const fresh = made
+		? await freshIdentityFields(made.publicKey, identity, credential.id)
+		: undefined;
 	await putRecoveryPhrase({
 		credential: credential as unknown as Record<string, unknown>,
 		recovery_wrapped_identity: blob,
-		recovery_signature: signPhraseReplacement(phrase, nonce, blob),
+		recovery_signature: signPhraseReplacement(phrase, nonce, blob, {
+			publicKey: fresh?.public_key,
+			wrappedIdentity: fresh?.wrapped_identity,
+		}),
+		...fresh,
 	});
 
 	return phrase;
+}
+
+// freshIdentityFields is the part of a replacement only an account with no
+// identity sends: the new public key and, if the passkey that just asserted
+// has PRF, its own wrapped copy. Getting the secret takes one more touch of
+// that passkey, as at registration.
+async function freshIdentityFields(
+	publicKey: string,
+	identity: string,
+	credentialID: string,
+): Promise<{ public_key: string; wrapped_identity?: string }> {
+	const secret = await evaluatePrfSecret(credentialID);
+
+	return {
+		public_key: publicKey,
+		...(secret && {
+			wrapped_identity: await wrapIdentityWithPrf(identity, secret),
+		}),
+	};
 }

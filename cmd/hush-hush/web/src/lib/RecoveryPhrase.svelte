@@ -75,38 +75,36 @@ function finish() {
 				you, create a new phrase and check your passkeys.
 			</p>
 		{/if}
-		{#if status.hasIdentity}
-			<Dialog.Root bind:open>
-				<Dialog.Trigger class={buttonVariants({ variant: 'outline' }) + ' min-h-11 compact:min-h-9'}>
-					Create a new phrase
-				</Dialog.Trigger>
-				<Dialog.Content onEscapeKeydown={hold} showCloseButton={!phrase && !pending} onInteractOutside={hold}>
-					<Dialog.Header>
-						<Dialog.Title>New recovery phrase</Dialog.Title>
-					</Dialog.Header>
-					<div class="space-y-4">
-						{#if phrase}
-							<p class="m-0 text-sm text-text-muted">
-								Write these words down. They are shown once. Your old phrase works until you press Done.
-							</p>
-							<CopyableValue value={phrase} label="New recovery phrase words" noun="phrase" />
-							<label class="flex min-h-11 items-center gap-2 text-sm">
-								<input type="checkbox" bind:checked={saved} />
-								I've saved this phrase somewhere safe
-							</label>
-							<Button class="min-h-11 compact:min-h-9" disabled={!saved} onclick={finish}>Done</Button>
-						{:else}
-							<p class="m-0 text-sm text-text-muted">
-								You'll tap a passkey to confirm it's you. The new phrase replaces the old one.
-							</p>
-							{#if error}
-								<p role="alert" class="text-error">{error}</p>
-							{/if}
-							<Button class="min-h-11 compact:min-h-9" disabled={pending} onclick={create}>Confirm with passkey</Button>
+		<Dialog.Root bind:open>
+			<Dialog.Trigger class={buttonVariants({ variant: 'outline' }) + ' min-h-11 compact:min-h-9'}>
+				{status.hasIdentity ? 'Create a new phrase' : 'Create a recovery phrase'}
+			</Dialog.Trigger>
+			<Dialog.Content onEscapeKeydown={hold} showCloseButton={!phrase && !pending} onInteractOutside={hold}>
+				<Dialog.Header>
+					<Dialog.Title>{status.hasIdentity ? 'New recovery phrase' : 'Recovery phrase'}</Dialog.Title>
+				</Dialog.Header>
+				<div class="space-y-4">
+					{#if phrase}
+						<p class="m-0 text-sm text-text-muted">
+							Write these words down. They are shown once. Your old phrase works until you press Done.
+						</p>
+						<CopyableValue value={phrase} label="New recovery phrase words" noun="phrase" />
+						<label class="flex min-h-11 items-center gap-2 text-sm">
+							<input type="checkbox" bind:checked={saved} />
+							I've saved this phrase somewhere safe
+						</label>
+						<Button class="min-h-11 compact:min-h-9" disabled={!saved} onclick={finish}>Done</Button>
+					{:else}
+						<p class="m-0 text-sm text-text-muted">
+							You'll tap a passkey to confirm it's you. {status.hasIdentity ? 'The new phrase replaces the old one.' : 'It also sets up your encryption key.'}
+						</p>
+						{#if error}
+							<p role="alert" class="text-error">{error}</p>
 						{/if}
-					</div>
-				</Dialog.Content>
-			</Dialog.Root>
-		{/if}
+						<Button class="min-h-11 compact:min-h-9" disabled={pending} onclick={create}>Confirm with passkey</Button>
+					{/if}
+				</div>
+			</Dialog.Content>
+		</Dialog.Root>
 	</section>
 {/if}

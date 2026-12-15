@@ -531,9 +531,15 @@ export interface paths {
          * @description Finishes a replacement. Nothing is stored unless the passkey's
          *     user-verified assertion is valid, the ceremony belongs to this session
          *     and the new verifier's signature checks. The signature is over
-         *     `lp("phrase-replace-v1") || lp(nonce) || lp(SHA-256(lp("") || lp("") || lp(blob)))`.
-         *     The blob, verifier and creation date change in one write, and the old
-         *     phrase stops working at that moment.
+         *     `lp("phrase-replace-v1") || lp(nonce) || lp(SHA-256(lp(public_key) || lp(wrapped_identity) || lp(blob)))`,
+         *     where the first two fields are empty for an account that already has
+         *     an identity. An account with none sends `public_key` and, if its
+         *     passkey has PRF, `wrapped_identity`, and they are stored with the
+         *     phrase in one write; one without `public_key`, or with one that is not
+         *     an age recipient, is a 400. The blob, verifier and creation date change in one write, and the old phrase
+         *     stops working at that moment. An account that already has an identity
+         *     and gets a `public_key` answers 409 and writes nothing. Each
+         *     replacement writes one `recovery_phrase_replaced` audit entry.
          */
         put: operations["replaceRecoveryPhrase"];
         post?: never;
@@ -1498,6 +1504,16 @@ export interface components {
             recovery_wrapped_identity: string;
             /** @description Base64 Ed25519 signature by the new verifier. */
             recovery_signature: string;
+            /**
+             * @description The new escrowed identity's age recipient string. Only for an
+             *     account that has no identity yet.
+             */
+            public_key?: string;
+            /**
+             * @description The asserting passkey's own wrapped copy of that identity, if it
+             *     has PRF. Goes with `public_key`.
+             */
+            wrapped_identity?: string;
         };
         OwnerIdentity: {
             /**
@@ -2936,15 +2952,6 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            /** @description The account has no escrowed identity for a phrase to wrap. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
             413: components["responses"]["PayloadTooLarge"];
             422: components["responses"]["UnprocessableEntity"];
         };
@@ -2980,7 +2987,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            /** @description The account has no escrowed identity for a phrase to wrap. */
+            /** @description The account already has an escrowed identity, and the request sent another. Nothing was stored. */
             409: {
                 headers: {
                     [name: string]: unknown;

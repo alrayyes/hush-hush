@@ -1,6 +1,6 @@
 import { ed25519 } from '@noble/curves/ed25519.js';
 import { sha256 } from '@noble/hashes/sha2.js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	unwrapIdentityWithPrf,
 	unwrapIdentityWithRecoveryPhrase,
@@ -28,6 +28,7 @@ const {
 	finishLogin,
 	beginPhraseReplacement,
 	putRecoveryPhrase,
+	getRecoveryStatus,
 } = vi.hoisted(() => {
 	const beginRegistrationResponse = {
 		publicKey: { challenge: 'reg-challenge', rp: { id: 'example.test' } },
@@ -47,6 +48,7 @@ const {
 		finishLogin: vi.fn().mockResolvedValue(undefined),
 		beginPhraseReplacement: vi.fn(),
 		putRecoveryPhrase: vi.fn().mockResolvedValue(undefined),
+		getRecoveryStatus: vi.fn().mockResolvedValue({ hasIdentity: true }),
 	};
 });
 
@@ -72,6 +74,7 @@ vi.mock('./api', () => ({
 	finishLogin,
 	beginPhraseReplacement,
 	putRecoveryPhrase,
+	getRecoveryStatus,
 }));
 
 afterEach(() => {
@@ -518,6 +521,101 @@ describe('replaceRecoveryPhrase', () => {
 		const { replaceRecoveryPhrase } = await import('./auth');
 
 		await expect(replaceRecoveryPhrase()).rejects.toThrow('refused');
+	});
+
+	describe('on an account with no identity', () => {
+		beforeEach(() => {
+			getRecoveryStatus.mockResolvedValue({ hasIdentity: false });
+			beginPhraseReplacement.mockResolvedValue({
+				nonce: btoa(String.fromCharCode(...new Uint8Array(16))),
+				options: { publicKey: { challenge: 'phrase-challenge' } },
+			});
+			startAuthentication.mockResolvedValue({ id: 'first-cred' });
+			putRecoveryPhrase.mockClear();
+		});
+
+		afterEach(() => {
+			getRecoveryStatus.mockResolvedValue({ hasIdentity: true });
+		});
+
+		it('sends the public key of the identity it made', async () => {
+			stubPrfAssertion();
+
+			const { replaceRecoveryPhrase } = await import('./auth');
+			await replaceRecoveryPhrase();
+
+			const [body] = putRecoveryPhrase.mock.calls.at(-1) ?? [];
+			expect(body.public_key).toMatch(/^age1/);
+		});
+
+		it('wraps the new identity under the new phrase', async () => {
+			stubPrfAssertion();
+
+			const { replaceRecoveryPhrase } = await import('./auth');
+			const phrase = await replaceRecoveryPhrase();
+
+			const [body] = putRecoveryPhrase.mock.calls.at(-1) ?? [];
+			expect(
+				await unwrapIdentityWithRecoveryPhrase(
+					body.recovery_wrapped_identity,
+					phrase,
+				),
+			).toMatch(/^AGE-SECRET-KEY-1/);
+		});
+
+		it('wraps the identity for the passkey that asserted when it has PRF', async () => {
+			const secret = crypto.getRandomValues(new Uint8Array(32));
+			stubPrfAssertion(secret);
+
+			const { replaceRecoveryPhrase } = await import('./auth');
+			const phrase = await replaceRecoveryPhrase();
+
+			const [body] = putRecoveryPhrase.mock.calls.at(-1) ?? [];
+			expect(await unwrapIdentityWithPrf(body.wrapped_identity, secret)).toBe(
+				await unwrapIdentityWithRecoveryPhrase(
+					body.recovery_wrapped_identity,
+					phrase,
+				),
+			);
+		});
+
+		it('sends no passkey copy when the passkey has no PRF', async () => {
+			stubPrfAssertion();
+
+			const { replaceRecoveryPhrase } = await import('./auth');
+			await replaceRecoveryPhrase();
+
+			const [body] = putRecoveryPhrase.mock.calls.at(-1) ?? [];
+			expect(body.wrapped_identity).toBeUndefined();
+		});
+
+		it('signs the public key and the passkey copy it sends', async () => {
+			stubPrfAssertion(crypto.getRandomValues(new Uint8Array(32)));
+
+			const { replaceRecoveryPhrase } = await import('./auth');
+			await replaceRecoveryPhrase();
+
+			const [verifier] = beginPhraseReplacement.mock.calls.at(-1) ?? [];
+			const [body] = putRecoveryPhrase.mock.calls.at(-1) ?? [];
+			const message = lp(
+				text('phrase-replace-v1'),
+				new Uint8Array(16),
+				sha256(
+					lp(
+						text(body.public_key),
+						text(body.wrapped_identity),
+						text(body.recovery_wrapped_identity),
+					),
+				),
+			);
+			expect(
+				ed25519.verify(
+					fromBase64(body.recovery_signature),
+					message,
+					fromBase64(verifier),
+				),
+			).toBe(true);
+		});
 	});
 
 	it('stops before it begins when no passkey can open the identity', async () => {
