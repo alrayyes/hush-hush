@@ -81,10 +81,7 @@ test('the version links to its GitHub release page', async () => {
 test('only the running version is marked Running now', async () => {
 	const screen = await render(Changelog, { data });
 
-	await expect.element(screen.getByText('Running now')).toBeVisible();
-	await expect
-		.element(screen.getByText('Running now').nth(1))
-		.not.toBeInTheDocument();
+	await expect(screen.getByText('Running now').elements()).toHaveLength(1);
 });
 
 test('the change type is a word of its own', async () => {
@@ -98,7 +95,38 @@ test('the copy button names its version', async () => {
 
 	await expect
 		.element(screen.getByRole('button', { name: 'Copy image tag for 2.0.0' }))
-		.toHaveTextContent('Copy image tag');
+		.toBeVisible();
+});
+
+test('the copy button carries the full tag in its title', async () => {
+	const screen = await render(Changelog, { data });
+
+	await expect
+		.element(screen.getByRole('button', { name: 'Copy image tag for 2.0.0' }))
+		.toHaveAttribute('title', 'ghcr.io/alrayyes/hush-hush:2.0.0');
+});
+
+test('the scope is hidden on phones and shown from the small breakpoint', async () => {
+	const screen = await render(Changelog, {
+		data: { ...data, changelog: manyReleases(2) },
+	});
+
+	await expect
+		.element(screen.getByText('web', { exact: true }).first())
+		.toHaveClass('hidden', 'sm:inline');
+});
+
+test('the link to all releases is beside the button while more remain', async () => {
+	const screen = await render(Changelog, {
+		data: { ...data, version: '', changelog: manyReleases(45) },
+	});
+
+	await expect
+		.element(screen.getByRole('link', { name: 'All releases on GitHub' }))
+		.toBeVisible();
+	await expect
+		.element(screen.getByRole('button', { name: 'Show 20 older' }))
+		.toBeVisible();
 });
 
 test('20 releases show at first, with the total', async () => {

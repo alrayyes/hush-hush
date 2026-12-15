@@ -6,6 +6,7 @@ import {
 	imageTag,
 	isDependencyBump,
 	parseChangelog,
+	releasesUrl,
 	releaseUrl,
 } from '#lib/changelog.js';
 import { createCopier } from '#lib/clipboard.js';
@@ -15,7 +16,6 @@ import type { PageData } from './$types';
 let { data }: { data: PageData } = $props();
 
 const PAGE = 20;
-const ALL_RELEASES_URL = 'https://github.com/alrayyes/Hush-Hush/releases';
 
 const releases = $derived(
 	(data.changelog ? parseChangelog(data.changelog) : []).map((release) => ({
@@ -162,7 +162,7 @@ onDestroy(copier.dispose);
 					onclick={showOlder}>Show {Math.min(PAGE, remaining)} older</Button
 				>
 			{/if}
-			<a href={ALL_RELEASES_URL} rel="noopener noreferrer" class="inline-flex min-h-11 compact:min-h-9 items-center text-sm">All releases on GitHub</a>
+			<a href={releasesUrl()} rel="noopener noreferrer" class="inline-flex min-h-11 compact:min-h-9 items-center text-sm">All releases on GitHub</a>
 		</div>
 	{:else}
 		<p>No changelog available.</p>
