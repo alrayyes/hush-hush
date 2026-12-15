@@ -97,7 +97,7 @@ export function recoveryErrorMessage(
 
 	// A phrase that signs but doesn't open the identity fails here, not on the
 	// server, and reads the same to the visitor.
-	if (stage === 'phrase') {
+	if (stage === 'phrase' && !(err instanceof ApiError)) {
 		return "That phrase didn't work. Check every word and try again.";
 	}
 

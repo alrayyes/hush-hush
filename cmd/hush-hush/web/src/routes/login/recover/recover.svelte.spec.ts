@@ -144,3 +144,16 @@ test('a ceremony that ran out says nothing changed', async () => {
 		.poll(() => alert.element().textContent)
 		.toContain('so nothing changed');
 });
+
+test('a ceremony that ran out sends the visitor back to the words', async () => {
+	stub.commitRecovery.mockRejectedValue(new ApiError(401, 'no'));
+	const screen = await render(Page);
+	await toSaveStep(screen);
+
+	await screen.getByRole('checkbox', { name: /saved this phrase/ }).click();
+	await screen.getByRole('button', { name: 'Finish and sign in' }).click();
+
+	await expect
+		.element(screen.getByRole('button', { name: 'Continue' }))
+		.toBeVisible();
+});

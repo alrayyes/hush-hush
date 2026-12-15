@@ -1,4 +1,5 @@
 <script lang="ts">
+import { ApiError } from '#lib/api.js';
 import CopyableValue from '#lib/CopyableValue.svelte';
 import { Button } from '#lib/components/ui/button/index.js';
 import * as Card from '#lib/components/ui/card/index.js';
@@ -76,7 +77,19 @@ const makePasskey = () =>
 const finish = () =>
 	run('finish', async () => {
 		if (!(proved && passkey)) return;
-		await commitRecovery(proved, passkey, phrase);
+		try {
+			await commitRecovery(proved, passkey, phrase);
+		} catch (err) {
+			// The ceremony ran out, so nothing changed: the only way on is to start
+			// again from the words.
+			if (err instanceof ApiError && err.status === 401) {
+				proved = undefined;
+				passkey = undefined;
+				saved = false;
+				step = 'words';
+			}
+			throw err;
+		}
 		await invalidate('app:auth');
 		await goto(takeDestination());
 	});

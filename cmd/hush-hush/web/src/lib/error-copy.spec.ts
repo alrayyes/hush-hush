@@ -131,6 +131,12 @@ describe('recoveryErrorMessage', () => {
 		);
 	});
 
+	it('does not blame the phrase for a server fault', () => {
+		expect(recoveryErrorMessage(new ApiError(500, 'down'), 'phrase')).toBe(
+			"That didn't work. Try again in a moment.",
+		);
+	});
+
 	it('says anything else failed, without the error text', () => {
 		expect(
 			recoveryErrorMessage(new Error('boom: secret'), 'finish'),
