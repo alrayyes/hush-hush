@@ -47,6 +47,9 @@ type OwnerIdentity struct {
 	// RecoveryCreatedAt is when the current recovery phrase was made (RFC 3339),
 	// absent for a phrase made before the server kept the date.
 	RecoveryCreatedAt string `json:"recovery_created_at,omitempty"`
+	// LastRecoveryAt is when the phrase last signed the owner in (RFC 3339),
+	// absent if it never has.
+	LastRecoveryAt string `json:"last_recovery_at,omitempty"`
 }
 
 // handleAuthIdentity reports the owner's escrowed identity public key. It
@@ -75,6 +78,13 @@ func handleAuthIdentity(s objectStore) http.HandlerFunc {
 			return
 		}
 
-		writeJSON(w, http.StatusOK, OwnerIdentity{PublicKey: publicKey, RecoveryCreatedAt: createdAt})
+		usedAt, err := s.CurrentUserLastRecoveryAt(r.Context())
+		if err != nil {
+			writeInternalError(w, r, err)
+
+			return
+		}
+
+		writeJSON(w, http.StatusOK, OwnerIdentity{PublicKey: publicKey, RecoveryCreatedAt: createdAt, LastRecoveryAt: usedAt})
 	}
 }
