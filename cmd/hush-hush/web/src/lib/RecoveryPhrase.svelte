@@ -7,7 +7,11 @@ import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
 import * as Dialog from '#lib/components/ui/dialog/index.js';
 import { formatDate } from '#lib/datetime.js';
 
-let status = $state<{ hasIdentity: boolean; createdAt?: string }>();
+let status = $state<{
+	hasIdentity: boolean;
+	createdAt?: string;
+	lastRecoveryAt?: string;
+}>();
 let open = $state(false);
 let pending = $state(false);
 let error = $state('');
@@ -65,6 +69,12 @@ function finish() {
 				Not set up.
 			{/if}
 		</p>
+		{#if status.lastRecoveryAt}
+			<p class="m-0 text-sm text-warning">
+				A recovery phrase was used to sign in on {formatDate(status.lastRecoveryAt)}. If that wasn't
+				you, create a new phrase and check your passkeys.
+			</p>
+		{/if}
 		{#if status.hasIdentity}
 			<Dialog.Root bind:open>
 				<Dialog.Trigger class={buttonVariants({ variant: 'outline' }) + ' min-h-11 compact:min-h-9'}>

@@ -237,9 +237,11 @@ export async function getOwnerIdentity(): Promise<string | undefined> {
 // getRecoveryStatus says whether the account has a recovery phrase and when it
 // was made. createdAt is undefined for a phrase made before the server kept the
 // date, so `hasIdentity` is what tells "no phrase yet" apart from "date unknown".
+// lastRecoveryAt is set once the phrase has been used to sign in.
 export async function getRecoveryStatus(): Promise<{
 	hasIdentity: boolean;
 	createdAt?: string;
+	lastRecoveryAt?: string;
 }> {
 	const res = await request('/auth/identity');
 	const body = (await res.json()) as Schemas['OwnerIdentity'];
@@ -247,6 +249,7 @@ export async function getRecoveryStatus(): Promise<{
 	return {
 		hasIdentity: Boolean(body.public_key),
 		createdAt: body.recovery_created_at,
+		lastRecoveryAt: body.last_recovery_at,
 	};
 }
 
