@@ -109,3 +109,52 @@ export function findDuplicateToken<
 			token.description.trim() === wanted,
 	);
 }
+
+// atLimit is whether an active token can't be extended any further but can
+// still be rotated. The server decides: `extend` is simply missing from
+// allowed_actions (#1352), so the browser works out no date or rule here.
+export function atLimit(token: {
+	status?: string;
+	allowed_actions?: string[];
+}): boolean {
+	const actions = token.allowed_actions ?? [];
+
+	return (
+		token.status === 'active' &&
+		actions.includes('rotate') &&
+		!actions.includes('extend')
+	);
+}
+
+// extendChoice is what the Extend dialog starts from and may not pass. The
+// last day comes from the server's `extendable_until`; the browser only turns
+// it into whole days from now. The default is 90 days, or 90 on top of what
+// is left when more than 90 remain, held to the limit.
+export function extendChoice(
+	token: { expires_at: string; extendable_until?: string },
+	now: Date = new Date(),
+): { days: number; minDays: number; maxDays: number } {
+	const dayMs = SECONDS_PER_DAY * 1000;
+	const left = Math.max(
+		0,
+		Math.floor((new Date(token.expires_at).getTime() - now.getTime()) / dayMs),
+	);
+	const maxDays = token.extendable_until
+		? Math.max(
+				1,
+				Math.floor(
+					(new Date(token.extendable_until).getTime() - now.getTime()) / dayMs,
+				),
+			)
+		: TTL_DAYS.max;
+	const wanted = left <= 90 ? 90 : left + 90;
+	// A day past what is left: anything shorter isn't an extension, and the
+	// server answers it with a 409.
+	const minDays = left + 1;
+
+	return {
+		days: Math.max(Math.min(wanted, maxDays), Math.min(minDays, maxDays)),
+		minDays,
+		maxDays,
+	};
+}

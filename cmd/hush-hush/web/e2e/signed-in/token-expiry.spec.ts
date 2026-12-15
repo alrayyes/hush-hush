@@ -55,7 +55,7 @@ async function expectWarning(page: Page, width: number) {
 	const rows = panel.getByRole(width < 768 ? 'listitem' : 'row');
 	const soon = rows.filter({ hasText: '000 expiry soon' });
 	await expect(soon).toContainText('Expires in 9 days');
-	await expect(soon.locator('svg')).toBeVisible();
+	await expect(soon.locator('svg.lucide-triangle-alert')).toBeVisible();
 	const far = rows.filter({ hasText: '000 expiry far' });
 	await expect(far).toBeVisible();
 	await expect(far).not.toContainText('Expires in');

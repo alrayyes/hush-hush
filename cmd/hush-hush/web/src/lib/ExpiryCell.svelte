@@ -2,14 +2,26 @@
 import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 import type { TokenStatus } from '#lib/api.js';
 import { formatDate } from '#lib/datetime.js';
-import { expiryWarning, tokenIsDead, tokenRemaining } from '#lib/tokens.js';
+import {
+	atLimit,
+	expiryWarning,
+	tokenIsDead,
+	tokenRemaining,
+} from '#lib/tokens.js';
 
 // What the Expires cell of both token tables holds. A token near its expiry
 // leads with the warning, icon and words as well as colour (#1251). The cards
 // show the same as a badge (TokenCard.svelte), and e2e/layout-parity.ts fails
 // if they drift (alrayyes/hush-hush#577).
-let { token }: { token: { status?: TokenStatus; expires_at: string } } =
-	$props();
+let {
+	token,
+}: {
+	token: {
+		status?: TokenStatus;
+		expires_at: string;
+		allowed_actions?: string[];
+	};
+} = $props();
 
 const warning = $derived(expiryWarning(token));
 const remaining = $derived(warning ? '' : tokenRemaining(token));
@@ -33,4 +45,7 @@ const remaining = $derived(warning ? '' : tokenRemaining(token));
 	<span class="block text-sm {tokenIsDead(token) ? 'text-error' : 'text-text-muted'}">
 		{remaining}
 	</span>
+{/if}
+{#if atLimit(token)}
+	<span data-testid="at-limit" class="block text-sm text-warning">At its limit</span>
 {/if}

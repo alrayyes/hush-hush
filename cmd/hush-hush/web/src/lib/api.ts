@@ -572,6 +572,21 @@ export async function rotateToken(
 	return res.json();
 }
 
+// Extends a token's expiry to ttlSeconds from now, up to the limit the server
+// reports as `extendable_until` (alrayyes/hush-hush#1352). The reply is the
+// token's metadata, so the dialog shows the server's own new expiry.
+export async function extendToken(
+	id: string,
+	ttlSeconds: number,
+): Promise<TokenMetadata> {
+	const res = await request(`/tokens/${encodeURIComponent(id)}/extend`, {
+		method: 'POST',
+		body: JSON.stringify({ ttl_seconds: ttlSeconds }),
+	});
+
+	return res.json();
+}
+
 export async function purgeToken(id: string): Promise<void> {
 	await request(`/tokens/${encodeURIComponent(id)}/purge`, {
 		method: 'DELETE',
@@ -611,6 +626,21 @@ export async function rotateConsumerToken(
 ): Promise<ConsumerTokenWithValue> {
 	const res = await request(
 		`/consumer-tokens/${encodeURIComponent(id)}/rotate`,
+		{
+			method: 'POST',
+			body: JSON.stringify({ ttl_seconds: ttlSeconds }),
+		},
+	);
+
+	return res.json();
+}
+
+export async function extendConsumerToken(
+	id: string,
+	ttlSeconds: number,
+): Promise<ConsumerTokenMetadata> {
+	const res = await request(
+		`/consumer-tokens/${encodeURIComponent(id)}/extend`,
 		{
 			method: 'POST',
 			body: JSON.stringify({ ttl_seconds: ttlSeconds }),
