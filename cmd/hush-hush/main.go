@@ -538,6 +538,10 @@ func newTokenPurgeCmd() *cobra.Command {
 				return fmt.Errorf("purge token: %w", err)
 			}
 
+			if err := auditTokenCmd(cmd.Context(), s, store.AuditActionTokenPurge, args[0]); err != nil {
+				return err
+			}
+
 			return nil
 		},
 	}
