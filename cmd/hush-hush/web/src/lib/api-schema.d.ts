@@ -542,6 +542,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/recover/begin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start signing in with the recovery phrase
+         * @description Keeps nothing and reads no account data, so it answers the same way
+         *     whether or not an owner exists. It returns a signed `id` that is good
+         *     for 2 minutes and a `challenge` derived from it. The browser signs
+         *     `lp("recover-prove-v1") || lp(id) || lp(challenge)` with the key made
+         *     from the recovery phrase, where `lp` is a 4-byte big-endian length
+         *     prefix, and sends that to `/auth/recover/prove`.
+         */
+        post: operations["beginRecovery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/recover/prove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prove the recovery phrase and get options for a new passkey
+         * @description Checks that the id is genuine, unexpired and unused, and that the
+         *     signature verifies against the stored recovery verifier. On success it
+         *     keeps a recovery ceremony for 30 minutes and returns the options for
+         *     creating a new passkey, a ceremony id and the identity wrapped under
+         *     the old phrase. The ceremony's own secret travels only in a `Secure`,
+         *     `HttpOnly`, `SameSite=Strict` cookie scoped to `/auth/recover/complete`.
+         *     Every failure, including an account with no verifier, answers one
+         *     identical 401, so the call doesn't tell a stranger which part was
+         *     wrong. There is no lockout counter; the proxy in front limits the rate.
+         */
+        post: operations["proveRecovery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/logout": {
         parameters: {
             query?: never;
@@ -1351,6 +1404,28 @@ export interface components {
              *     answered with a 401.
              */
             authenticated: boolean;
+        };
+        RecoverBeginResponse: {
+            /** @description Base64 of the expiry, a random nonce and a MAC over both. */
+            id: string;
+            /** @description Base64 of the HMAC of the id the verifier signs over. */
+            challenge: string;
+        };
+        RecoverProveRequest: {
+            /** @description The id `/auth/recover/begin` returned. */
+            id: string;
+            /** @description Base64 Ed25519 signature over `recover-prove-v1`, the id and the challenge. */
+            signature: string;
+        };
+        RecoverProveResponse: {
+            /** @description Public id of the ceremony the complete call signs over. */
+            ceremony_id: string;
+            /** @description WebAuthn creation options for `navigator.credentials.create`. */
+            options: {
+                [key: string]: unknown;
+            };
+            /** @description The identity wrapped under the old recovery phrase. */
+            recovery_wrapped_identity: string;
         };
         PhraseReplaceBeginRequest: {
             /** @description Base64 of the new phrase's 32-byte Ed25519 verifier key. */
@@ -2858,6 +2933,56 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    beginRecovery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The signed id and its challenge. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoverBeginResponse"];
+                };
+            };
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    proveRecovery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecoverProveRequest"];
+            };
+        };
+        responses: {
+            /** @description The ceremony, with the options for a new passkey. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoverProveResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             413: components["responses"]["PayloadTooLarge"];
             422: components["responses"]["UnprocessableEntity"];
         };

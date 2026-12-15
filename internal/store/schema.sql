@@ -188,3 +188,15 @@ CREATE TABLE IF NOT EXISTS webauthn_ceremonies (
     created_at TEXT NOT NULL,
     expires_at TEXT NOT NULL
 );
+
+-- A recovery sign-in that proved the phrase and is waiting for the new passkey
+-- (ADR 44). secret_hash is the SHA-256 of a random secret that only the
+-- browser's cookie holds. begin_nonce is unique, so one begin call proves once.
+CREATE TABLE IF NOT EXISTS recovery_ceremonies (
+    id TEXT PRIMARY KEY,
+    secret_hash TEXT NOT NULL,
+    begin_nonce TEXT NOT NULL UNIQUE,
+    data BLOB NOT NULL,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+);
