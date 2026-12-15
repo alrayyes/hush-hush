@@ -235,9 +235,13 @@ and no separate default credential to rotate away from. That same
 registration generates your escrowed writer identity and shows its
 break-glass recovery phrase exactly once - write it down before
 continuing, since the server never stores a copy. The phrase unlocks
-that identity if every passkey you register is ever lost. It doesn't sign
-you in: there's no screen that accepts it yet. If every passkey is gone,
-see "Starting over without a passkey" below.
+that identity if every passkey you register is ever lost. To use it, open
+Sign in, then "Can't sign in?", then "Use your recovery phrase". It asks for
+the twelve words, makes a new passkey and shows a replacement phrase. Only
+the last button changes anything: your old passkeys and old phrase stop
+working then, and Settings shows the date the phrase was used. The words
+never leave the browser. The steps have 30 minutes. If you have neither a
+passkey nor the phrase, see "Starting over without a passkey" below.
 
 ```sh
 PUBLIC_URL=http://localhost:8080 ./hush-hush
