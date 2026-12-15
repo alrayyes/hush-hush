@@ -94,7 +94,7 @@ func signedEscrow(tamper func(*hushhush.RegistrationFinishRequest, ed25519.Priva
 	}
 }
 
-func TestFirstRegistrationStoresTheRecoveryVerifierAndWhenItWasMade(t *testing.T) {
+func TestFirstRegistrationStoresTheRecoveryVerifier(t *testing.T) {
 	t.Parallel()
 
 	mux, s := newTestMux(t)
@@ -102,10 +102,68 @@ func TestFirstRegistrationStoresTheRecoveryVerifierAndWhenItWasMade(t *testing.T
 	rec := registerWithRecoveryVerifier(t, mux, signedEscrow(nil))
 	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
 
-	var verifier, createdAt string
-	require.NoError(t, s.DB().QueryRow(`SELECT recovery_verifier, recovery_created_at FROM users`).Scan(&verifier, &createdAt))
+	var verifier string
+	require.NoError(t, s.DB().QueryRow(`SELECT recovery_verifier FROM users`).Scan(&verifier))
 	require.NotEmpty(t, verifier)
+}
+
+func TestFirstRegistrationStoresWhenTheRecoveryPhraseWasMade(t *testing.T) {
+	t.Parallel()
+
+	mux, s := newTestMux(t)
+
+	rec := registerWithRecoveryVerifier(t, mux, signedEscrow(nil))
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+
+	var createdAt string
+	require.NoError(t, s.DB().QueryRow(`SELECT recovery_created_at FROM users`).Scan(&createdAt))
 	require.NotEmpty(t, createdAt)
+}
+
+func TestARegistrationWithoutAVerifierStoresNoVerifierOrDate(t *testing.T) {
+	t.Parallel()
+
+	mux, s := newTestMux(t)
+
+	rec := registerWithRecoveryVerifier(t, mux, func(string) hushhush.RegistrationFinishRequest {
+		return hushhush.RegistrationFinishRequest{
+			PublicKey:               "age1exampleexampleexample",
+			RecoveryWrappedIdentity: "recovery-wrapped-identity",
+		}
+	})
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+
+	var none bool
+	require.NoError(t, s.DB().QueryRow(`SELECT recovery_verifier IS NULL AND recovery_created_at IS NULL FROM users`).Scan(&none))
+	require.True(t, none)
+}
+
+func TestARecoverySignatureWithoutAVerifierIsRefused(t *testing.T) {
+	t.Parallel()
+
+	mux, _ := newTestMux(t)
+
+	rec := registerWithRecoveryVerifier(t, mux, func(challenge string) hushhush.RegistrationFinishRequest {
+		req := signedEscrow(nil)(challenge)
+		req.RecoveryVerifier = ""
+
+		return req
+	})
+	require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+}
+
+func TestARecoverySignatureMadeForAnotherPublicKeyIsRefused(t *testing.T) {
+	t.Parallel()
+
+	mux, _ := newTestMux(t)
+
+	rec := registerWithRecoveryVerifier(t, mux, func(challenge string) hushhush.RegistrationFinishRequest {
+		req := signedEscrow(nil)(challenge)
+		req.PublicKey = "age1anotherexampleexample"
+
+		return req
+	})
+	require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
 }
 
 func TestARecoveryVerifierWithABadSignatureStoresNothing(t *testing.T) {
