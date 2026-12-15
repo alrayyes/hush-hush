@@ -13,6 +13,7 @@ import (
 
 	hushhush "github.com/alrayyes/hush-hush/internal/api"
 	"github.com/descope/virtualwebauthn"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -120,10 +121,10 @@ func TestFirstRegistrationStoresWhenTheRecoveryPhraseWasMade(t *testing.T) {
 	require.NotEmpty(t, createdAt)
 }
 
-func TestARegistrationWithoutAVerifierStoresNoVerifierOrDate(t *testing.T) {
+func TestARegistrationWithABlobAndNoVerifierIsRefused(t *testing.T) {
 	t.Parallel()
 
-	mux, s := newTestMux(t)
+	mux, _ := newTestMux(t)
 
 	rec := registerWithRecoveryVerifier(t, mux, func(string) hushhush.RegistrationFinishRequest {
 		return hushhush.RegistrationFinishRequest{
@@ -131,11 +132,41 @@ func TestARegistrationWithoutAVerifierStoresNoVerifierOrDate(t *testing.T) {
 			RecoveryWrappedIdentity: "recovery-wrapped-identity",
 		}
 	})
-	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
 
-	var none bool
-	require.NoError(t, s.DB().QueryRow(`SELECT recovery_verifier IS NULL AND recovery_created_at IS NULL FROM users`).Scan(&none))
-	require.True(t, none)
+	assert.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+}
+
+func TestARegistrationWithABlobAndNoVerifierStoresNothing(t *testing.T) {
+	t.Parallel()
+
+	mux, s := newTestMux(t)
+
+	registerWithRecoveryVerifier(t, mux, func(string) hushhush.RegistrationFinishRequest {
+		return hushhush.RegistrationFinishRequest{
+			PublicKey:               "age1exampleexampleexample",
+			RecoveryWrappedIdentity: "recovery-wrapped-identity",
+		}
+	})
+
+	creds, err := s.ListCredentials(t.Context())
+	require.NoError(t, err)
+
+	assert.Empty(t, creds)
+}
+
+func TestASignedInCallerSendingEscrowFieldsIsRefused(t *testing.T) {
+	t.Parallel()
+
+	mux, _ := newTestMux(t)
+	_, _, firstRec := registerCredential(t, mux, nil, "first passkey")
+
+	rec := registerCredentialWithEscrow(t, mux, cookieFrom(t, firstRec, "session"), "second passkey",
+		hushhush.RegistrationFinishRequest{
+			PublicKey:               "age1anotheridentityexample",
+			RecoveryWrappedIdentity: "another-blob",
+		})
+
+	assert.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
 }
 
 func TestARecoverySignatureWithoutAVerifierIsRefused(t *testing.T) {
