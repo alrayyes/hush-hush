@@ -534,7 +534,7 @@ export async function deleteCredential(id: string): Promise<void> {
 // server. Hiding a button is cosmetic: the endpoints still enforce the rule
 // and a purge of an active token is a 409.
 export type TokenStatus = Schemas['TokenStatus'];
-export type TokenAction = 'rotate' | 'revoke' | 'purge';
+export type TokenAction = 'rotate' | 'extend' | 'revoke' | 'purge';
 
 export type TokenMetadata = Schemas['TokenMetadata'];
 

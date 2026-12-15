@@ -63,6 +63,7 @@ type objectStore interface {
 	PurgeWriteToken(ctx context.Context, id string) error
 	RevokeWriteToken(ctx context.Context, id string) error
 	RotateWriteToken(ctx context.Context, id string, ttl time.Duration) (store.WriteToken, string, error)
+	ExtendWriteToken(ctx context.Context, id string, ttl, maxLife time.Duration) (store.WriteToken, error)
 	UpdateWriteTokenUsage(ctx context.Context, id, usedAt string) error
 
 	AuthenticateConsumerToken(ctx context.Context, token string) (id, consumer string, valid bool, err error)
@@ -71,6 +72,7 @@ type objectStore interface {
 	PurgeConsumerToken(ctx context.Context, id string) error
 	RevokeConsumerToken(ctx context.Context, id string) error
 	RotateConsumerToken(ctx context.Context, id string, ttl time.Duration) (store.ConsumerToken, string, error)
+	ExtendConsumerToken(ctx context.Context, id string, ttl, maxLife time.Duration) (store.ConsumerToken, error)
 	UpdateConsumerTokenUsage(ctx context.Context, id, usedAt string) error
 
 	Register(ctx context.Context, reg store.Registration) error
@@ -188,6 +190,7 @@ func registerTokenRoutes(mux limitedMux, s objectStore) {
 	mux.HandleFunc("GET /tokens", requireSession(s, handleListTokens(s)))
 	mux.HandleFunc("DELETE /tokens/{id}", requireSession(s, requireCSRF(handleRevokeToken(s))))
 	mux.HandleFunc("POST /tokens/{id}/rotate", requireSession(s, requireCSRF(handleRotateToken(s))))
+	mux.HandleFunc("POST /tokens/{id}/extend", requireSession(s, requireCSRF(handleExtendToken(s))))
 	mux.HandleFunc("DELETE /tokens/{id}/purge", requireSession(s, requireCSRF(handlePurgeToken(s))))
 
 	// A consumer token's own scope is narrower than a write token's, so
@@ -199,6 +202,7 @@ func registerTokenRoutes(mux limitedMux, s objectStore) {
 	mux.HandleFunc("GET /consumer-tokens", requireWriteAccess(s, false, handleListConsumerTokens(s)))
 	mux.HandleFunc("DELETE /consumer-tokens/{id}", requireWriteAccess(s, true, handleRevokeConsumerToken(s)))
 	mux.HandleFunc("POST /consumer-tokens/{id}/rotate", requireWriteAccess(s, true, handleRotateConsumerToken(s)))
+	mux.HandleFunc("POST /consumer-tokens/{id}/extend", requireSession(s, requireCSRF(handleExtendConsumerToken(s))))
 	mux.HandleFunc("DELETE /consumer-tokens/{id}/purge", requireWriteAccess(s, true, handlePurgeConsumerToken(s)))
 }
 
