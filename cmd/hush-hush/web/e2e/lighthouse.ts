@@ -238,6 +238,7 @@ async function main() {
 					},
 				});
 				await page.getByRole('button', { name: 'Create a passkey' }).click();
+				await page.getByRole('checkbox').check();
 				await page
 					.getByRole('button', { name: "I've saved it" })
 					.click({ timeout: 10_000 });

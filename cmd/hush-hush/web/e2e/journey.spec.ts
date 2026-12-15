@@ -171,6 +171,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		recoveryPhrase,
 	);
 
+	await page.getByRole('checkbox').check();
 	await page
 		.getByRole('button', { name: "I've saved it" })
 		.click({ timeout: 10_000 });
