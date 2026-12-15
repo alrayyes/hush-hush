@@ -30,6 +30,10 @@ const (
 	AuditActionTokenPurge  AuditAction = "token_purge"
 	// AuditActionRecoveryUsed is a sign-in through the recovery phrase.
 	AuditActionRecoveryUsed AuditAction = "recovery_used"
+	// AuditActionRecoveryPhraseReplaced is the owner swapping the recovery
+	// phrase for a new one while signed in. Like AuditActionRecoveryUsed, its
+	// object_id is the owner's user id, since the log is per object.
+	AuditActionRecoveryPhraseReplaced AuditAction = "recovery_phrase_replaced"
 )
 
 // AuditOption sets an optional field on an audit entry.

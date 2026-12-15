@@ -256,10 +256,29 @@ func handleReplacePhrase(s objectStore, wa *webauthn.WebAuthn) http.HandlerFunc 
 		case err != nil:
 			writeInternalError(w, r, err)
 		default:
+			if !recordPhraseReplaced(s, w, r) {
+				return
+			}
+
 			clearCeremonyCookie(w)
 			w.WriteHeader(http.StatusNoContent)
 		}
 	}
+}
+
+// recordPhraseReplaced appends the audit row for a replaced phrase, with the
+// owner's user id as the object since the log is per object. It runs after the
+// swap commits, as the token handlers' audit writes do, so a failed write
+// answers 500 with the new phrase already in place.
+func recordPhraseReplaced(s objectStore, w http.ResponseWriter, r *http.Request) bool {
+	id, err := s.CurrentUserID(r.Context())
+	if err != nil {
+		writeInternalError(w, r, err)
+
+		return false
+	}
+
+	return recordTokenAudit(s, w, r, store.AuditActionRecoveryPhraseReplaced, id)
 }
 
 // checkPhraseReplacement runs every check that must pass before anything is

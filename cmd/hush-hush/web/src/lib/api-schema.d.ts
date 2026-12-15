@@ -1331,10 +1331,12 @@ export interface components {
             /**
              * @description What happened. `create`, `read`, `update` and `delete` are about a
              *     secret object. The `token_` actions are about a token, and then
-             *     `object_id` is the token's id and never its secret.
+             *     `object_id` is the token's id and never its secret. The `recovery_`
+             *     actions are about the owner's recovery phrase, and then `object_id`
+             *     is the owner's user id.
              * @enum {string}
              */
-            action: "create" | "read" | "update" | "delete" | "token_create" | "token_rotate" | "token_extend" | "token_revoke" | "token_purge" | "recovery_used";
+            action: "create" | "read" | "update" | "delete" | "token_create" | "token_rotate" | "token_extend" | "token_revoke" | "token_purge" | "recovery_used" | "recovery_phrase_replaced";
             /** Format: date-time */
             timestamp: string;
             /** @description The caller's presented identity, if any. */
