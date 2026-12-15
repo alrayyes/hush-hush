@@ -1,5 +1,19 @@
 # Changelog
 
+## [5.12.0](https://github.com/alrayyes/hush-hush/compare/v5.11.0...v5.12.0) (2026-12-15)
+
+
+### Features
+
+* **api:** finish a recovery sign-in with a new passkey and a new phrase ([#1394](https://github.com/alrayyes/hush-hush/issues/1394)) ([b14d2e4](https://github.com/alrayyes/hush-hush/commit/b14d2e48eb0e7e73d6a61841e742ddf0f33b18ab))
+* **web:** sign in with the recovery phrase ([#1398](https://github.com/alrayyes/hush-hush/issues/1398)) ([433f396](https://github.com/alrayyes/hush-hush/commit/433f396286058be762c10dcbd058780640af2dbc))
+
+
+### Bug Fixes
+
+* **api:** refuse escrow fields from a signed-in caller and a blob with no verifier ([#1395](https://github.com/alrayyes/hush-hush/issues/1395)) ([b7c05c3](https://github.com/alrayyes/hush-hush/commit/b7c05c3c1d06053fe674834d1e47bd1ac8d379d2))
+* **api:** serve the recovery sign-in page's route ([#1399](https://github.com/alrayyes/hush-hush/issues/1399)) ([264a4fd](https://github.com/alrayyes/hush-hush/commit/264a4fd8140ef2976132b94e1faa455094a034a2))
+
 ## [5.11.0](https://github.com/alrayyes/hush-hush/compare/v5.10.0...v5.11.0) (2026-12-15)
 
 
