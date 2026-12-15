@@ -402,3 +402,17 @@ func TestTokenExtendIsAudited(t *testing.T) {
 	require.Equal(t, []string{"token_extend"}, actions)
 	require.Equal(t, "cli", actor)
 }
+
+func TestTokenPurgeIsAudited(t *testing.T) {
+	id := seedToken(t)
+
+	_, err := runTokenCmd(t, "token", "revoke", id)
+	require.NoError(t, err)
+
+	_, err = runTokenCmd(t, "token", "purge", id)
+	require.NoError(t, err)
+
+	actions, actor := auditActions(t, os.Getenv("DB_PATH"), id)
+	require.Contains(t, actions, "token_purge")
+	require.Equal(t, "cli", actor)
+}
