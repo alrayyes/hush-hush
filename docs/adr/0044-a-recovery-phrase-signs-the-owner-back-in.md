@@ -56,27 +56,38 @@ produce the same bytes.
    `recovery_ceremonies`. The row has its own random 128-bit secret, a
    separate unique column for the begin nonce, the WebAuthn session data for a
    new passkey, and an expiry. The response carries the creation options and
-   sets a `HttpOnly`, `SameSite=Strict` cookie holding the row's secret,
-   which has nothing to do with the nonce, so an id seen in a log or by an
-   extension can't forge it. Only someone who holds the phrase can add a row.
+   sets a `Secure`, `HttpOnly`, `SameSite=Strict` cookie holding the row's
+   secret, scoped to `Path=/auth/recover/complete` with a two-minute
+   `Max-Age`. The secret has nothing to do with the nonce, so an id seen in
+   a log or by an extension can't forge it. The body also carries a public
+   ceremony id, which isn't the secret, and the owner's
+   `recovery_wrapped_identity`, since the browser can't open the identity
+   without it. Only someone who holds the phrase can add a row.
 3. `POST /auth/recover/complete` needs that cookie, and the cookie isn't
    enough. The request carries the new passkey's attestation, the identity
    wrapped under the new passkey, a new recovery blob and the new verifier,
    and a signature by the stored (old) verifier over
-   `recover-complete-v1 || secret || H(payload)`, where the hash covers every
-   one of those fields. A second signature by the new verifier over the same
-   bytes proves the client holds the new key. One transaction then consumes
+   `recover-complete-v1 || ceremony id || H(payload)`. The cookie secret isn't
+   signed, because page script can't read a `HttpOnly` cookie. The server
+   checks it separately, and also checks that the id names the same row.
+   `H(payload)` hashes the attestation, the wrapped identity, the new blob
+   and the new verifier as length-prefixed fields in that fixed order. A
+   second signature by the new verifier over `recover-complete-new-v1 ||
+   ceremony id || H(payload)` proves the client holds the new key. One transaction then consumes
    the row, stores the new passkey, deletes every old passkey, every session,
    the old phrase and every other open ceremony row, writes the new blob,
    verifier and `recovery_created_at`, and starts a session. It never changes
    `public_key`, and it rejects an empty blob or verifier. Secrets, consumers
    and tokens stay.
 
-A used nonce stays recorded until its id expires, so replaying a `prove`
-request mints no second row. A rolled-back transaction leaves the row, and two
-concurrent completes can't both win, because the row is consumed inside the
-transaction and the first commit changes the stored verifier the second one
-must match. Each write sweeps expired rows.
+A used nonce stays recorded until its id expires, in a `recovery_nonces`
+table of its own that `complete`'s deletes spare, so replaying a `prove`
+request mints no second row even after the ceremony row is gone. A
+rolled-back transaction leaves the row. Two concurrent completes can't both
+win, because `complete` reads the stored verifier, checks the old-verifier
+signature and consumes the row all inside one write transaction, and the
+first commit changes the verifier the second must match. Each write sweeps
+expired rows and nonces.
 
 The identity key doesn't change, so every secret sealed to it still opens.
 
@@ -182,8 +193,10 @@ and a notification on replacement and recovery.
 
 ## Consequences
 
-- Two new columns, `recovery_verifier` and `recovery_created_at`, added with
-  `addColumnIfMissing`, and a `recovery_ceremonies` table.
+- Three new columns, `recovery_verifier`, `recovery_created_at` and
+  `last_recovery_at` (the date Settings shows), added with
+  `addColumnIfMissing`, and the tables `recovery_ceremonies` and
+  `recovery_nonces`.
 - Five new operations in `api/openapi.yaml`. They carry `x-mcp-excluded` (a
   browser ceremony an agent can't perform) and `x-cli-excluded`, with the
   reason that the phrase never leaves the browser.
