@@ -40,7 +40,7 @@ dependency (age-encryption pulls it in today, which isn't a pin of ours).
 
 Every signature covers a domain-separated message: a label that names the
 operation (`recover-prove-v1`, `recover-complete-v1`, `recover-complete-new-v1`,
-`phrase-replace-v1`)
+`phrase-replace-v1`, `register-escrow-v1`)
 followed by length-prefixed fields, so no two operations or field splits can
 produce the same bytes.
 
@@ -90,9 +90,12 @@ produce the same bytes.
 
 When the 30 minutes pass, nothing has changed: the old passkeys, sessions and
 phrase all still work, and the owner starts again from the phrase. The limit
-is a security timeout the owner can lift by starting over, which is the
-extendable case WCAG 2.2.1 allows, and the page says how long is left and
-what happens at the end.
+is a security timeout of 30 minutes, after which nothing has changed. Starting
+over isn't the "extend" WCAG 2.2.1 asks for (a warning, then at least 20
+seconds to extend with a simple action, at least ten times), so this is a known
+departure from that criterion, not a claim of meeting it. The page shows an
+expiry message: "This took too long, so nothing changed. Your old phrase still
+works, and the new one doesn't. Start again." There is no countdown.
 
 A used nonce stays recorded until its id expires, in a `recovery_nonces`
 table of its own that `complete`'s deletes spare, so replaying a `prove`
@@ -137,7 +140,8 @@ It needs a session, the CSRF token and a fresh user-verified WebAuthn
 assertion, so a stolen session cookie alone can't plant a new verifier. It
 takes one passkey prompt, in this order:
 
-1. The browser makes the new phrase, its verifier and the new blob first.
+1. The browser makes the new phrase and its verifier. The blob can't exist
+   yet: it wraps the identity, which step 3 opens.
 2. `POST /auth/recovery-phrase/begin` takes the new verifier and returns a
    single-use nonce tied to the session and tagged for this purpose, so a
    captured login assertion can't be reused. The WebAuthn challenge is
@@ -146,7 +150,8 @@ takes one passkey prompt, in this order:
 3. One assertion proves presence and, through the PRF extension, opens the
    identity the new blob wraps. The server asks for the PRF extension, since
    its WebAuthn library rejects output nobody requested. The browser strips
-   the PRF result from the assertion before it sends it.
+   the PRF result from the assertion before it sends it. The browser then
+   wraps the identity into the new blob.
 4. The new verifier signs `phrase-replace-v1 || nonce || H(new blob)`, which
    proves the client holds the key and binds the blob to this change.
 
@@ -176,22 +181,33 @@ left behind by a failed `complete` is harmless.
 
 `users.recovery_created_at` records when the current phrase was made, and
 Settings shows it. A phrase made before this column and its verifier existed
-has neither, so it can't be used to sign in. Those accounts see "no usable
-phrase" and set a new one while signed in.
+has neither, so it can't be used to sign in. Those accounts see "Not set up"
+and set a new one while signed in.
+
+### A first registration signs what it stores
+
+Every new install starts here. `/auth/register/finish` accepts and stores
+`recovery_verifier` and `recovery_created_at` on the first registration, with
+the blob and verifier required together. The new verifier signs
+`register-escrow-v1 || registration challenge || H(public_key, blob, verifier)`,
+every field length-prefixed, a fifth label beside the four above. The
+signature proves the browser holds the key for the verifier it uploads, and
+binds the verifier to this registration, not another.
 
 ### An account with no escrowed identity
 
 It has no phrase to make: `CurrentUserPublicKey` is empty and the owner
-recipient isn't offered. Setting up a phrase there is a registration with an
-identity attached, which `requireSameEscrow` already allows while `public_key`
-is NULL. `/auth/register/finish` accepts and stores a verifier and
-`recovery_created_at` on that first registration, with the blob and verifier
-required together and a signature by the new verifier. That path needs only a
-session today (`registrationIsAuthorized`), so a signed-in owner going through
-it must also present the fresh assertion. No secret was sealed to a key the owner lacks, since the owner
-recipient is only offered once a key exists. A secret sealed to the owner's key
-after the identity is lost with no phrase is the unrecoverable case ADR 21
-already names.
+recipient isn't offered. Setting one up must not mean creating another
+passkey. So `PUT /auth/recovery-phrase` also accepts `public_key` and a wrapped
+identity for the asserting passkey if it has PRF, and writes them only where
+`public_key IS NULL`. The signature by the new verifier covers those fields too, and
+the owner still gives one fresh assertion, so it stays one prompt.
+`/auth/register/finish` then refuses `public_key`, a recovery blob or a
+verifier from a signed-in caller, which closes the session-only path
+`registrationIsAuthorized` allows today. No secret was sealed to a key the owner
+lacks, since the owner recipient is only offered once a key exists. A secret
+sealed to the owner's key after the identity is lost with no phrase is the
+unrecoverable case ADR 21 already names.
 
 ### The owner is told in the audit log
 
