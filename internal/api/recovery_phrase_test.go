@@ -167,6 +167,56 @@ func TestReplacingThePhraseStoresWhenItWasMade(t *testing.T) {
 	require.NotEmpty(t, createdAt)
 }
 
+func (o phraseOwner) replacedEntries(t *testing.T) []store.AuditLogEntry {
+	t.Helper()
+
+	entries, err := o.store.QueryAuditLog(t.Context(), store.AuditLogFilter{})
+	require.NoError(t, err)
+
+	var out []store.AuditLogEntry
+
+	for _, e := range entries {
+		if e.Action == store.AuditActionRecoveryPhraseReplaced {
+			out = append(out, e)
+		}
+	}
+
+	return out
+}
+
+func TestReplacingThePhraseWritesOneAuditEntry(t *testing.T) {
+	t.Parallel()
+
+	o := newPhraseOwner(t)
+
+	rec := o.replacePhrase(t, signsReplacement)
+	require.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
+	require.Len(t, o.replacedEntries(t), 1)
+}
+
+func TestReplacingThePhraseNamesTheOwnerAsTheAuditObject(t *testing.T) {
+	t.Parallel()
+
+	o := newPhraseOwner(t)
+
+	rec := o.replacePhrase(t, signsReplacement)
+	require.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
+
+	id, err := o.store.CurrentUserID(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, id, o.replacedEntries(t)[0].ObjectID)
+}
+
+func TestARefusedReplacementWritesNoAuditEntry(t *testing.T) {
+	t.Parallel()
+
+	o := newPhraseOwner(t)
+
+	rec := o.replacePhrase(t, func([]byte, ed25519.PrivateKey) []byte { return make([]byte, ed25519.SignatureSize) })
+	require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+	require.Empty(t, o.replacedEntries(t))
+}
+
 func TestAReplacementWithABadSignatureKeepsTheOldPhrase(t *testing.T) {
 	t.Parallel()
 
