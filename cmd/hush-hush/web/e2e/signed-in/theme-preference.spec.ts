@@ -15,7 +15,8 @@ test('a theme chosen once is still there after localStorage is cleared', async (
 	const other = start === 'dark' ? 'light' : 'dark';
 
 	const saved = page.waitForResponse(
-		(res) => res.url().endsWith('/preferences') && res.request().method() === 'PUT',
+		(res) =>
+			res.url().endsWith('/preferences') && res.request().method() === 'PUT',
 	);
 	await page
 		.getByRole('button', { name: /switch to (dark|light) mode/i })
