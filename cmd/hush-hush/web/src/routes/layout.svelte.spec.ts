@@ -11,6 +11,8 @@ const stub = vi.hoisted(() => ({
 	logout: vi.fn(),
 	invalidate: vi.fn(),
 	goto: vi.fn(),
+	getPreferences: vi.fn(),
+	putTheme: vi.fn(),
 }));
 
 vi.mock('$app/state', () => ({
@@ -28,6 +30,8 @@ vi.mock('$app/navigation', () => ({
 vi.mock('#lib/api.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/api.js')>()),
 	logout: stub.logout,
+	getPreferences: stub.getPreferences,
+	putTheme: stub.putTheme,
 }));
 
 const children = createRawSnippet(() => ({
@@ -41,7 +45,18 @@ const data = {
 };
 
 beforeEach(() => {
-	for (const fn of [stub.logout, stub.invalidate, stub.goto]) fn.mockReset();
+	for (const fn of [
+		stub.logout,
+		stub.invalidate,
+		stub.goto,
+		stub.getPreferences,
+		stub.putTheme,
+	])
+		fn.mockReset();
+	stub.getPreferences.mockResolvedValue({ theme: null });
+	stub.putTheme.mockResolvedValue({ theme: 'dark' });
+	localStorage.removeItem('theme');
+	document.documentElement.setAttribute('data-theme', 'light');
 	stub.url = new URL('http://localhost/');
 });
 
@@ -172,4 +187,107 @@ test('a consumer view keeps the nav on Consumers', async () => {
 	await render(Layout, { data, children });
 
 	await expect.poll(() => current(navLinks('Primary'))).toEqual(['Consumers']);
+});
+
+// #1335: a signed-in owner's theme is kept on the server, so it follows them
+// to a browser that has never seen their choice.
+test('a signed-in page adopts the theme the server saved', async () => {
+	stub.getPreferences.mockResolvedValue({ theme: 'dark' });
+
+	await render(Layout, { data, children });
+
+	await expect
+		.poll(() => document.documentElement.getAttribute('data-theme'))
+		.toBe('dark');
+	expect(localStorage.getItem('theme')).toBe('dark');
+});
+
+test('a choice made in this browser is saved when the server has none', async () => {
+	localStorage.setItem('theme', 'dark');
+
+	await render(Layout, { data, children });
+
+	await expect.poll(() => stub.putTheme.mock.calls).toEqual([['dark']]);
+});
+
+test('flipping the toggle while signed in saves the new theme', async () => {
+	const screen = await render(Layout, { data, children });
+
+	await screen.getByRole('button', { name: 'Account menu' }).click();
+	await screen
+		.getByRole('dialog', { name: 'Account' })
+		.getByRole('button', { name: 'Switch to dark mode' })
+		.click();
+
+	await expect.poll(() => stub.putTheme.mock.calls).toEqual([['dark']]);
+	expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+});
+
+test('a toggle made before the saved theme arrives is not reverted by it', async () => {
+	let arrive: (v: { theme: string | null }) => void = () => {};
+	stub.getPreferences.mockReturnValue(
+		new Promise((resolve) => {
+			arrive = resolve;
+		}),
+	);
+	const screen = await render(Layout, { data, children });
+
+	await screen.getByRole('button', { name: 'Account menu' }).click();
+	await screen
+		.getByRole('dialog', { name: 'Account' })
+		.getByRole('button', { name: 'Switch to dark mode' })
+		.click();
+	arrive({ theme: 'light' });
+	await new Promise((r) => setTimeout(r, 50));
+
+	expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+});
+
+test('a failed save does not undo the visible change', async () => {
+	stub.putTheme.mockRejectedValue(new Error('down'));
+	const screen = await render(Layout, { data, children });
+
+	await screen.getByRole('button', { name: 'Account menu' }).click();
+	await screen
+		.getByRole('dialog', { name: 'Account' })
+		.getByRole('button', { name: 'Switch to dark mode' })
+		.click();
+
+	await expect.poll(() => stub.putTheme.mock.calls.length).toBe(1);
+	expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+});
+
+test('signed out, the page asks the server nothing and the toggle saves nothing', async () => {
+	const screen = await render(Layout, {
+		data: { ...data, authenticated: false },
+		children,
+	});
+
+	await screen
+		.getByRole('button', { name: 'Switch to dark mode' })
+		.first()
+		.click();
+
+	expect(stub.getPreferences).not.toHaveBeenCalled();
+	expect(stub.putTheme).not.toHaveBeenCalled();
+});
+
+test('a toggle made while signed out does not stop the saved theme applying after sign-in', async () => {
+	stub.getPreferences.mockResolvedValue({ theme: 'light' });
+	const screen = await render(Layout, {
+		data: { ...data, authenticated: false },
+		children,
+	});
+
+	await screen
+		.getByRole('button', { name: 'Switch to dark mode' })
+		.first()
+		.click();
+	expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+
+	await screen.rerender({ data, children });
+
+	await expect
+		.poll(() => document.documentElement.getAttribute('data-theme'))
+		.toBe('light');
 });

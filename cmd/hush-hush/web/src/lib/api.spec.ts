@@ -4,12 +4,14 @@ import {
 	deleteObject,
 	getHealth,
 	getObjectValue,
+	getPreferences,
 	listConsumerDirectory,
 	listObjects,
 	listTokens,
 	listVariants,
 	NetworkError,
 	patchObject,
+	putTheme,
 	setConsumerPublicKey,
 	updateObject,
 } from './api';
@@ -351,5 +353,44 @@ describe('a request that gets no response', () => {
 		);
 
 		await expect(getHealth()).rejects.toBeInstanceOf(NetworkError);
+	});
+});
+
+describe('preferences', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	function stubFetch(body: unknown) {
+		const fetchMock = vi
+			.fn()
+			.mockImplementation(
+				async () => new Response(JSON.stringify(body), { status: 200 }),
+			);
+		vi.stubGlobal('fetch', fetchMock);
+		vi.stubGlobal('document', { cookie: 'csrf_token=abc' });
+
+		return fetchMock;
+	}
+
+	it('reads the saved theme from GET /preferences', async () => {
+		const fetchMock = stubFetch({ theme: 'dark' });
+
+		const prefs = await getPreferences();
+
+		expect(fetchMock.mock.calls[0][0]).toBe('/preferences');
+		expect(prefs.theme).toBe('dark');
+	});
+
+	it('saves a theme with PUT /preferences and the CSRF token', async () => {
+		const fetchMock = stubFetch({ theme: 'light' });
+
+		await putTheme('light');
+
+		const [path, init] = fetchMock.mock.calls[0];
+		expect(path).toBe('/preferences');
+		expect(init.method).toBe('PUT');
+		expect(JSON.parse(init.body)).toEqual({ theme: 'light' });
+		expect(new Headers(init.headers).get('X-CSRF-Token')).toBe('abc');
 	});
 });
