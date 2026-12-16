@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.18.0](https://github.com/alrayyes/hush-hush/compare/v5.17.0...v5.18.0) (2026-12-16)
+
+
+### Features
+
+* **web:** act on a secret from its list row ([#1417](https://github.com/alrayyes/hush-hush/issues/1417)) ([4658663](https://github.com/alrayyes/hush-hush/commit/465866389e7a5612a023ba4b2146d10e87935b08))
+
 ## [5.17.0](https://github.com/alrayyes/hush-hush/compare/v5.16.0...v5.17.0) (2026-12-16)
 
 
