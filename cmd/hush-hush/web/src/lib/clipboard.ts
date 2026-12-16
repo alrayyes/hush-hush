@@ -12,6 +12,9 @@ export function createCopier<K>(
 ) {
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	// Which state is showing, so the next outcome can clear the other one.
+	// Presses are numbered, so a write that finishes after a newer press began
+	// doesn't replace what that press shows.
+	let latest = 0;
 	let showing: 'copied' | 'failed' | null = null;
 
 	function succeeded(key: K) {
@@ -38,14 +41,15 @@ export function createCopier<K>(
 
 	return {
 		async copy(key: K, text: string) {
+			const press = ++latest;
 			try {
 				await navigator.clipboard.writeText(text);
 			} catch {
-				failed(key);
+				if (press === latest) failed(key);
 
 				return;
 			}
-			succeeded(key);
+			if (press === latest) succeeded(key);
 		},
 		// For text that has to be fetched first. Safari and Firefox only allow a
 		// write inside the click, so where ClipboardItem exists it gets the
@@ -53,6 +57,7 @@ export function createCopier<K>(
 		// first. Nothing is fetched until this is called, and a failed fetch is
 		// reported as a failure, never as a copy.
 		async copyFrom(key: K, fetchText: () => Promise<string>) {
+			const press = ++latest;
 			try {
 				if (typeof ClipboardItem === 'undefined') {
 					await navigator.clipboard.writeText(await fetchText());
@@ -65,11 +70,11 @@ export function createCopier<K>(
 					]);
 				}
 			} catch {
-				failed(key);
+				if (press === latest) failed(key);
 
 				return;
 			}
-			succeeded(key);
+			if (press === latest) succeeded(key);
 		},
 		dispose() {
 			clearTimeout(timer);

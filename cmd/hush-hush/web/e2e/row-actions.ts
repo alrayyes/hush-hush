@@ -4,12 +4,14 @@ import { expect, type Locator, type Page } from '@playwright/test';
 // fetches the value and records one read. The page needs the clipboard-read
 // and clipboard-write permissions.
 export const copySealedButton = (row: Locator) =>
-	row.getByRole('button', { name: 'Copy sealed', exact: true });
+	row.getByRole('button', { name: /^Copy sealed value of/ });
 
 // Presses Copy sealed on the row and returns the base64 ciphertext it copied.
 export async function copySealed(page: Page, row: Locator): Promise<string> {
 	await copySealedButton(row).click();
-	await expect(row.getByRole('button', { name: 'Copied' })).toBeVisible();
+	await expect(
+		row.getByRole('button', { name: /^Copied sealed value of/ }),
+	).toBeVisible();
 
 	return page.evaluate(() => navigator.clipboard.readText());
 }
