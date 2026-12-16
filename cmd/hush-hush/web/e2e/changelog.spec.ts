@@ -122,6 +122,7 @@ test('at 390px links stay inline and dependency updates open', async ({
 		if ((await summary.count()) > 0 || (await older.count()) === 0) break;
 		await older.click();
 	}
+	await expect(summary).toBeVisible();
 	expect((await summary.boundingBox())?.height).toBeGreaterThanOrEqual(36);
 	await summary.click();
 

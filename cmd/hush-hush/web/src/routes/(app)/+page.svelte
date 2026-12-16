@@ -963,7 +963,7 @@ function openConsumers(object: ObjectMetadata) {
 									size="sm"
 									class="min-h-11 compact:min-h-9"
 									aria-label={sealedLabel(object).name}
-							onclick={() => sealedCopier.copyFrom(object.id, () => getObjectValue(object.slug, object.id))}
+									onclick={() => sealedCopier.copyFrom(object.id, () => getObjectValue(object.slug, object.id))}
 								>
 									{sealedLabel(object).text}
 								</Button>
