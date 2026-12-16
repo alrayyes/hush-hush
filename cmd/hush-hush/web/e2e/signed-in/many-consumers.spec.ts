@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import * as age from 'age-encryption';
-import { fromRowMenu, moreButton } from '../row-menu.js';
+import { copySealedButton, openDelete } from '../row-actions.js';
 
 // A variant can have a hundred consumers, and a secret can have the longest slug,
 // ten of the longest tags and a long description (alrayyes/hush-hush#752, #894,
@@ -80,7 +80,7 @@ test('a hundred consumers and the longest values fit the Secrets and Consumers p
 					document.documentElement.clientWidth,
 			),
 		).toBe(true);
-		await expect(moreButton(rowFor('many_consumers'))).toBeInViewport();
+		await expect(copySealedButton(rowFor('many_consumers'))).toBeInViewport();
 
 		// alrayyes/Hush-Hush#894: the consumers directory pages at 20 with the
 		// shared pager. The 100 consumers seeded above are five pages and more.
@@ -153,21 +153,22 @@ test('a hundred consumers and the longest values fit the Secrets and Consumers p
 				),
 				`no horizontal scroll at ${String(width)}px`,
 			).toBe(true);
-			const widestMore = moreButton(widestSecret);
+			const widestMore = copySealedButton(widestSecret);
 			await widestMore.scrollIntoViewIfNeeded();
 			await expect(widestMore).toBeInViewport({ ratio: 1 });
 		}
 
 		// alrayyes/Hush-Hush#905: a hovered Delete button stays readable in both
 		// themes. The scans above never hover, which is how the dark hover colour
-		// slipped under 4.5:1.
+		// slipped under 4.5:1. Delete sits on the secret's own page
+		// (alrayyes/hush-hush#1408).
+		await rowFor(widestSlug).getByRole('link').first().click();
 		for (const theme of ['dark', 'light']) {
 			await page.evaluate(
 				(t) => document.documentElement.setAttribute('data-theme', t),
 				theme,
 			);
-			await moreButton(rowFor(widestSlug)).click();
-			await page.getByRole('menuitem', { name: 'Delete…' }).hover();
+			await page.getByRole('button', { name: 'Delete…' }).hover();
 			// The button's colours transition (transition-all): axe would sample
 			// a mid-fade colour and report a contrast failure that isn't real.
 			await page.waitForFunction(() => document.getAnimations().length === 0);
@@ -175,12 +176,12 @@ test('a hundred consumers and the longest values fit the Secrets and Consumers p
 				.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
 				.analyze();
 			expect(hoverResults.violations, `hovered Delete in ${theme}`).toEqual([]);
-			await page.keyboard.press('Escape');
 		}
+		await page.goto('/');
 
 		// The confirm dialog's Delete sits on the popover surface, a step lighter
 		// than the page, where the same tint has less contrast.
-		await fromRowMenu(page, page.getByRole('row').nth(1), 'Delete…');
+		await openDelete(page, page.getByRole('row').nth(1));
 		const confirmDelete = page
 			.getByRole('alertdialog')
 			.getByRole('button', { name: 'Delete' });

@@ -1,7 +1,6 @@
 <script lang="ts">
-import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
-import { DropdownMenu } from 'bits-ui';
 import { onDestroy } from 'svelte';
+import { getObjectValue } from '#lib/api.js';
 import { actorLabel, actorName } from '#lib/attribution.js';
 import ConsumerList from '#lib/ConsumerList.svelte';
 import { createCopier } from '#lib/clipboard.js';
@@ -19,7 +18,6 @@ import EditSecretDialog from '#lib/EditSecretDialog.svelte';
 import HelpButton from '#lib/help/HelpButton.svelte';
 import LearnMore from '#lib/help/LearnMore.svelte';
 import TagDot from '#lib/TagDot.svelte';
-import ViewSealedDialog from '#lib/ViewSealedDialog.svelte';
 import { goto, invalidate } from '$app/navigation';
 import { page } from '$app/state';
 import type { PageData } from './$types';
@@ -53,7 +51,6 @@ const command = $derived(
 );
 
 let editDialog: EditSecretDialog | undefined = $state();
-let viewDialog: ViewSealedDialog | undefined = $state();
 let deleteDialog: DeleteSecretDialog | undefined = $state();
 
 const label = $derived(
@@ -76,9 +73,6 @@ async function saved(slug: string, id: string) {
 async function deleted() {
 	await goto('/', { replaceState: true });
 }
-
-const menuItem =
-	'flex min-h-11 cursor-pointer items-center rounded-md px-3 text-sm outline-none data-highlighted:bg-border-subtle';
 </script>
 
 <svelte:head>
@@ -97,6 +91,15 @@ const menuItem =
 				<Button variant="outline" class="min-h-11 compact:min-h-9" onclick={() => copier.copy('name', data.slug)}>
 					{copied === 'name' ? 'Copied' : 'Copy name'}
 				</Button>
+				<!-- The value is fetched on press, not on load: fetching it
+					records a read (alrayyes/hush-hush#1408). -->
+				<Button
+					variant="outline"
+					class="min-h-11 compact:min-h-9"
+					onclick={() => copier.copyFrom('sealed', () => getObjectValue(secret.slug, secret.object.id))}
+				>
+					{copied === 'sealed' ? 'Copied' : 'Copy sealed value'}
+				</Button>
 				<Button
 					variant="outline"
 					class="min-h-11 compact:min-h-9"
@@ -104,41 +107,6 @@ const menuItem =
 				>
 					Edit
 				</Button>
-				<DropdownMenu.Root>
-					<DropdownMenu.Trigger
-						aria-label="More actions"
-						class={buttonVariants({ variant: 'outline', class: 'min-h-11 compact:min-h-9 min-w-11 compact:min-w-9' })}
-					>
-						<EllipsisIcon aria-hidden="true" />
-					</DropdownMenu.Trigger>
-					<DropdownMenu.Portal>
-						<DropdownMenu.Content
-							align="end"
-							sideOffset={4}
-							class="z-50 min-w-48 rounded-lg border border-border bg-bg p-1 shadow-md"
-						>
-							<DropdownMenu.Item
-								class={menuItem}
-								onSelect={() => viewDialog?.open(secret.object, label)}
-							>
-								View sealed value
-							</DropdownMenu.Item>
-							<DropdownMenu.Item
-								class={menuItem}
-								onSelect={() => copier.copy('sealed', secret.value)}
-							>
-								Copy sealed value
-							</DropdownMenu.Item>
-							<DropdownMenu.Separator class="my-1 h-px bg-border" />
-							<DropdownMenu.Item
-								class="{menuItem} text-error"
-								onSelect={() => deleteDialog?.open(secret.object, label)}
-							>
-								Delete…
-							</DropdownMenu.Item>
-						</DropdownMenu.Content>
-					</DropdownMenu.Portal>
-				</DropdownMenu.Root>
 			</div>
 		{/if}
 	</header>
@@ -276,6 +244,25 @@ const menuItem =
 				</Table.Root>
 			{/if}
 		</section>
+
+		<section
+			class="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-6"
+			aria-labelledby="delete-heading"
+		>
+			<div class="min-w-0">
+				<h2 id="delete-heading">Delete this secret</h2>
+				<p class="m-0 text-sm text-text-muted">
+					Anything that reads it stops working. You can’t undo this.
+				</p>
+			</div>
+			<Button
+				variant="ghost"
+				class="min-h-11 compact:min-h-9 bg-error/10 text-error hover:bg-error/20 hover:text-error"
+				onclick={() => deleteDialog?.open(object, label)}
+			>
+				Delete…
+			</Button>
+		</section>
 	{/if}
 </main>
 
@@ -300,6 +287,5 @@ const menuItem =
 		ownerPublicKey={secret.ownerPublicKey}
 		onsaved={saved}
 	/>
-	<ViewSealedDialog bind:this={viewDialog} />
 	<DeleteSecretDialog bind:this={deleteDialog} ondeleted={deleted} />
 {/if}

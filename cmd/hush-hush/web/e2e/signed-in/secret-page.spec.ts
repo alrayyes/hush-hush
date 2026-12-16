@@ -63,16 +63,9 @@ test('a secret page shows its details and deletes back to the list', async ({
 				).toBe(true);
 				await accessible(page, `${theme} at ${width}`);
 			}
-
-			await page.getByRole('button', { name: 'More actions' }).click();
-			await expect(page.getByRole('menu')).toBeVisible();
-			await accessible(page, `${theme}, menu open`);
-			await page.keyboard.press('Escape');
-			await expect(page.getByRole('menu')).toBeHidden();
 		}
 
-		await page.getByRole('button', { name: 'More actions' }).click();
-		await page.getByRole('menuitem', { name: 'Delete…' }).click();
+		await page.getByRole('button', { name: 'Delete…' }).click();
 		const confirm = page.getByRole('alertdialog', { name: `Delete ${SLUG}?` });
 		await confirm.getByRole('button', { name: 'Delete secret' }).click();
 

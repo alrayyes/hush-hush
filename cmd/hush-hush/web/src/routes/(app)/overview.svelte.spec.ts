@@ -585,44 +585,6 @@ const variantCard = (
 	consumer: string,
 ) => cards(screen).filter({ hasText: consumer });
 
-// Picks an item from a card's More menu, which renders outside the card.
-const fromMenu = async (
-	screen: Awaited<ReturnType<typeof render>>,
-	card: ReturnType<typeof variantCard>,
-	item: string,
-) => {
-	await card.getByRole('button', { name: /^More actions for / }).click();
-	await screen.getByRole('menuitem', { name: item }).click();
-};
-
-test('View opens the variant it was clicked on and fetches that id', async () => {
-	api.getObjectValue.mockResolvedValue('c2VhbGVk');
-	const screen = await render(Overview, { data: variantData });
-
-	await fromMenu(
-		screen,
-		variantCard(screen, 'consumer_d'),
-		'View sealed value',
-	);
-
-	const dialog = screen.getByRole('dialog', { name: 'release_token' });
-	await expect
-		.poll(() => dialog.element().textContent)
-		.toContain('Variant for consumer_d');
-	await expect
-		.poll(() => dialog.getByRole('listitem').element().textContent)
-		.toContain('consumer_d');
-	await vi.waitFor(() =>
-		expect(api.getObjectValue).toHaveBeenCalledWith(
-			'release_token',
-			variantD.id,
-		),
-	);
-	await expect
-		.element(dialog.getByRole('textbox', { name: 'Ciphertext (base64)' }))
-		.toHaveValue('c2VhbGVk');
-});
-
 test('Edit says which variant it is editing', async () => {
 	const screen = await render(Overview, { data: variantData });
 
@@ -639,25 +601,6 @@ test('Edit says which variant it is editing', async () => {
 		.not.toContain('consumer_a');
 });
 
-test('Delete confirms the variant and removes that id, not its sibling', async () => {
-	api.deleteObject.mockResolvedValue(undefined);
-	const screen = await render(Overview, { data: variantData });
-
-	await fromMenu(screen, variantCard(screen, 'consumer_d'), 'Delete…');
-
-	const dialog = screen.getByRole('alertdialog', {
-		name: 'Delete release_token?',
-	});
-	await expect
-		.poll(() => dialog.element().textContent)
-		.toContain('consumer_d uses this variant');
-	await dialog.getByRole('button', { name: 'Delete variant' }).click();
-	await vi.waitFor(() =>
-		expect(api.deleteObject).toHaveBeenCalledWith('release_token', variantD.id),
-	);
-	expect(api.deleteObject).toHaveBeenCalledTimes(1);
-});
-
 test("the name links to the variant's own page by id", async () => {
 	const screen = await render(Overview, { data: variantData });
 
@@ -670,25 +613,112 @@ test("the name links to the variant's own page by id", async () => {
 		.toHaveAttribute('href', `/secrets/release_token?id=${variantD.id}`);
 });
 
-// alrayyes/hush-hush#1244: Copy and Edit stay on the row, the rest is in a menu.
-test('a row offers Copy, Edit and a More menu, and no View, Inspect or Delete button', async () => {
+// alrayyes/hush-hush#1408: the row opens the secret, and its two buttons act alone.
+test('a row offers Copy sealed and Edit, and no menu, View, Delete or Inspect', async () => {
 	const screen = await render(Overview, { data: variantData });
 	const card = variantCard(screen, 'consumer_d');
 
-	await expect
-		.element(card.getByRole('button', { name: 'Edit' }))
-		.toBeVisible();
+	for (const name of ['Edit', 'Copy sealed']) {
+		await expect.element(card.getByRole('button', { name })).toBeVisible();
+	}
 	for (const name of ['View', 'Delete', 'Inspect']) {
 		expect(card.getByRole('button', { name, exact: true }).query()).toBeNull();
 	}
-	expect(card.getByRole('link', { name: 'Inspect' }).query()).toBeNull();
-	expect(card.element().textContent).not.toContain('age-encrypted');
+	expect(
+		card.getByRole('button', { name: /^More actions/ }).query(),
+	).toBeNull();
+});
 
-	await card.getByRole('button', { name: /^More actions for / }).click();
+test('pressing a row, away from its buttons and links, opens that variant', async () => {
+	const screen = await render(Overview, { data: variantData });
+
+	await variantCard(screen, 'consumer_d')
+		.getByText(/^Updated/)
+		.click();
+
+	expect(router.goto).toHaveBeenCalledWith(
+		`/secrets/release_token?id=${variantD.id}`,
+	);
+});
+
+test('Edit and Copy sealed press only themselves, not the row', async () => {
+	api.getObjectValue.mockResolvedValue('c2VhbGVk');
+	const screen = await render(Overview, { data: variantData });
+	const card = variantCard(screen, 'consumer_d');
+
+	await card.getByRole('button', { name: 'Copy sealed' }).click();
+	await card.getByRole('button', { name: 'Edit' }).click();
+
+	expect(router.goto).not.toHaveBeenCalled();
+});
+
+test('Copy sealed fetches that variant once and says it copied', async () => {
+	vi.stubGlobal('ClipboardItem', undefined);
+	const writeText = vi.fn().mockResolvedValue(undefined);
+	vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(writeText);
+	api.getObjectValue.mockResolvedValue('c2VhbGVk');
+	const screen = await render(Overview, { data: variantData });
+	expect(api.getObjectValue).not.toHaveBeenCalled();
+
+	await variantCard(screen, 'consumer_d')
+		.getByRole('button', { name: 'Copy sealed' })
+		.click();
+
+	await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith('c2VhbGVk'));
+	expect(api.getObjectValue).toHaveBeenCalledExactlyOnceWith(
+		'release_token',
+		variantD.id,
+	);
+	await expect
+		.element(screen.getByRole('status').filter({ hasText: 'sealed value' }))
+		.toHaveTextContent('Copied the sealed value.');
+	vi.unstubAllGlobals();
+});
+
+test('a failed Copy sealed says it could not copy, never copied', async () => {
+	vi.stubGlobal('ClipboardItem', undefined);
+	api.getObjectValue.mockRejectedValue(new TypeError('Failed to fetch'));
+	const screen = await render(Overview, { data: variantData });
+
+	await variantCard(screen, 'consumer_d')
+		.getByRole('button', { name: 'Copy sealed' })
+		.click();
 
 	await expect
-		.element(screen.getByRole('menuitem', { name: 'Open details' }))
-		.toHaveAttribute('href', `/secrets/release_token?id=${variantD.id}`);
+		.element(screen.getByRole('status').filter({ hasText: 'copy' }))
+		.toHaveTextContent('Couldn’t copy.');
+	expect(screen.getByText('Copied the sealed value.').query()).toBeNull();
+	await expect
+		.element(
+			variantCard(screen, 'consumer_d').getByRole('button', {
+				name: 'Couldn’t copy',
+			}),
+		)
+		.toBeVisible();
+	vi.unstubAllGlobals();
+});
+
+test('a modified click on a row is left to the browser', async () => {
+	const screen = await render(Overview, { data: variantData });
+
+	await variantCard(screen, 'consumer_d')
+		.getByText(/^Updated/)
+		.click({ modifiers: ['ControlOrMeta'] });
+
+	expect(router.goto).not.toHaveBeenCalled();
+});
+
+test('a card shows two tags, then how many more there are', async () => {
+	const screen = await render(Overview, {
+		data: {
+			...data,
+			objects: [{ ...secret('many_tags', []), tags: ['a', 'b', 'c', 'd'] }],
+		},
+	});
+
+	const card = cards(screen).first();
+	await expect.poll(() => card.getByTestId('tag').elements().length).toBe(2);
+	await expect.element(card.getByText('+2 more')).toBeVisible();
 });
 
 test('a name with one variant carries no variant label', async () => {
@@ -756,24 +786,6 @@ test('a search that matches nothing says so, and clearing it brings the list bac
 		.toContain('No secrets match “no-such-secret”.');
 	await searchBox(screen).fill('');
 	await expect.poll(() => cards(screen).elements().length).toBe(2);
-});
-
-test('Delete asks first, and Cancel deletes nothing', async () => {
-	const screen = await render(Overview, { data: described });
-
-	await fromMenu(
-		screen,
-		cards(screen).filter({ hasText: 'mattermost_deploy_webhook' }),
-		'Delete…',
-	);
-
-	const dialog = screen.getByRole('alertdialog', {
-		name: 'Delete mattermost_deploy_webhook?',
-	});
-	await expect.element(dialog).toBeVisible();
-	await dialog.getByRole('button', { name: 'Cancel' }).click();
-	await expect.element(dialog).not.toBeInTheDocument();
-	expect(api.deleteObject).not.toHaveBeenCalled();
 });
 
 // alrayyes/hush-hush#523, #804, #386: the create dialog seals one plaintext in
@@ -1196,25 +1208,6 @@ test('filters from the address count on the button and start open', async () => 
 		.toHaveAttribute('aria-expanded', 'true');
 });
 
-// alrayyes/hush-hush#1236: a failed fetch in the View dialog can be run again.
-test('the View dialog offers Try again after a failed fetch', async () => {
-	api.getObjectValue
-		.mockRejectedValueOnce(new TypeError('Failed to fetch'))
-		.mockResolvedValueOnce('c2VhbGVk');
-	const screen = await render(Overview, { data });
-
-	await fromMenu(screen, cards(screen).first(), 'View sealed value');
-	await expect
-		.element(screen.getByText('Couldn’t load the sealed value.'))
-		.toBeVisible();
-	await screen.getByRole('button', { name: 'Try again' }).click();
-
-	await expect
-		.element(screen.getByRole('textbox', { name: 'Ciphertext (base64)' }))
-		.toHaveValue('c2VhbGVk');
-	expect(screen.getByRole('alert').query()).toBeNull();
-});
-
 // #1246: the count shows above the list, with each filter as a chip.
 const status = (screen: Awaited<ReturnType<typeof render>>) =>
 	screen.getByRole('status').filter({ hasText: 'secret' });
@@ -1343,24 +1336,6 @@ test('two used-by chips removed before the reload lands both stay gone', async (
 		.click();
 
 	expect(router.goto.mock.calls.at(-1)?.[0]).toBe('/');
-});
-
-// The consumer filter leaves one variant in the list, which still isn't the
-// whole secret (alrayyes/hush-hush#1250).
-test('Delete on a filtered list still says it removes one variant', async () => {
-	const screen = await render(Overview, {
-		data: {
-			...data,
-			objects: [variantD],
-			everything: [variantA, variantD],
-		},
-	});
-
-	await fromMenu(screen, variantCard(screen, 'consumer_d'), 'Delete…');
-
-	await expect
-		.element(screen.getByRole('button', { name: 'Delete variant' }))
-		.toBeVisible();
 });
 
 // alrayyes/hush-hush#1256
