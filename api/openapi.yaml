@@ -816,7 +816,6 @@ paths:
           explode: true
           schema:
             type: array
-            maxItems: 20
             items:
               $ref: "#/components/schemas/AuditAction"
         - name: not_action
@@ -827,13 +826,13 @@ paths:
             drop several. `not_action=read` is "everything except reads",
             and it also covers any action added later, which listing the
             others in `action` would not. With both given, an entry must
-            match `action` and not match `not_action`. An unknown action is a
+            match `action` and not match `not_action`, so naming one action in
+            both gives an empty result, not an error. An unknown action is a
             400.
           style: form
           explode: true
           schema:
             type: array
-            maxItems: 20
             items:
               $ref: "#/components/schemas/AuditAction"
         - name: from

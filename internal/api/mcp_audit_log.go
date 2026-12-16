@@ -58,8 +58,13 @@ func (in mcpAuditLogInput) query() url.Values {
 		}
 	}
 
-	q["action"] = in.Action
-	q["not_action"] = in.NotAction
+	if len(in.Action) > 0 {
+		q["action"] = in.Action
+	}
+
+	if len(in.NotAction) > 0 {
+		q["not_action"] = in.NotAction
+	}
 
 	return q
 }

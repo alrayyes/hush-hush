@@ -38,11 +38,13 @@ const (
 
 // AuditActions is every action the audit log records, in the order the spec
 // lists them.
-var AuditActions = []AuditAction{
-	AuditActionCreate, AuditActionRead, AuditActionUpdate, AuditActionDelete,
-	AuditActionTokenCreate, AuditActionTokenRotate, AuditActionTokenExtend,
-	AuditActionTokenRevoke, AuditActionTokenPurge,
-	AuditActionRecoveryUsed, AuditActionRecoveryPhraseReplaced,
+func AuditActions() []AuditAction {
+	return []AuditAction{
+		AuditActionCreate, AuditActionRead, AuditActionUpdate, AuditActionDelete,
+		AuditActionTokenCreate, AuditActionTokenRotate, AuditActionTokenExtend,
+		AuditActionTokenRevoke, AuditActionTokenPurge,
+		AuditActionRecoveryUsed, AuditActionRecoveryPhraseReplaced,
+	}
 }
 
 // AuditOption sets an optional field on an audit entry.

@@ -144,7 +144,7 @@ func auditActionsFrom(values []string) ([]store.AuditAction, error) {
 	actions := make([]store.AuditAction, 0, len(values))
 
 	for _, v := range values {
-		if !slices.Contains(store.AuditActions, store.AuditAction(v)) {
+		if !slices.Contains(store.AuditActions(), store.AuditAction(v)) {
 			return nil, errUnknownAction
 		}
 

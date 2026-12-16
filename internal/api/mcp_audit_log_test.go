@@ -81,12 +81,24 @@ func TestMCPAuditLogFiltersByAction(t *testing.T) {
 
 	only, result := mcpAuditLog(t, map[string]any{"action": []string{"create"}})
 	require.False(t, result.IsError, "content: %+v", result.Content)
-	require.Len(t, only, 2)
+	require.Equal(t, []string{"create", "create"}, mcpActions(only))
 
 	notReads, result := mcpAuditLog(t, map[string]any{"not_action": []string{"read"}})
 	require.False(t, result.IsError, "content: %+v", result.Content)
-	require.Len(t, notReads, 2)
-	require.Equal(t, "create", notReads[1].Action)
+	require.Equal(t, []string{"create", "create"}, mcpActions(notReads))
+
+	none, result := mcpAuditLog(t, map[string]any{"action": []string{"read"}, "not_action": []string{"read"}})
+	require.False(t, result.IsError, "content: %+v", result.Content)
+	require.Empty(t, none)
+}
+
+func mcpActions(entries []mcpAuditEntry) []string {
+	actions := make([]string, 0, len(entries))
+	for _, e := range entries {
+		actions = append(actions, e.Action)
+	}
+
+	return actions
 }
 
 func TestMCPAuditLogRefusesAnUnknownAction(t *testing.T) {

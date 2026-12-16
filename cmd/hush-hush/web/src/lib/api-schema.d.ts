@@ -2662,7 +2662,8 @@ export interface operations {
                  *     drop several. `not_action=read` is "everything except reads",
                  *     and it also covers any action added later, which listing the
                  *     others in `action` would not. With both given, an entry must
-                 *     match `action` and not match `not_action`. An unknown action is a
+                 *     match `action` and not match `not_action`, so naming one action in
+                 *     both gives an empty result, not an error. An unknown action is a
                  *     400.
                  */
                 not_action?: components["schemas"]["AuditAction"][];
