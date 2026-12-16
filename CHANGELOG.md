@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.14.1](https://github.com/alrayyes/hush-hush/compare/v5.14.0...v5.14.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **web:** say the old phrase stops working now ([#1404](https://github.com/alrayyes/hush-hush/issues/1404)) ([dfa67e8](https://github.com/alrayyes/hush-hush/commit/dfa67e83a7107787f2ea932bc59f8bd6198208e8))
+
 ## [5.14.0](https://github.com/alrayyes/hush-hush/compare/v5.13.0...v5.14.0) (2026-12-15)
 
 
