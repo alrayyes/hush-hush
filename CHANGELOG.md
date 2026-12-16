@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.15.0](https://github.com/alrayyes/hush-hush/compare/v5.14.1...v5.15.0) (2026-12-16)
+
+
+### Features
+
+* **web:** move the recovery phrase to a Recovery tab ([#1407](https://github.com/alrayyes/hush-hush/issues/1407)) ([6f07936](https://github.com/alrayyes/hush-hush/commit/6f0793626f01db83513dd3ec6c93d96486e8cd7c))
+
 ## [5.14.1](https://github.com/alrayyes/hush-hush/compare/v5.14.0...v5.14.1) (2026-12-16)
 
 
