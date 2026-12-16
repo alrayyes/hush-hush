@@ -31,6 +31,7 @@ async function read() {
 	failed = false;
 	try {
 		status = await getRecoveryStatus();
+		onchange?.();
 	} catch {
 		failed = true;
 	}

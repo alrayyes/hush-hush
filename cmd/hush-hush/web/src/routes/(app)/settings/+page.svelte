@@ -358,8 +358,12 @@ const expiring = $derived<Partial<Record<string, number>>>({
 // A used phrase gets none: using one replaces every passkey, so only whoever
 // used it would ever see it. A failed read shows nothing rather than a guess.
 let recoveryMarker = $state('');
+// Only the newest read counts, so a slow first read can't undo a later one.
+let markerReads = 0;
 async function readRecoveryMarker() {
+	const read = ++markerReads;
 	const status = await getRecoveryStatus().catch(() => undefined);
+	if (read !== markerReads) return;
 	if (!status) recoveryMarker = '';
 	else if (!status.hasIdentity) recoveryMarker = 'not set up';
 	else if (!status.createdAt) recoveryMarker = 'outdated';

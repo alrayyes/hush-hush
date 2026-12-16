@@ -29,7 +29,9 @@ test('says when the phrase was created', async () => {
 	const screen = await render(RecoveryPhrase);
 
 	await expect.element(screen.getByText('Created')).toBeVisible();
-	await expect.element(screen.getByText(/2026/)).toBeVisible();
+	expect(screen.container.querySelector('time')?.getAttribute('datetime')).toBe(
+		'2026-03-04T10:00:00Z',
+	);
 	await expect
 		.element(screen.getByText(/Signs you in if you lose every passkey/))
 		.toBeVisible();
@@ -258,18 +260,18 @@ test('shows the new date once the replacement is done', async () => {
 	await expect.element(screen.getByText(/older kind/)).not.toBeInTheDocument();
 });
 
-test('tells its page once a new phrase is made, so a marker can clear', async () => {
+test('tells its page after each read and after a new phrase, so a marker follows', async () => {
 	stub.getRecoveryStatus.mockResolvedValue({ hasIdentity: false });
 	stub.replaceRecoveryPhrase.mockResolvedValue('one two three');
 	const onchange = vi.fn();
 	const screen = await render(RecoveryPhrase, { onchange });
 
 	await expect.element(screen.getByText('Not set up.')).toBeVisible();
-	expect(onchange).not.toHaveBeenCalled();
+	expect(onchange).toHaveBeenCalledTimes(1);
 	await screen
 		.getByRole('button', { name: 'Create a recovery phrase' })
 		.click();
 	await screen.getByRole('button', { name: 'Confirm with passkey' }).click();
 
-	await vi.waitFor(() => expect(onchange).toHaveBeenCalledTimes(1));
+	await vi.waitFor(() => expect(onchange).toHaveBeenCalledTimes(2));
 });

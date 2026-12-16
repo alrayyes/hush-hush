@@ -20,6 +20,7 @@ const stub = vi.hoisted(() => ({
 	createConsumerToken: vi.fn(),
 	listConsumerDirectory: vi.fn(),
 	getRecoveryStatus: vi.fn(),
+	replaceRecoveryPhrase: vi.fn(),
 	invalidate: vi.fn(),
 	goto: vi.fn(),
 	url: new URL('http://localhost/settings'),
@@ -35,6 +36,10 @@ vi.mock('$app/state', () => ({
 			return stub.url;
 		},
 	},
+}));
+vi.mock('#lib/auth.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/auth.js')>()),
+	replaceRecoveryPhrase: stub.replaceRecoveryPhrase,
 }));
 vi.mock('#lib/api.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/api.js')>()),
@@ -761,6 +766,12 @@ test('the Recovery tab shows the recovery phrase card', async () => {
 });
 
 // An account that can't be recovered says so on the tab, whichever tab is open.
+// Lets the status read and the render that follows it finish.
+const settled = async () => {
+	await vi.waitFor(() => expect(stub.getRecoveryStatus).toHaveBeenCalled());
+	await new Promise((resolve) => setTimeout(resolve, 50));
+};
+
 test.each([
 	['no phrase', { hasIdentity: false }, 'not set up'],
 	['an older kind of phrase', { hasIdentity: true }, 'outdated'],
@@ -790,8 +801,47 @@ test.each([
 	const screen = await render(Settings, { data });
 	const tab = screen.getByRole('tab', { name: /^Recovery/ });
 
-	await vi.waitFor(() => expect(stub.getRecoveryStatus).toHaveBeenCalled());
+	await settled();
 	expect(tab.element().textContent?.trim()).toBe('Recovery');
+});
+
+test('making a phrase clears the marker without a reload', async () => {
+	showTab('recovery');
+	let current: object = { hasIdentity: false };
+	stub.getRecoveryStatus.mockImplementation(async () => current);
+	stub.replaceRecoveryPhrase.mockImplementation(async () => {
+		current = { hasIdentity: true, createdAt: '2026-03-04T10:00:00Z' };
+		return 'one two three';
+	});
+	const screen = await render(Settings, { data });
+	const tab = screen.getByRole('tab', { name: /^Recovery/ });
+	await expect.poll(textOf(tab)).toContain('not set up');
+
+	await screen
+		.getByRole('button', { name: 'Create a recovery phrase' })
+		.click();
+	await screen.getByRole('button', { name: 'Confirm with passkey' }).click();
+
+	await expect.poll(() => textOf(tab)()?.trim()).toBe('Recovery');
+});
+
+test('a retry that finds no phrase marks the tab', async () => {
+	showTab('recovery');
+	let online = false;
+	stub.getRecoveryStatus.mockImplementation(async () => {
+		if (!online) throw new Error('offline');
+		return { hasIdentity: false };
+	});
+	const screen = await render(Settings, { data });
+	const tab = screen.getByRole('tab', { name: /^Recovery/ });
+	await expect
+		.element(screen.getByRole('button', { name: 'Try again' }))
+		.toBeVisible();
+
+	online = true;
+	await screen.getByRole('button', { name: 'Try again' }).click();
+
+	await expect.poll(textOf(tab)).toContain('not set up');
 });
 
 test('the Recovery tab has no marker when the status cannot be read', async () => {
@@ -799,7 +849,7 @@ test('the Recovery tab has no marker when the status cannot be read', async () =
 	const screen = await render(Settings, { data });
 	const tab = screen.getByRole('tab', { name: /^Recovery/ });
 
-	await vi.waitFor(() => expect(stub.getRecoveryStatus).toHaveBeenCalled());
+	await settled();
 	expect(tab.element().textContent?.trim()).toBe('Recovery');
 });
 

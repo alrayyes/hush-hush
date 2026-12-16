@@ -29,6 +29,7 @@ test('each Settings tab is in the address, survives a reload and passes axe', as
 	await expect(tab('Consumer tokens')).toHaveAttribute('aria-selected', 'true');
 
 	for (const size of [
+		{ width: 320, height: 640 },
 		{ width: 390, height: 844 },
 		{ width: 1280, height: 900 },
 	]) {
