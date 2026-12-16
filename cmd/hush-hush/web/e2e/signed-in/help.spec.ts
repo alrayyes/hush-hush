@@ -66,7 +66,7 @@ test('every app page opens its own article', async ({ page }) => {
 test('each term has a Learn more link to its article', async ({ page }) => {
 	for (const [path, term, title] of [
 		['/consumers', 'consumers', 'Consumers and keys'],
-		['/settings', 'the recovery phrase', 'Your recovery phrase'],
+		['/settings?tab=recovery', 'the recovery phrase', 'Your recovery phrase'],
 		[
 			'/settings?tab=tokens',
 			'bearer and consumer tokens',

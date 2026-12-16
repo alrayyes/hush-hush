@@ -21,14 +21,18 @@ beforeEach(() => {
 	vi.resetAllMocks();
 });
 
-test('says when the phrase was made', async () => {
+test('says when the phrase was created', async () => {
 	stub.getRecoveryStatus.mockResolvedValue({
 		hasIdentity: true,
 		createdAt: '2026-03-04T10:00:00Z',
 	});
 	const screen = await render(RecoveryPhrase);
 
-	await expect.element(screen.getByText(/Made on/)).toBeVisible();
+	await expect.element(screen.getByText('Created')).toBeVisible();
+	await expect.element(screen.getByText(/2026/)).toBeVisible();
+	await expect
+		.element(screen.getByText(/Signs you in if you lose every passkey/))
+		.toBeVisible();
 });
 
 test('says when the phrase was last used to sign in', async () => {
@@ -44,13 +48,57 @@ test('says when the phrase was last used to sign in', async () => {
 });
 
 test('says nothing about use when the phrase was never used', async () => {
-	stub.getRecoveryStatus.mockResolvedValue({ hasIdentity: true });
+	stub.getRecoveryStatus.mockResolvedValue({
+		hasIdentity: true,
+		createdAt: '2026-03-04T10:00:00Z',
+	});
 	const screen = await render(RecoveryPhrase);
 
-	await expect.element(screen.getByText(/Made/)).toBeVisible();
+	await expect.element(screen.getByText('Created')).toBeVisible();
 	await expect
 		.element(screen.getByText(/phrase was used to sign in/))
 		.not.toBeInTheDocument();
+});
+
+test('says a phrase with no date is an older kind that cannot sign you in', async () => {
+	stub.getRecoveryStatus.mockResolvedValue({ hasIdentity: true });
+	const screen = await render(RecoveryPhrase);
+
+	await expect
+		.element(
+			screen.getByText("Your phrase is an older kind that can't sign you in."),
+		)
+		.toBeVisible();
+	await expect
+		.element(screen.getByRole('button', { name: 'Create a new phrase' }))
+		.toBeVisible();
+});
+
+test('says it could not check, and tries again', async () => {
+	stub.getRecoveryStatus
+		.mockRejectedValueOnce(new Error('offline'))
+		.mockResolvedValueOnce({
+			hasIdentity: true,
+			createdAt: '2026-03-04T10:00:00Z',
+		});
+	const screen = await render(RecoveryPhrase);
+
+	await expect
+		.element(screen.getByText("Couldn't check your recovery phrase."))
+		.toBeVisible();
+	await screen.getByRole('button', { name: 'Try again' }).click();
+
+	await expect.element(screen.getByText('Created')).toBeVisible();
+	await expect
+		.element(screen.getByText("Couldn't check your recovery phrase."))
+		.not.toBeInTheDocument();
+});
+
+test('says it is checking until the status arrives', async () => {
+	stub.getRecoveryStatus.mockReturnValue(new Promise(() => {}));
+	const screen = await render(RecoveryPhrase);
+
+	await expect.element(screen.getByText('Checking…')).toBeVisible();
 });
 
 test('says there is none when the account has no identity', async () => {
@@ -200,10 +248,28 @@ test('shows the new date once the replacement is done', async () => {
 	stub.replaceRecoveryPhrase.mockResolvedValue('one two three');
 	const screen = await render(RecoveryPhrase);
 
+	await expect.element(screen.getByText(/older kind/)).toBeVisible();
 	await screen.getByRole('button', { name: 'Create a new phrase' }).click();
 	await screen.getByRole('button', { name: 'Confirm with passkey' }).click();
 	await screen.getByRole('checkbox').click();
 	await screen.getByRole('button', { name: 'Done' }).click();
 
-	await expect.element(screen.getByText(/Made on/)).toBeVisible();
+	await expect.element(screen.getByText('Created')).toBeVisible();
+	await expect.element(screen.getByText(/older kind/)).not.toBeInTheDocument();
+});
+
+test('tells its page once a new phrase is made, so a marker can clear', async () => {
+	stub.getRecoveryStatus.mockResolvedValue({ hasIdentity: false });
+	stub.replaceRecoveryPhrase.mockResolvedValue('one two three');
+	const onchange = vi.fn();
+	const screen = await render(RecoveryPhrase, { onchange });
+
+	await expect.element(screen.getByText('Not set up.')).toBeVisible();
+	expect(onchange).not.toHaveBeenCalled();
+	await screen
+		.getByRole('button', { name: 'Create a recovery phrase' })
+		.click();
+	await screen.getByRole('button', { name: 'Confirm with passkey' }).click();
+
+	await vi.waitFor(() => expect(onchange).toHaveBeenCalledTimes(1));
 });

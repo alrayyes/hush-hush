@@ -128,7 +128,7 @@ export const articles: Article[] = [
 		title: 'Your recovery phrase',
 		blocks: [
 			{
-				p: 'When you registered your first passkey, you saw a recovery phrase once. It holds your own key, the one that opens your readable copies. No screen here takes it, so it won’t sign you in if you lose every passkey.',
+				p: 'Your recovery phrase signs you in if you lose every passkey, and lets you set up a new one. It’s shown once, when it’s made. Lost it? Create a new one in **Settings**, under **Recovery**.',
 			},
 			{
 				warn: 'The server keeps no copy. Store the phrase offline.',

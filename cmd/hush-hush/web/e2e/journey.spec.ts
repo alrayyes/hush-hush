@@ -1127,17 +1127,12 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		.analyze();
 	expect(settingsResults.violations).toEqual([]);
 
-	// alrayyes/hush-hush#484: the offline recovery notice (ADR 21) shows at
-	// every width, and below md each passkey is a card with Rename and
-	// Delete as 44px targets.
-	const recoveryNotice = page.getByRole('complementary', {
-		name: 'Recovery phrase',
-	});
-	// What the recovery notice and a passkey card say is settings.svelte.spec.ts's
-	// ('the recovery notice says…', 'a passkey card says when it was added…').
+	// alrayyes/hush-hush#484: below md each passkey is a card with Rename and
+	// Delete as 44px targets. The recovery phrase has its own tab (#1405),
+	// which settings-tabs.spec.ts scans; what a passkey card says is
+	// settings.svelte.spec.ts's.
 
 	await page.setViewportSize({ width: 390, height: 844 });
-	await expect(recoveryNotice).toBeVisible();
 	const passkeyCard = page
 		.getByRole('list', { name: 'Passkey list' })
 		.getByRole('listitem')
