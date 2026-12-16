@@ -72,7 +72,8 @@ const found = {
 
 const sealedValue = btoa('sealed-bytes');
 const writeText = vi.fn();
-beforeEach(() => {
+beforeEach(async () => {
+	await page.viewport(390, 800);
 	// The ClipboardItem path is covered in clipboard.spec.ts.
 	vi.stubGlobal('ClipboardItem', undefined);
 	writeText.mockReset();
@@ -264,7 +265,6 @@ test('tables the recent activity in the order the server gave it', async () => {
 
 // #1409: below md the activity is a card per entry, with the same pill.
 test('recent activity is a card per entry on a phone, in the same order', async () => {
-	await page.viewport(390, 800);
 	const screen = await render(SecretDetail, { data: found });
 
 	const cards = screen

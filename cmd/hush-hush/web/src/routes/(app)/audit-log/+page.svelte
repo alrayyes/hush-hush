@@ -328,7 +328,7 @@ const summary = $derived(
 );
 
 // actorLabel resolves a filter-options value back to its label, for the
-// select's own closed-state display and for the applied-filter chip -
+// actor field's text and for the applied-filter chip -
 // the value sent to the server (a raw token id, or the "none" sentinel)
 // isn't what a visitor should read back.
 function actorLabel(value: string): string {

@@ -6,7 +6,7 @@ import { expectListParity, expectTouchTargets } from '../layout-parity';
 // A timestamp as formatTimestamp writes it, for the parity checks.
 const TIMESTAMP = /[A-Z][a-z]{2} \d{1,2}, \d{4}/;
 
-// The audit log against the real server: the object and actor menus filled from
+// The audit log against the real server: the object and actor fields suggesting
 // what is in the log (#323), the table and the phone cards giving the same
 // events (#483), the Timestamp header flipping the order (#753), paging past 25
 // entries (#895) and the rows-per-page choice living in the address (#897).
