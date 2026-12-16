@@ -6,6 +6,11 @@ import {
 	type AuditLogQuery,
 	queryAuditLogPage,
 } from '#lib/api.js';
+import {
+	ACTION_CHOICES,
+	actionChoiceLabel,
+	actionQuery,
+} from '#lib/audit-actions.js';
 import { auditActorLabel, toCSV, toJSON } from '#lib/audit-export.js';
 import {
 	type AuditOrder,
@@ -64,6 +69,8 @@ let loadError = $state('');
 // decision).
 let objectFilter = $state('');
 let actorFilter = $state('');
+// '' for any action, an action, or EXCEPT_READS.
+let actionFilter = $state('');
 let callerFilter = $state('');
 let fromFilter = $state('');
 let toFilter = $state('');
@@ -74,6 +81,7 @@ let toFilter = $state('');
 let applied = {
 	object: '',
 	actor: '',
+	action: '',
 	caller: '',
 	from: '',
 	to: '',
@@ -86,6 +94,7 @@ function snapshotControls() {
 	return {
 		object: objectFilter,
 		actor: actorFilter,
+		action: actionFilter,
 		caller: callerFilter,
 		from: fromFilter,
 		to: toFilter,
@@ -97,6 +106,7 @@ function snapshotControls() {
 function restoreControls() {
 	objectFilter = applied.object;
 	actorFilter = applied.actor;
+	actionFilter = applied.action;
 	callerFilter = applied.caller;
 	fromFilter = applied.from;
 	toFilter = applied.to;
@@ -125,6 +135,7 @@ function currentQuery(after: number | undefined): AuditLogQuery {
 	return {
 		object_id: objectFilter || undefined,
 		actor: actorFilter || undefined,
+		...actionQuery(actionFilter),
 		caller: callerFilter || undefined,
 		from: fromFilter ? new Date(fromFilter).toISOString() : undefined,
 		to: toFilter ? new Date(toFilter).toISOString() : undefined,
@@ -248,11 +259,12 @@ function orderOf(column: AuditColumn) {
 	return columnSort?.column === column ? columnSort.order : undefined;
 }
 
-type FilterName = 'object' | 'actor' | 'caller' | 'from' | 'to';
+type FilterName = 'object' | 'actor' | 'action' | 'caller' | 'from' | 'to';
 
 function unsetFilter(name: FilterName) {
 	if (name === 'object') objectFilter = '';
 	if (name === 'actor') actorFilter = '';
+	if (name === 'action') actionFilter = '';
 	if (name === 'caller') callerFilter = '';
 	if (name === 'from') fromFilter = '';
 	if (name === 'to') toFilter = '';
@@ -264,7 +276,14 @@ function clearFilter(name: FilterName) {
 }
 
 function clearAllFilters() {
-	for (const name of ['object', 'actor', 'caller', 'from', 'to'] as const) {
+	for (const name of [
+		'object',
+		'actor',
+		'action',
+		'caller',
+		'from',
+		'to',
+	] as const) {
 		unsetFilter(name);
 	}
 	resetToFirstPage();
@@ -275,6 +294,7 @@ const chips = $derived(
 		[
 			['object', objectFilter],
 			['actor', actorFilter && actorLabel(actorFilter)],
+			['action', actionFilter && actionChoiceLabel(actionFilter).toLowerCase()],
 			['caller', callerFilter],
 			['from', fromFilter],
 			['to', toFilter],
@@ -391,6 +411,25 @@ function exportCSV() {
 					<Select.Item value="" label="Any actor" />
 					{#each data.filterOptions.actors as actor (actor.value)}
 						<Select.Item value={actor.value} label={actor.label} />
+					{/each}
+				</Select.Content>
+			</Select.Root>
+		</div>
+
+		<div class="flex flex-col gap-1">
+			<Label id="filter-action-label">Action</Label>
+			<Select.Root
+				type="single"
+				bind:value={actionFilter}
+				onValueChange={resetToFirstPage}
+			>
+				<Select.Trigger aria-labelledby="filter-action-label" class="w-full">
+					<Select.Value placeholder="Any action" />
+				</Select.Trigger>
+				<Select.Content>
+					<Select.Item value="" label="Any action" />
+					{#each ACTION_CHOICES as choice (choice.value)}
+						<Select.Item value={choice.value} label={choice.label} />
 					{/each}
 				</Select.Content>
 			</Select.Root>
