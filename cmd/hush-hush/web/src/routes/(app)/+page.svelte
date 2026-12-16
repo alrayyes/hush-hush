@@ -340,13 +340,10 @@ onDestroy(copier.dispose);
 // The sealed value is fetched when Copy sealed is pressed, never on load:
 // fetching it records a read.
 let copiedSealedId: string | null = $state(null);
-let sealedCopyFailed = $state(false);
+let failedSealedId: string | null = $state(null);
 const sealedCopier = createCopier<string>(
-	(id) => {
-		copiedSealedId = id;
-		if (id) sealedCopyFailed = false;
-	},
-	(id) => (sealedCopyFailed = id !== null),
+	(id) => (copiedSealedId = id),
+	(id) => (failedSealedId = id),
 );
 onDestroy(sealedCopier.dispose);
 
@@ -476,6 +473,15 @@ const TAGS_SHOWN = 2;
 function openRow(event: MouseEvent, object: ObjectMetadata) {
 	const target = event.target;
 	if (!(target instanceof Element)) return;
+	// A new-tab or non-primary click is the browser's to handle.
+	if (
+		event.button !== 0 ||
+		event.metaKey ||
+		event.ctrlKey ||
+		event.shiftKey ||
+		event.altKey
+	)
+		return;
 	if (target.closest('a, button, input, select, textarea')) return;
 	if (window.getSelection()?.toString()) return;
 	void goto(detailsHref(object));
@@ -746,7 +752,7 @@ function openConsumers(object: ObjectMetadata) {
 		<p role="status" class="sr-only">
 			{#if copiedSealedId}
 				Copied the sealed value.
-			{:else if sealedCopyFailed}
+			{:else if failedSealedId}
 				Couldn’t copy.
 			{/if}
 		</p>
@@ -830,7 +836,11 @@ function openConsumers(object: ObjectMetadata) {
 							class="min-h-11 compact:min-h-9"
 							onclick={() => sealedCopier.copyFrom(object.id, () => getObjectValue(object.slug, object.id))}
 						>
-							{copiedSealedId === object.id ? 'Copied' : 'Copy sealed'}
+							{copiedSealedId === object.id
+							? 'Copied'
+							: failedSealedId === object.id
+								? 'Couldn’t copy'
+								: 'Copy sealed'}
 						</Button>
 					</div>
 				</li>
@@ -944,7 +954,11 @@ function openConsumers(object: ObjectMetadata) {
 									class="min-h-11 compact:min-h-9"
 									onclick={() => sealedCopier.copyFrom(object.id, () => getObjectValue(object.slug, object.id))}
 								>
-									{copiedSealedId === object.id ? 'Copied' : 'Copy sealed'}
+									{copiedSealedId === object.id
+							? 'Copied'
+							: failedSealedId === object.id
+								? 'Couldn’t copy'
+								: 'Copy sealed'}
 								</Button>
 							</div>
 						</td>

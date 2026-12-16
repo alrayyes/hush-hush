@@ -688,7 +688,24 @@ test('a failed Copy sealed says it could not copy, never copied', async () => {
 		.element(screen.getByRole('status').filter({ hasText: 'copy' }))
 		.toHaveTextContent('Couldn’t copy.');
 	expect(screen.getByText('Copied the sealed value.').query()).toBeNull();
+	await expect
+		.element(
+			variantCard(screen, 'consumer_d').getByRole('button', {
+				name: 'Couldn’t copy',
+			}),
+		)
+		.toBeVisible();
 	vi.unstubAllGlobals();
+});
+
+test('a modified click on a row is left to the browser', async () => {
+	const screen = await render(Overview, { data: variantData });
+
+	await variantCard(screen, 'consumer_d')
+		.getByText(/^Updated/)
+		.click({ modifiers: ['ControlOrMeta'] });
+
+	expect(router.goto).not.toHaveBeenCalled();
 });
 
 test('a card shows two tags, then how many more there are', async () => {
