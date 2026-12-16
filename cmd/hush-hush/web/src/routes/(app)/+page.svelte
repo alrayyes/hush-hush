@@ -6,6 +6,7 @@ import {
 	ApiError,
 	type ConsumerEntry,
 	createObject,
+	getObjectValue,
 	type ObjectMetadata,
 } from '#lib/api.js';
 import { TAGS_MAX_ITEMS } from '#lib/api-limits.js';
@@ -23,7 +24,6 @@ import { Label } from '#lib/components/ui/label/index.js';
 import { Textarea } from '#lib/components/ui/textarea/index.js';
 import { variantLabel } from '#lib/consumers.js';
 import { countLabel } from '#lib/count.js';
-import DeleteSecretDialog from '#lib/DeleteSecretDialog.svelte';
 import { formatTimestamp } from '#lib/datetime.js';
 import EditSecretDialog from '#lib/EditSecretDialog.svelte';
 import HelpButton from '#lib/help/HelpButton.svelte';
@@ -44,13 +44,11 @@ import Pager from '#lib/Pager.svelte';
 import { slicePage } from '#lib/pageMath.js';
 import { parsePageSize, SECRETS_SIZES } from '#lib/pageSize.js';
 import ResultCount from '#lib/ResultCount.svelte';
-import RowMenu from '#lib/RowMenu.svelte';
 import SortHeader from '#lib/SortHeader.svelte';
 import { resolveRecipients, sealValue } from '#lib/sealing.js';
 import TagDot from '#lib/TagDot.svelte';
 import { nextSort, parseSort, type Sort, sortRows } from '#lib/table-sort.js';
 import { filterByTag, parseTags, tagCounts, validateTags } from '#lib/tags.js';
-import ViewSealedDialog from '#lib/ViewSealedDialog.svelte';
 import { normalizeValue, valueFieldAttributes } from '#lib/value-field.js';
 import { goto, invalidate } from '$app/navigation';
 import { navigating, page } from '$app/state';
@@ -339,6 +337,19 @@ let copiedId: string | null = $state(null);
 const copier = createCopier<string>((id) => (copiedId = id));
 onDestroy(copier.dispose);
 
+// The sealed value is fetched when Copy sealed is pressed, never on load:
+// fetching it records a read.
+let copiedSealedId: string | null = $state(null);
+let sealedCopyFailed = $state(false);
+const sealedCopier = createCopier<string>(
+	(id) => {
+		copiedSealedId = id;
+		if (id) sealedCopyFailed = false;
+	},
+	(id) => (sealedCopyFailed = id !== null),
+);
+onDestroy(sealedCopier.dispose);
+
 // How many variants each name holds. A name with one reads as it always
 // did; with several, each row and dialog says which consumers it is for.
 const variantCounts = $derived(
@@ -445,7 +456,6 @@ async function submitCreate(event: SubmitEvent) {
 }
 
 let editDialog: EditSecretDialog | undefined = $state();
-let deleteDialog: DeleteSecretDialog | undefined = $state();
 
 // A change can introduce a consumer the directory page hasn't seen yet, or
 // drop the last secret recording one, so both lists are read again.
@@ -457,7 +467,19 @@ async function reload() {
 const detailsHref = (object: ObjectMetadata) =>
 	`/secrets/${encodeURIComponent(object.slug)}?id=${encodeURIComponent(object.id)}`;
 
-let viewDialog: ViewSealedDialog | undefined = $state();
+// The tags a row shows before it says how many more there are.
+const TAGS_SHOWN = 2;
+
+// Anywhere on a row that isn't a control opens the secret. The name link
+// stays the keyboard way in; a press on a control, or the end of a text
+// selection, doesn't count (alrayyes/hush-hush#1408).
+function openRow(event: MouseEvent, object: ObjectMetadata) {
+	const target = event.target;
+	if (!(target instanceof Element)) return;
+	if (target.closest('a, button, input, select, textarea')) return;
+	if (window.getSelection()?.toString()) return;
+	void goto(detailsHref(object));
+}
 
 let consumersOpen = $state(false);
 let consumersObject: ObjectMetadata | null = $state(null);
@@ -721,9 +743,23 @@ function openConsumers(object: ObjectMetadata) {
 			</p>
 		{/if}
 
+		<p role="status" class="sr-only">
+			{#if copiedSealedId}
+				Copied the sealed value.
+			{:else if sealedCopyFailed}
+				Couldn’t copy.
+			{/if}
+		</p>
+
 		<ul aria-label="Secrets" class="m-0 grid list-none gap-3 p-0 md:grid-cols-2 lg:hidden">
 			{#each pagedObjects as object (object.id)}
-				<li class="min-w-0 space-y-2 rounded-lg border border-border bg-background p-4">
+				<!-- A press on the card is a mouse shortcut; the name link is the
+					keyboard route, so no key handler belongs here. -->
+				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+				<li
+					class="min-w-0 cursor-pointer space-y-2 rounded-lg border border-border bg-background p-4"
+					onclick={(event) => openRow(event, object)}
+				>
 					<div class="flex items-start justify-between gap-2">
 						<a
 							href={detailsHref(object)}
@@ -758,13 +794,20 @@ function openConsumers(object: ObjectMetadata) {
 					</p>
 					{#if object.tags.length > 0}
 						<div class="flex flex-wrap gap-1">
-							{#each object.tags as tag (tag)}
+							{#each object.tags.slice(0, TAGS_SHOWN) as tag (tag)}
 								<span
 									data-testid="tag"
 									class="inline-flex max-w-full items-center gap-1 break-all rounded-full border border-border px-2 py-0.5 text-xs text-text-muted"
 									><TagDot {tag} />{tag}</span
 								>
 							{/each}
+							{#if object.tags.length > TAGS_SHOWN}
+								<span
+									class="inline-flex items-center rounded-full border border-border px-2 py-0.5 text-xs text-text-muted"
+									title={object.tags.slice(TAGS_SHOWN).join(', ')}
+									>+{object.tags.length - TAGS_SHOWN} more</span
+								>
+							{/if}
 						</div>
 					{/if}
 					{#if object.updated_at}
@@ -782,12 +825,13 @@ function openConsumers(object: ObjectMetadata) {
 						<Button variant="outline" class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9" onclick={() => editDialog?.open(object, variantLabelFor(object))}>
 							Edit
 						</Button>
-						<RowMenu
-							name={object.slug}
-							href={detailsHref(object)}
-							onview={() => viewDialog?.open(object, variantLabelFor(object))}
-							ondelete={() => deleteDialog?.open(object, variantLabelFor(object))}
-						/>
+						<Button
+							variant="outline"
+							class="min-h-11 compact:min-h-9"
+							onclick={() => sealedCopier.copyFrom(object.id, () => getObjectValue(object.slug, object.id))}
+						>
+							{copiedSealedId === object.id ? 'Copied' : 'Copy sealed'}
+						</Button>
 					</div>
 				</li>
 			{/each}
@@ -805,15 +849,35 @@ function openConsumers(object: ObjectMetadata) {
 			</thead>
 			<tbody>
 				{#each pagedObjects as object (object.id)}
-					<tr>
+					<!-- A press on the row is a mouse shortcut; the name link is the
+						keyboard route, so no key handler belongs here. -->
+					<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+					<tr class="cursor-pointer" onclick={(event) => openRow(event, object)}>
 						<td data-label="Id">
 							<!-- A fixed width, so a long consumer name is cut off here
 								rather than widening the column. -->
-							<a
-								href={detailsHref(object)}
-								class="flex min-h-11 w-44 items-center break-all underline compact:min-h-9 xl:w-52"
-								title={object.slug}>{object.slug}</a
-							>
+							<div class="flex w-44 items-center gap-1 xl:w-52">
+								<a
+									href={detailsHref(object)}
+									class="flex min-h-11 min-w-0 flex-1 items-center break-all underline compact:min-h-9"
+									title={object.slug}>{object.slug}</a
+								>
+								<Button
+									variant="ghost"
+									size="sm"
+									class="min-h-11 compact:min-h-9"
+									aria-label={copiedId === object.id
+										? `Copied ${object.slug}`
+										: `Copy slug ${object.slug}`}
+									onclick={() => copier.copy(object.id, object.slug)}
+								>
+									{#if copiedId === object.id}
+										<CheckIcon aria-hidden="true" />
+									{:else}
+										<CopyIcon aria-hidden="true" />
+									{/if}
+								</Button>
+							</div>
 							<div class="w-44 xl:w-52">
 								<ConsumerSummary
 									consumers={object.used_by}
@@ -831,7 +895,7 @@ function openConsumers(object: ObjectMetadata) {
 						<td data-label="Tags">
 							{#if object.tags.length > 0}
 								<div class="flex w-max max-w-20 flex-wrap gap-1 xl:max-w-24">
-									{#each object.tags as tag (tag)}
+									{#each object.tags.slice(0, TAGS_SHOWN) as tag (tag)}
 										<span
 											data-testid="tag"
 											title={tag}
@@ -839,6 +903,13 @@ function openConsumers(object: ObjectMetadata) {
 											><TagDot {tag} /><span class="truncate">{tag}</span></span
 										>
 									{/each}
+									{#if object.tags.length > TAGS_SHOWN}
+										<span
+											class="inline-flex items-center rounded-full border border-border px-2 py-0.5 text-xs text-text-muted"
+											title={object.tags.slice(TAGS_SHOWN).join(', ')}
+											>+{object.tags.length - TAGS_SHOWN} more</span
+										>
+									{/if}
 								</div>
 							{/if}
 						</td>
@@ -863,32 +934,18 @@ function openConsumers(object: ObjectMetadata) {
 									variant="outline"
 									size="sm"
 									class="min-h-11 compact:min-h-9"
-									aria-label={copiedId === object.id
-										? `Copied ${object.slug}`
-										: `Copy slug ${object.slug}`}
-									onclick={() => copier.copy(object.id, object.slug)}
+									onclick={() => editDialog?.open(object, variantLabelFor(object))}
 								>
-									{#if copiedId === object.id}
-										<CheckIcon aria-hidden="true" />
-									{:else}
-										<CopyIcon aria-hidden="true" />
-									{/if}
-									<span class="sr-only">{copiedId === object.id ? 'Copied' : 'Copy'}</span>
+									Edit
 								</Button>
 								<Button
 									variant="outline"
 									size="sm"
 									class="min-h-11 compact:min-h-9"
-									onclick={() => editDialog?.open(object, variantLabelFor(object))}
+									onclick={() => sealedCopier.copyFrom(object.id, () => getObjectValue(object.slug, object.id))}
 								>
-									Edit
+									{copiedSealedId === object.id ? 'Copied' : 'Copy sealed'}
 								</Button>
-								<RowMenu
-									name={object.slug}
-									href={detailsHref(object)}
-									onview={() => viewDialog?.open(object, variantLabelFor(object))}
-									ondelete={() => deleteDialog?.open(object, variantLabelFor(object))}
-								/>
 							</div>
 						</td>
 					</tr>
@@ -928,12 +985,9 @@ function openConsumers(object: ObjectMetadata) {
 	</Dialog.Content>
 </Dialog.Root>
 
-<ViewSealedDialog bind:this={viewDialog} />
-
 <EditSecretDialog
 	bind:this={editDialog}
 	ownerPublicKey={data.ownerPublicKey}
 	onsaved={reload}
 />
 
-<DeleteSecretDialog bind:this={deleteDialog} ondeleted={reload} />

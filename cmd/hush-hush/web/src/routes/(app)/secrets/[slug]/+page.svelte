@@ -1,8 +1,8 @@
 <script lang="ts">
 import { onDestroy } from 'svelte';
+import { getObjectValue } from '#lib/api.js';
 import { actorLabel, actorName } from '#lib/attribution.js';
 import ConsumerList from '#lib/ConsumerList.svelte';
-import { getObjectValue } from '#lib/api.js';
 import { createCopier } from '#lib/clipboard.js';
 import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
 import * as Dialog from '#lib/components/ui/dialog/index.js';

@@ -115,9 +115,12 @@ describe('createCopier', () => {
 			const onChange = vi.fn();
 			const onFailure = vi.fn();
 
-			await createCopier<string>(onChange, onFailure).copyFrom('a', async () => {
-				throw new Error('offline');
-			});
+			await createCopier<string>(onChange, onFailure).copyFrom(
+				'a',
+				async () => {
+					throw new Error('offline');
+				},
+			);
 
 			expect(writeText).not.toHaveBeenCalled();
 			expect(onChange).not.toHaveBeenCalled();

@@ -61,7 +61,9 @@ describe('secret page load', () => {
 
 		const data = await loadPage();
 
-		expect(requests.filter((u) => u.pathname.startsWith('/objects/'))).toEqual([]);
+		expect(requests.filter((u) => u.pathname.startsWith('/objects/'))).toEqual(
+			[],
+		);
 		expect(data).not.toHaveProperty('value');
 	});
 

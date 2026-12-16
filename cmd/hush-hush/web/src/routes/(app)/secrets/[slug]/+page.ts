@@ -1,8 +1,4 @@
-import {
-	getOwnerIdentity,
-	listVariants,
-	queryAuditLog,
-} from '#lib/api.js';
+import { getOwnerIdentity, listVariants, queryAuditLog } from '#lib/api.js';
 import type { PageLoad } from './$types';
 
 // Opening a secret reads only its metadata. The sealed value is fetched when

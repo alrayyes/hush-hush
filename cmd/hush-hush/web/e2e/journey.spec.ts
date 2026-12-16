@@ -7,7 +7,7 @@ import {
 	expectNavParity,
 	expectTouchTargets,
 } from './layout-parity';
-import { fromRowMenu, moreButton } from './row-menu.js';
+import { copySealed, copySealedButton } from './row-actions.js';
 import { SESSION_FILE } from './session';
 
 // A timestamp as formatTimestamp writes it, for the parity checks.
@@ -427,7 +427,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		copySlug,
 		secretCard.getByRole('link', { name: 'mattermost_deploy_webhook' }),
 		secretCard.getByRole('button', { name: 'Edit' }),
-		moreButton(secretCard),
+		copySealedButton(secretCard),
 	]);
 
 	await copySlug.click();
@@ -446,7 +446,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	expect(cardResults.violations).toEqual([]);
 
 	// alrayyes/hush-hush#480: the name opens a detail page for the secret,
-	// not the dialog "View sealed value" uses.
+	// not the list row.
 	await secretCard
 		.getByRole('link', { name: 'mattermost_deploy_webhook' })
 		.click();
@@ -488,28 +488,19 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	await expect(page.getByRole('table')).toBeVisible();
 	await expect(secretList).toBeHidden();
 
-	// #299: viewing a secret shows its recorded consumers, and editing one
-	// can change that list - both used to be create-only. View first,
-	// against the "homelab" used_by set at creation above.
-	await fromRowMenu(page, page.locator('main'), 'View sealed value');
-	const viewDialog = page.getByRole('dialog', {
-		name: 'mattermost_deploy_webhook',
-	});
+	// #299: a secret's recorded consumers show on its row, and editing one
+	// can change that list - both used to be create-only. Look first, at the
+	// "homelab" used_by set at creation above.
 	await expect(
-		viewDialog.getByRole('listitem').getByText('homelab'),
+		page.locator('main [title="homelab"]:visible').first(),
 	).toBeVisible();
 
 	// The stored value is genuine age ciphertext, decryptable only with the
 	// matching consumer private key, not a lookalike or the plaintext just
-	// typed above - reads the same base64 this View dialog already fetched
-	// and displays, rather than a second request of its own (which would
-	// double-count as an extra admin-attributed read below). The fetch
-	// behind it (openView's own getObjectValue call) is async, so this
-	// waits for the textarea to actually hold it rather than the still-
-	// empty value from the instant the dialog opened.
-	const ciphertextField = page.getByLabel('Ciphertext (base64)');
-	await expect(ciphertextField).not.toHaveValue('');
-	const viewedCiphertext = await ciphertextField.inputValue();
+	// typed above. Copy sealed fetches it on press and records the one read
+	// the admin-attributed count below expects (alrayyes/hush-hush#1408).
+	const viewedCiphertext = await copySealed(page, page.locator('main'));
+	expect(viewedCiphertext).not.toBe('');
 	const sealedBytes = Uint8Array.from(atob(viewedCiphertext), (c) =>
 		c.charCodeAt(0),
 	);
@@ -517,12 +508,6 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	decrypter.addIdentity(homelabIdentity);
 	const decrypted = await decrypter.decrypt(sealedBytes, 'text');
 	expect(decrypted).toBe(plaintextValue);
-
-	const viewResults = await new AxeBuilder({ page })
-		.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-		.analyze();
-	expect(viewResults.violations).toEqual([]);
-	await viewDialog.getByRole('button', { name: 'Close' }).click();
 
 	// Edit: the combobox comes pre-filled with the existing "homelab"
 	// consumer, and adding "ci" alongside it is what proves the update
@@ -600,12 +585,10 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		'prod',
 	]);
 
-	await fromRowMenu(page, page.locator('main'), 'View sealed value');
 	await expect(
-		viewDialog.getByRole('listitem').getByText('homelab'),
+		page.locator('main [title="homelab"]:visible').first(),
 	).toBeVisible();
-	await expect(viewDialog.getByRole('listitem').getByText('ci')).toBeVisible();
-	await viewDialog.getByRole('button', { name: 'Close' }).click();
+	await expect(page.locator('main [title="ci"]:visible').first()).toBeVisible();
 
 	// Drop "ci" again so the consumer directory below sees only the
 	// single "homelab" consumer its own assertions expect.
@@ -967,15 +950,8 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	await page.getByRole('button', { name: 'New secret' }).waitFor();
 
 	const grafanaRow = page.getByRole('row', { name: /grafana_admin_password/ });
-	await fromRowMenu(page, grafanaRow, 'View sealed value');
-	const grafanaViewDialog = page.getByRole('dialog', {
-		name: 'grafana_admin_password',
-	});
-	const grafanaCiphertextField = grafanaViewDialog.getByLabel(
-		'Ciphertext (base64)',
-	);
-	await expect(grafanaCiphertextField).not.toHaveValue('');
-	const grafanaCiphertext = await grafanaCiphertextField.inputValue();
+	const grafanaCiphertext = await copySealed(page, grafanaRow);
+	expect(grafanaCiphertext).not.toBe('');
 	const grafanaSealedBytes = Uint8Array.from(atob(grafanaCiphertext), (c) =>
 		c.charCodeAt(0),
 	);
@@ -987,7 +963,6 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		'text',
 	);
 	expect(grafanaDecrypted).toBe(ownerOptInValue);
-	await grafanaViewDialog.getByRole('button', { name: 'Close' }).click();
 
 	// #805: a consumer is added to a secret with a readable copy without
 	// typing its value. The browser opens the stored value with the owner's
@@ -1019,10 +994,8 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	await grafanaEditDialog.getByRole('button', { name: 'Save' }).click();
 	await grafanaEditDialog.waitFor({ state: 'hidden' });
 
-	await fromRowMenu(page, grafanaRow, 'View sealed value');
-	await expect(grafanaCiphertextField).not.toHaveValue('');
 	const resealedBytes = Uint8Array.from(
-		atob(await grafanaCiphertextField.inputValue()),
+		atob(await copySealed(page, grafanaRow)),
 		(c) => c.charCodeAt(0),
 	);
 	for (const identity of [ownerIdentity, newConsumerIdentity]) {
@@ -1031,7 +1004,6 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		expect(await reader.decrypt(resealedBytes, 'text')).toBe(ownerOptInValue);
 	}
 	await expect(page.getByText(ownerOptInValue)).toHaveCount(0);
-	await grafanaViewDialog.getByRole('button', { name: 'Close' }).click();
 
 	// Removing it the same way takes its read access away again.
 	await grafanaRow.getByRole('button', { name: 'Edit' }).click();
@@ -1041,10 +1013,8 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	await grafanaEditDialog.getByLabel('Remove reseal-target').click();
 	await grafanaEditDialog.getByRole('button', { name: 'Save' }).click();
 	await grafanaEditDialog.waitFor({ state: 'hidden' });
-	await fromRowMenu(page, grafanaRow, 'View sealed value');
-	await expect(grafanaCiphertextField).not.toHaveValue('');
 	const droppedBytes = Uint8Array.from(
-		atob(await grafanaCiphertextField.inputValue()),
+		atob(await copySealed(page, grafanaRow)),
 		(c) => c.charCodeAt(0),
 	);
 	const droppedReader = new age.Decrypter();
@@ -1053,7 +1023,6 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	const ownerReader = new age.Decrypter();
 	ownerReader.addIdentity(ownerIdentity);
 	expect(await ownerReader.decrypt(droppedBytes, 'text')).toBe(ownerOptInValue);
-	await grafanaViewDialog.getByRole('button', { name: 'Close' }).click();
 
 	// A secret with no readable copy can't be re-sealed without its value:
 	// the dialog says so, and the stored secret is unchanged.
@@ -1101,9 +1070,8 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	const mattermostRow = page.getByRole('row', {
 		name: /mattermost_deploy_webhook/,
 	});
-	await fromRowMenu(page, mattermostRow, 'View sealed value');
-	await expect(ciphertextField).not.toHaveValue('');
-	const currentMattermostCiphertext = await ciphertextField.inputValue();
+	const currentMattermostCiphertext = await copySealed(page, mattermostRow);
+	expect(currentMattermostCiphertext).not.toBe('');
 	const currentMattermostBytes = Uint8Array.from(
 		atob(currentMattermostCiphertext),
 		(c) => c.charCodeAt(0),
@@ -1113,7 +1081,6 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	await expect(
 		nonOptInDecrypter.decrypt(currentMattermostBytes, 'text'),
 	).rejects.toThrow();
-	await viewDialog.getByRole('button', { name: 'Close' }).click();
 
 	// Settings: passkey and bearer-token management, and the only
 	// authenticated page area rules/a11y.md's "every page a journey test
