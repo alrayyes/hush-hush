@@ -347,6 +347,19 @@ const sealedCopier = createCopier<string>(
 );
 onDestroy(sealedCopier.dispose);
 
+// What a row's Copy sealed button says, and what a screen reader hears: the
+// same state, with the secret's name in it so a list of rows isn't a list of
+// identical buttons.
+function sealedLabel(object: ObjectMetadata) {
+	const of = `sealed value of ${object.slug}`;
+	if (copiedSealedId === object.id)
+		return { text: 'Copied', name: `Copied ${of}` };
+	if (failedSealedId === object.id)
+		return { text: 'Couldn’t copy', name: `Couldn’t copy ${of}` };
+
+	return { text: 'Copy sealed', name: `Copy ${of}` };
+}
+
 // How many variants each name holds. A name with one reads as it always
 // did; with several, each row and dialog says which consumers it is for.
 const variantCounts = $derived(
@@ -834,13 +847,10 @@ function openConsumers(object: ObjectMetadata) {
 						<Button
 							variant="outline"
 							class="min-h-11 compact:min-h-9"
+							aria-label={sealedLabel(object).name}
 							onclick={() => sealedCopier.copyFrom(object.id, () => getObjectValue(object.slug, object.id))}
 						>
-							{copiedSealedId === object.id
-							? 'Copied'
-							: failedSealedId === object.id
-								? 'Couldn’t copy'
-								: 'Copy sealed'}
+							{sealedLabel(object).text}
 						</Button>
 					</div>
 				</li>
@@ -952,13 +962,10 @@ function openConsumers(object: ObjectMetadata) {
 									variant="outline"
 									size="sm"
 									class="min-h-11 compact:min-h-9"
-									onclick={() => sealedCopier.copyFrom(object.id, () => getObjectValue(object.slug, object.id))}
+									aria-label={sealedLabel(object).name}
+							onclick={() => sealedCopier.copyFrom(object.id, () => getObjectValue(object.slug, object.id))}
 								>
-									{copiedSealedId === object.id
-							? 'Copied'
-							: failedSealedId === object.id
-								? 'Couldn’t copy'
-								: 'Copy sealed'}
+									{sealedLabel(object).text}
 								</Button>
 							</div>
 						</td>
