@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.17.0](https://github.com/alrayyes/hush-hush/compare/v5.16.0...v5.17.0) (2026-12-16)
+
+
+### Features
+
+* **web:** filter the audit log by action ([#1415](https://github.com/alrayyes/hush-hush/issues/1415)) ([b00c158](https://github.com/alrayyes/hush-hush/commit/b00c158726dfceee662e1010767621f9310ef6ae)), closes [#1410](https://github.com/alrayyes/hush-hush/issues/1410)
+
 ## [5.16.0](https://github.com/alrayyes/hush-hush/compare/v5.15.0...v5.16.0) (2026-12-16)
 
 
