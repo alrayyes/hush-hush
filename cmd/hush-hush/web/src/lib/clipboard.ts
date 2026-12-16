@@ -11,17 +11,29 @@ export function createCopier<K>(
 	onFailure?: (failed: K | null) => void,
 ) {
 	let timer: ReturnType<typeof setTimeout> | undefined;
+	// Which state is showing, so the next outcome can clear the other one.
+	let showing: 'copied' | 'failed' | null = null;
 
 	function succeeded(key: K) {
 		clearTimeout(timer);
+		if (showing === 'failed') onFailure?.(null);
+		showing = 'copied';
 		onChange(key);
-		timer = setTimeout(() => onChange(null), COPIED_MS);
+		timer = setTimeout(() => {
+			showing = null;
+			onChange(null);
+		}, COPIED_MS);
 	}
 
 	function failed(key: K) {
 		clearTimeout(timer);
+		if (showing === 'copied') onChange(null);
+		showing = 'failed';
 		onFailure?.(key);
-		timer = setTimeout(() => onFailure?.(null), COPIED_MS);
+		timer = setTimeout(() => {
+			showing = null;
+			onFailure?.(null);
+		}, COPIED_MS);
 	}
 
 	return {

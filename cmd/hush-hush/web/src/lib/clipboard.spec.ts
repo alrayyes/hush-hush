@@ -30,6 +30,25 @@ describe('createCopier', () => {
 		expect(onChange).toHaveBeenLastCalledWith(null);
 	});
 
+	it('clears a copy at once when the next write fails, and the reverse', async () => {
+		const onChange = vi.fn();
+		const onFailure = vi.fn();
+		const copier = createCopier<string>(onChange, onFailure);
+
+		await copier.copy('a', 'x');
+		writeText.mockRejectedValue(new Error('blocked'));
+		await copier.copy('b', 'y');
+
+		expect(onChange).toHaveBeenLastCalledWith(null);
+		expect(onFailure).toHaveBeenLastCalledWith('b');
+
+		writeText.mockResolvedValue(undefined);
+		await copier.copy('c', 'z');
+
+		expect(onFailure).toHaveBeenLastCalledWith(null);
+		expect(onChange).toHaveBeenLastCalledWith('c');
+	});
+
 	it('reports nothing as copied when the write rejects', async () => {
 		writeText.mockRejectedValue(new Error('blocked'));
 		const onChange = vi.fn();
