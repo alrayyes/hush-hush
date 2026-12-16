@@ -17,6 +17,7 @@ const spec = Bun.YAML.parse(await Bun.file(specPath).text()) as {
 		schemas: {
 			Tag?: { pattern?: string };
 			Tags?: { maxItems?: number };
+			AuditAction?: { enum?: string[] };
 			TokenTtlSeconds?: {
 				minimum?: number;
 				maximum?: number;
@@ -64,6 +65,12 @@ if (
 	throw new Error('TokenTtlSeconds needs a minimum, maximum and default');
 }
 
+const auditActions = spec.components.schemas.AuditAction?.enum;
+
+if (!Array.isArray(auditActions) || auditActions.length === 0) {
+	throw new Error('AuditAction has no enum in the spec');
+}
+
 const out = new URL('../src/lib/api-limits.ts', import.meta.url);
 
 const generated = `// Generated from api/openapi.yaml by scripts/generate-api-limits.ts.
@@ -86,6 +93,11 @@ export const TAGS_MAX_ITEMS = ${tagsMaxItems};
 export const TOKEN_TTL_SECONDS_MIN = ${ttl.minimum};
 export const TOKEN_TTL_SECONDS_MAX = ${ttl.maximum};
 export const TOKEN_TTL_SECONDS_DEFAULT = ${ttl.default};
+
+// Every action the audit log records, in the spec's order: AuditAction's enum.
+export const AUDIT_ACTIONS = [
+${auditActions.map((action) => `\t'${action}',`).join('\n')}
+] as const;
 `;
 
 if (process.argv.includes('--check')) {

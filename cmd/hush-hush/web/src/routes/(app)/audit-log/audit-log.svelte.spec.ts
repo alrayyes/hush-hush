@@ -319,6 +319,89 @@ test('the Actor menu offers Any actor and the actors the server listed, and noth
 		.toEqual(['Any actor', 'admin', 'token:a1b2c3d4e5f6a7b8']);
 });
 
+const actionMenu = (screen: Awaited<ReturnType<typeof render>>) =>
+	screen.getByRole('combobox', { name: 'Action', exact: true });
+
+// alrayyes/hush-hush#1410: the log can be cut to one action, or to everything
+// except reads, which is the question an operator asks most.
+test('the Action menu offers Any action, every action and everything except reads', async () => {
+	const screen = await render(AuditLog, { data: filterData });
+
+	await actionMenu(screen).click();
+
+	const options = screen
+		.getByRole('listbox', { name: 'Action' })
+		.getByRole('option');
+	await expect
+		.poll(() => options.elements().map((o) => o.textContent?.trim()))
+		.toEqual([
+			'Any action',
+			'Everything except reads',
+			'create',
+			'read',
+			'update',
+			'delete',
+			'token_create',
+			'token_rotate',
+			'token_extend',
+			'token_revoke',
+			'token_purge',
+			'recovery_used',
+			'recovery_phrase_replaced',
+		]);
+});
+
+test('picking an action shows its chip and fetches with that action', async () => {
+	stub.queryAuditLog.mockResolvedValue(newestFirst);
+	const screen = await render(AuditLog, { data: filterData });
+
+	await actionMenu(screen).click();
+	await screen.getByRole('option', { name: 'delete', exact: true }).click();
+
+	await expect.element(chip(screen, 'action: delete')).toBeVisible();
+	await vi.waitFor(() =>
+		expect(stub.queryAuditLog).toHaveBeenCalledWith(
+			expect.objectContaining({ action: ['delete'] }),
+		),
+	);
+});
+
+test('everything except reads fetches with not_action read, and not with action', async () => {
+	stub.queryAuditLog.mockResolvedValue(newestFirst);
+	const screen = await render(AuditLog, { data: filterData });
+
+	await actionMenu(screen).click();
+	await screen.getByRole('option', { name: 'Everything except reads' }).click();
+
+	await expect
+		.element(chip(screen, 'action: everything except reads'))
+		.toBeVisible();
+	await vi.waitFor(() =>
+		expect(stub.queryAuditLog).toHaveBeenCalledWith(
+			expect.objectContaining({ not_action: ['read'] }),
+		),
+	);
+});
+
+test("the action chip's button removes it and fetches without an action", async () => {
+	stub.queryAuditLog.mockResolvedValue(newestFirst);
+	const screen = await render(AuditLog, { data: filterData });
+
+	await actionMenu(screen).click();
+	await screen.getByRole('option', { name: 'delete', exact: true }).click();
+	await expect.element(chip(screen, 'action: delete')).toBeVisible();
+	stub.queryAuditLog.mockClear();
+
+	await screen.getByRole('button', { name: 'Remove action filter' }).click();
+
+	await expect.poll(() => chip(screen, 'action:').query()).toBeNull();
+	await vi.waitFor(() =>
+		expect(stub.queryAuditLog).toHaveBeenCalledWith(
+			expect.not.objectContaining({ action: ['delete'] }),
+		),
+	);
+});
+
 test('picking an actor shows its chip and fetches with that actor', async () => {
 	stub.queryAuditLog.mockResolvedValue(newestFirst);
 	const screen = await render(AuditLog, { data: filterData });

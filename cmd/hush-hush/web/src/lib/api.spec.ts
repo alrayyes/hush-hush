@@ -12,6 +12,7 @@ import {
 	NetworkError,
 	patchObject,
 	putTheme,
+	queryAuditLog,
 	setConsumerPublicKey,
 	updateObject,
 } from './api';
@@ -37,6 +38,29 @@ describe('listConsumerDirectory', () => {
 		expect(url.searchParams.get('page_size')).toBe(
 			String(CONSUMERS_PAGE_SIZE_MAX),
 		);
+	});
+});
+
+describe('queryAuditLog', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it('sends each action as its own repeated parameter', async () => {
+		const fetchMock = vi
+			.fn()
+			.mockResolvedValue(new Response('[]', { status: 200 }));
+		vi.stubGlobal('fetch', fetchMock);
+		vi.stubGlobal('document', { cookie: '' });
+
+		await queryAuditLog({
+			action: ['create', 'delete'],
+			not_action: ['read'],
+		});
+
+		const url = new URL(fetchMock.mock.calls[0][0], 'http://localhost');
+		expect(url.searchParams.getAll('action')).toEqual(['create', 'delete']);
+		expect(url.searchParams.getAll('not_action')).toEqual(['read']);
 	});
 });
 
