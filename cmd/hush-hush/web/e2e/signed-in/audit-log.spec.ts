@@ -110,10 +110,8 @@ test('the audit log shows the real events and pages, flips and sizes through the
 		// this spec's own secret, the log is small enough for the two to mirror.
 		await page
 			.getByRole('combobox', { name: 'Object id', exact: true })
-			.click();
-		await page
-			.getByRole('option', { name: 'audit_spec_secret', exact: true })
-			.click();
+			.fill('audit_spec_secret');
+		await page.keyboard.press('Enter');
 		await expect(page.getByText('object: audit_spec_secret')).toBeVisible();
 		await expect(page.locator('tbody tr')).toHaveCount(3);
 		const timestampHeader = page.getByRole('columnheader', {
@@ -146,28 +144,19 @@ test('the audit log shows the real events and pages, flips and sizes through the
 		// That the newer of two order changes wins when the older fetch arrives
 		// last (#922), and that a failed change puts the controls back and keeps
 		// the table (#921), are audit-log.svelte.spec.ts's.
-		const actorTrigger = page.getByRole('combobox', {
-			name: 'Actor',
-			exact: true,
-		});
-
-		// The menus' options (including no `none` while every entry is attributed,
-		// #438/#446, which is a store test), the chips, and what is fetched for an
-		// actor or an object are audit-log.svelte.spec.ts's, and the server's
-		// filtering is the Go audit tests'.
-		await actorTrigger.click();
-		// alrayyes/Hush-Hush#917: the open menu is its own state, and no scan had
-		// it open. The trigger is a combobox that controls the list, and the list
-		// is named by the label.
-		await expect(page.getByRole('listbox', { name: 'Actor' })).toBeVisible();
-		await page.waitForFunction(() => document.getAnimations().length === 0);
-		const openSelectResults = await new AxeBuilder({ page })
+		// The fields' suggestions, the chips, and what is fetched for an actor or
+		// an object are audit-log.svelte.spec.ts's, and the server's filtering is
+		// the Go audit tests'. One real entry, to prove the field is wired to the
+		// real page, then a scan of the page with a filter chip showing.
+		await page
+			.getByRole('combobox', { name: 'Actor', exact: true })
+			.fill('admin');
+		await page.keyboard.press('Enter');
+		await expect(page.getByText('actor: admin')).toBeVisible();
+		const filteredResults = await new AxeBuilder({ page })
 			.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
 			.analyze();
-		expect(openSelectResults.violations).toEqual([]);
-		// One real pick, to prove the menu is wired to the real page.
-		await page.getByRole('option', { name: 'admin', exact: true }).click();
-		await expect(page.getByText('actor: admin')).toBeVisible();
+		expect(filteredResults.violations).toEqual([]);
 
 		// alrayyes/Hush-Hush#895: the audit log pages 25 at a time with Newer and
 		// Older. Twenty-six more reads of one secret push the log past a page.
