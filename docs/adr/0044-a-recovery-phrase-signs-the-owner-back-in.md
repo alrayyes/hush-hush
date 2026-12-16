@@ -205,8 +205,9 @@ left behind by a failed `complete` is harmless.
 
 `users.recovery_created_at` records when the current phrase was made, and
 Settings shows it. A phrase made before this column and its verifier existed
-has neither, so it can't be used to sign in. Those accounts see "Not set up"
-and set a new one while signed in.
+has neither, so it can't be used to sign in. Those accounts see "Your phrase is
+an older kind that can't sign you in" on the Recovery tab, which carries an
+"outdated" marker, and set a new one while signed in.
 
 ### A first registration signs what it stores
 

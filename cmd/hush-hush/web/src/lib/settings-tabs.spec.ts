@@ -4,7 +4,7 @@ import { parseSettingsTab, settingsTabHref } from './settings-tabs.js';
 const params = (query: string) => new URLSearchParams(query);
 
 describe('parseSettingsTab', () => {
-	test.each(['passkeys', 'tokens', 'consumer-tokens'] as const)(
+	test.each(['passkeys', 'recovery', 'tokens', 'consumer-tokens'] as const)(
 		'reads %s from the address',
 		(tab) => {
 			expect(parseSettingsTab(params(`tab=${tab}`))).toBe(tab);

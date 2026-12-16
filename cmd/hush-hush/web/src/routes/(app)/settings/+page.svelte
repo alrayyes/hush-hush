@@ -1,4 +1,5 @@
 <script lang="ts">
+import { onMount } from 'svelte';
 import {
 	ApiError,
 	type ConsumerTokenWithValue,
@@ -7,6 +8,7 @@ import {
 	deleteCredential,
 	extendConsumerToken,
 	extendToken,
+	getRecoveryStatus,
 	purgeConsumerToken,
 	purgeToken,
 	renameCredential,
@@ -351,6 +353,32 @@ const expiring = $derived<Partial<Record<string, number>>>({
 	'consumer-tokens': countExpiring(data.consumerTokens),
 });
 
+// Without a working phrase, losing every passkey locks the owner out, so the
+// tab says so before it's opened.
+// A used phrase gets none: using one replaces every passkey, so only whoever
+// used it would ever see it. A failed read shows nothing rather than a guess.
+let recoveryMarker = $state('');
+// Only the newest read counts, so a slow first read can't undo a later one.
+let markerReads = 0;
+async function readRecoveryMarker() {
+	const read = ++markerReads;
+	const status = await getRecoveryStatus().catch(() => undefined);
+	if (read !== markerReads) return;
+	if (!status) recoveryMarker = '';
+	else if (!status.hasIdentity) recoveryMarker = 'not set up';
+	else if (!status.createdAt) recoveryMarker = 'outdated';
+	else recoveryMarker = '';
+}
+onMount(readRecoveryMarker);
+
+const markers = $derived<Partial<Record<string, string>>>({
+	recovery: recoveryMarker,
+	...(expiring.tokens && { tokens: `${expiring.tokens} expiring` }),
+	...(expiring['consumer-tokens'] && {
+		'consumer-tokens': `${expiring['consumer-tokens']} expiring`,
+	}),
+});
+
 // One list shows at a time, and the address says which (#1149).
 const activeTab = $derived(parseSettingsTab(page.url.searchParams));
 
@@ -555,20 +583,24 @@ $effect(() => {
 	</header>
 
 	<Tabs.Root bind:value={() => activeTab, selectTab}>
-		<Tabs.List bind:ref={tabList} aria-label="Settings sections">
+		<Tabs.List
+			bind:ref={tabList}
+			aria-label="Settings sections"
+			class="gap-x-0.5 min-[390px]:gap-x-3 sm:gap-x-6"
+		>
 			{#each SETTINGS_TABS as tab (tab.id)}
-				<!-- Where the three don't fit on a row as they are, a label takes a
+				<!-- Where the four don't fit on a row as they are, a label takes a
 				second line rather than the list scrolling (#1253). -->
 				<Tabs.Trigger
 					value={tab.id}
-					class="min-w-min shrink whitespace-normal"
+					class="min-w-min shrink whitespace-normal text-sm sm:text-base"
 				>
 					{tab.label}
-					{#if expiring[tab.id]}
+					{#if markers[tab.id]}
 						<span
-							class="inline-block whitespace-nowrap rounded-full border border-warning px-2 text-xs font-semibold text-warning"
+							class="inline-block rounded-full border border-warning px-1 text-xs font-semibold sm:px-2 text-warning"
 						>
-							{expiring[tab.id]} expiring
+							{markers[tab.id]}
 						</span>
 					{/if}
 				</Tabs.Trigger>
@@ -615,20 +647,6 @@ $effect(() => {
 			</header>
 
 			<ResultCount summary={countLabel(data.credentials.length, 'passkey')} />
-
-			<aside
-				aria-label="Recovery phrase"
-				class="my-4 space-y-2 rounded-lg border border-border p-4 text-sm"
-			>
-				<p class="m-0">
-					A recovery phrase was shown once, when you first registered. The server keeps no copy of it.
-				</p>
-				<p class="m-0 text-text-muted">
-					If you lose every passkey and never saved the phrase, your account's writer identity can't
-					be recovered. Store the phrase offline.
-					<LearnMore article="recovery-phrase" term="the recovery phrase" />
-				</p>
-			</aside>
 
 			<ul aria-label="Passkey list" class="m-0 list-none space-y-3 p-0 md:hidden">
 				{#each pagedCredentials as credential (credential.id)}
@@ -756,8 +774,10 @@ $effect(() => {
 				label="Passkeys pages"
 				keepScroll
 			/>
+		</Tabs.Content>
 
-			<RecoveryPhrase />
+		<Tabs.Content value="recovery">
+			<RecoveryPhrase onchange={readRecoveryMarker} />
 		</Tabs.Content>
 
 		<Tabs.Content value="tokens">

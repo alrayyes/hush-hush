@@ -15,9 +15,9 @@ test('each Settings tab is in the address, survives a reload and passes axe', as
 
 	await tab('Passkeys').focus();
 	await page.keyboard.press('ArrowRight');
-	await expect(page).toHaveURL('/settings?tab=tokens');
-	await expect(tab('Bearer tokens')).toBeFocused();
-	await expect(tab('Bearer tokens')).toHaveCSS('outline-style', 'solid');
+	await expect(page).toHaveURL('/settings?tab=recovery');
+	await expect(tab('Recovery')).toBeFocused();
+	await expect(tab('Recovery')).toHaveCSS('outline-style', 'solid');
 	await page.keyboard.press('End');
 	await expect(page).toHaveURL('/settings?tab=consumer-tokens');
 	await page.keyboard.press('Home');
@@ -29,12 +29,18 @@ test('each Settings tab is in the address, survives a reload and passes axe', as
 	await expect(tab('Consumer tokens')).toHaveAttribute('aria-selected', 'true');
 
 	for (const size of [
+		{ width: 320, height: 640 },
 		{ width: 390, height: 844 },
 		{ width: 1280, height: 900 },
 	]) {
 		await page.setViewportSize(size);
 
-		for (const name of ['Passkeys', 'Bearer tokens', 'Consumer tokens']) {
+		for (const name of [
+			'Passkeys',
+			'Recovery',
+			'Bearer tokens',
+			'Consumer tokens',
+		]) {
 			await tab(name).click();
 			await expect(page.getByRole('tabpanel', { name })).toBeVisible();
 			await expectTouchTargets([tab(name)]);
@@ -57,7 +63,7 @@ test('each Settings tab is in the address, survives a reload and passes axe', as
 	}
 });
 
-// alrayyes/hush-hush#1253: on a phone the tabs are one row. At 390px all three
+// alrayyes/hush-hush#1253: on a phone the tabs are one row. At 390px all four
 // fit; narrower than that a label takes a second line.
 test('the Settings tabs stay on one row on a phone and open scrolled to the current one', async ({
 	page,
@@ -71,7 +77,7 @@ test('the Settings tabs stay on one row on a phone and open scrolled to the curr
 	for (const width of [390, 280]) {
 		await page.setViewportSize({ width, height: 844 });
 		await page.goto('/settings?tab=consumer-tokens');
-		await expect(tabs).toHaveCount(3);
+		await expect(tabs).toHaveCount(4);
 		expect(new Set(await tops()).size, `one row at ${String(width)}px`).toBe(1);
 		await expect(
 			page.getByRole('tab', { name: 'Consumer tokens' }),

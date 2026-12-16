@@ -3,6 +3,7 @@
 
 export const SETTINGS_TABS = [
 	{ id: 'passkeys', label: 'Passkeys' },
+	{ id: 'recovery', label: 'Recovery' },
 	{ id: 'tokens', label: 'Bearer tokens' },
 	{ id: 'consumer-tokens', label: 'Consumer tokens' },
 ] as const;
