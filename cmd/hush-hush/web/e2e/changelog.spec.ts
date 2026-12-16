@@ -117,7 +117,9 @@ test('at 390px links stay inline and dependency updates open', async ({
 	// so page back until one shows rather than rely on today's data.
 	const summary = page.getByText(/^Dependency updates/).first();
 	const older = page.getByRole('button', { name: /^Show \d+ older$/ });
-	while ((await summary.count()) === 0 && (await older.count()) > 0) {
+	// At most 20 pages back, so a changelog with no bump fails here and not by timeout.
+	for (let pages = 0; pages < 20; pages++) {
+		if ((await summary.count()) > 0 || (await older.count()) === 0) break;
 		await older.click();
 	}
 	expect((await summary.boundingBox())?.height).toBeGreaterThanOrEqual(36);
