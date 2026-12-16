@@ -119,7 +119,7 @@ export const articles: Article[] = [
 				p: 'A sealed value is the secret after your browser encrypted it to its consumers’ public keys. It’s unreadable without one of their private keys.',
 			},
 			{
-				p: 'View it from a secret’s menu, or copy it from the menu on the secret’s own page. It is not the secret itself.',
+				p: 'Copy it with Copy sealed, on a secret’s row or on its own page. It is not the secret itself.',
 			},
 		],
 	},

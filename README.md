@@ -169,12 +169,14 @@ Every secret, who last touched it and when. On a wider screen, where the list
 is a table, select a column header to sort by it, and again to reverse the
 order. Below 1024px the list is cards with no headers, in the order its address
 asks for.
+Press a row to open the secret, or use Edit and Copy sealed on the row itself.
 
 #### Secret detail
 
 One secret's description, tags, consumers and dates, the CLI command to fetch
-it and its recent activity. Copy its name or edit it from the header. The menu
-beside them views or copies the sealed value and deletes the secret.
+it and its recent activity. Copy its name, copy the sealed value or edit it
+from the header. Delete is its own section at the bottom. Opening the page
+doesn't read the sealed value; Copy sealed value does, and that read is logged.
 
 #### Consumers
 
