@@ -618,9 +618,12 @@ test('a row offers Copy sealed and Edit, and no menu, View, Delete or Inspect', 
 	const screen = await render(Overview, { data: variantData });
 	const card = variantCard(screen, 'consumer_d');
 
-	for (const name of ['Edit', 'Copy sealed']) {
-		await expect.element(card.getByRole('button', { name })).toBeVisible();
-	}
+	await expect
+		.element(card.getByRole('button', { name: 'Edit' }))
+		.toBeVisible();
+	await expect
+		.element(card.getByRole('button', { name: /^Copy sealed value of/ }))
+		.toBeVisible();
 	for (const name of ['View', 'Delete', 'Inspect']) {
 		expect(card.getByRole('button', { name, exact: true }).query()).toBeNull();
 	}
@@ -641,12 +644,24 @@ test('pressing a row, away from its buttons and links, opens that variant', asyn
 	);
 });
 
+test('each Copy sealed button names its secret', async () => {
+	const screen = await render(Overview, { data: variantData });
+
+	await expect
+		.element(
+			variantCard(screen, 'consumer_d').getByRole('button', {
+				name: 'Copy sealed value of release_token',
+			}),
+		)
+		.toBeVisible();
+});
+
 test('Edit and Copy sealed press only themselves, not the row', async () => {
 	api.getObjectValue.mockResolvedValue('c2VhbGVk');
 	const screen = await render(Overview, { data: variantData });
 	const card = variantCard(screen, 'consumer_d');
 
-	await card.getByRole('button', { name: 'Copy sealed' }).click();
+	await card.getByRole('button', { name: /^Copy sealed value of/ }).click();
 	await card.getByRole('button', { name: 'Edit' }).click();
 
 	expect(router.goto).not.toHaveBeenCalled();
@@ -661,7 +676,7 @@ test('Copy sealed fetches that variant once and says it copied', async () => {
 	expect(api.getObjectValue).not.toHaveBeenCalled();
 
 	await variantCard(screen, 'consumer_d')
-		.getByRole('button', { name: 'Copy sealed' })
+		.getByRole('button', { name: /^Copy sealed value of/ })
 		.click();
 
 	await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith('c2VhbGVk'));
@@ -681,7 +696,7 @@ test('a failed Copy sealed says it could not copy, never copied', async () => {
 	const screen = await render(Overview, { data: variantData });
 
 	await variantCard(screen, 'consumer_d')
-		.getByRole('button', { name: 'Copy sealed' })
+		.getByRole('button', { name: /^Copy sealed value of/ })
 		.click();
 
 	await expect
@@ -691,7 +706,7 @@ test('a failed Copy sealed says it could not copy, never copied', async () => {
 	await expect
 		.element(
 			variantCard(screen, 'consumer_d').getByRole('button', {
-				name: 'Couldn’t copy',
+				name: /^Couldn’t copy sealed value of/,
 			}),
 		)
 		.toBeVisible();

@@ -49,6 +49,23 @@ describe('createCopier', () => {
 		expect(onChange).toHaveBeenLastCalledWith('c');
 	});
 
+	it('shows the later press when an earlier write finishes last', async () => {
+		let release: () => void = () => {};
+		writeText.mockImplementationOnce(
+			() => new Promise<void>((resolve) => (release = resolve)),
+		);
+		const onChange = vi.fn();
+		const copier = createCopier<string>(onChange);
+
+		const slow = copier.copy('a', 'x');
+		await copier.copy('b', 'y');
+		release();
+		await slow;
+
+		expect(onChange).toHaveBeenLastCalledWith('b');
+		expect(onChange).not.toHaveBeenCalledWith('a');
+	});
+
 	it('reports nothing as copied when the write rejects', async () => {
 		writeText.mockRejectedValue(new Error('blocked'));
 		const onChange = vi.fn();
