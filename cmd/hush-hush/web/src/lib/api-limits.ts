@@ -18,3 +18,18 @@ export const TAGS_MAX_ITEMS = 10;
 export const TOKEN_TTL_SECONDS_MIN = 1;
 export const TOKEN_TTL_SECONDS_MAX = 31536000;
 export const TOKEN_TTL_SECONDS_DEFAULT = 7776000;
+
+// Every action the audit log records, in the spec's order: AuditAction's enum.
+export const AUDIT_ACTIONS = [
+	'create',
+	'read',
+	'update',
+	'delete',
+	'token_create',
+	'token_rotate',
+	'token_extend',
+	'token_revoke',
+	'token_purge',
+	'recovery_used',
+	'recovery_phrase_replaced',
+] as const;

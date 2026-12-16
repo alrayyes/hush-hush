@@ -529,6 +529,10 @@ export interface AuditLogQuery {
 	object_id?: string;
 	actor?: string;
 	caller?: string;
+	// Keep only these actions, or drop these. Each is sent as a repeated
+	// parameter; with both, an entry must match action and not not_action.
+	action?: AuditAction[];
+	not_action?: AuditAction[];
 	from?: string;
 	to?: string;
 	limit?: number;
@@ -569,7 +573,9 @@ export async function queryAuditLogPage(
 function requestAuditLog(query: AuditLogQuery): Promise<Response> {
 	const params = new URLSearchParams();
 	for (const [key, value] of Object.entries(query)) {
-		if (value !== undefined && value !== '') {
+		if (Array.isArray(value)) {
+			for (const each of value) params.append(key, each);
+		} else if (value !== undefined && value !== '') {
 			params.set(key, String(value));
 		}
 	}
@@ -577,6 +583,8 @@ function requestAuditLog(query: AuditLogQuery): Promise<Response> {
 	const qs = params.toString();
 	return request(qs ? `/audit-log?${qs}` : '/audit-log');
 }
+
+export type AuditAction = Schemas['AuditAction'];
 
 export type AuditActorOption = Schemas['AuditActorOption'];
 
