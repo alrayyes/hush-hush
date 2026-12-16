@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.19.0](https://github.com/alrayyes/hush-hush/compare/v5.18.1...v5.19.0) (2026-12-16)
+
+
+### Features
+
+* **web:** show a No key pill for a keyless consumer ([#1424](https://github.com/alrayyes/hush-hush/issues/1424)) ([e312e42](https://github.com/alrayyes/hush-hush/commit/e312e4295a53cd9730ac4b2c8d2378971bb4f973)), closes [#1411](https://github.com/alrayyes/hush-hush/issues/1411)
+
 ## [5.18.1](https://github.com/alrayyes/hush-hush/compare/v5.18.0...v5.18.1) (2026-12-16)
 
 
