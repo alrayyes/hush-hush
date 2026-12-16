@@ -352,7 +352,7 @@ async function confirmDelete() {
 							</Button>
 						</div>
 					{:else}
-						<p class="m-0 text-sm text-text-muted">not registered</p>
+						<span class="inline-flex w-fit items-center rounded-full border border-border px-2 py-0.5 text-xs font-semibold text-text-muted">No key</span>
 					{/if}
 					<div class="flex flex-wrap gap-2">
 						<Button variant="outline" class="min-h-11 compact:min-h-9 min-w-11 compact:min-w-9" onclick={() => openRename(consumer)}>
@@ -428,7 +428,7 @@ async function confirmDelete() {
 									</Button>
 								</div>
 							{:else}
-								<span class="text-text-muted">not registered</span>
+								<span class="inline-flex w-fit items-center rounded-full border border-border px-2 py-0.5 text-xs font-semibold text-text-muted">No key</span>
 							{/if}
 						</td>
 						<td data-label="Actions" class="row-actions">
