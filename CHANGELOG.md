@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.20.0](https://github.com/alrayyes/hush-hush/compare/v5.19.0...v5.20.0) (2026-12-16)
+
+
+### Features
+
+* **web:** action pills, stripes and type-or-pick audit filters ([#1425](https://github.com/alrayyes/hush-hush/issues/1425)) ([c84cba7](https://github.com/alrayyes/hush-hush/commit/c84cba73745904b0afad4cfad90a3f2f32b2cc66))
+
 ## [5.19.0](https://github.com/alrayyes/hush-hush/compare/v5.18.1...v5.19.0) (2026-12-16)
 
 
