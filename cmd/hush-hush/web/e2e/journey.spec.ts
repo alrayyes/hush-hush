@@ -872,7 +872,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		.filter({ has: page.getByRole('link', { name: 'homelab-new' }) });
 	await expect(addedRow).toBeVisible();
 	// The 0 count and plain 0 for a consumer with no tokens (#476), the phone
-	// card's 'not registered' with no Copy (#482), and the server's 'consumer
+	// card's 'No key' pill with no Copy (#482), and the server's 'consumer
 	// already exists' for a duplicate (#324) are consumers.svelte.spec.ts's,
 	// with the count and message pinned in consumers_test.go.
 

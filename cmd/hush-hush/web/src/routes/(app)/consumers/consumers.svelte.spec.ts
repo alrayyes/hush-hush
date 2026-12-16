@@ -88,14 +88,12 @@ test('each row shows how many secrets name the consumer', async () => {
 	await expect.poll(() => some.element().textContent?.trim()).toBe('2');
 });
 
-// #780: a key is truncated with Replace and Copy; none reads not registered.
-test('a consumer without a key reads not registered with a Set key button', async () => {
+// #780: a key is truncated with Replace and Copy; none shows a No key pill.
+test('a consumer without a key shows a No key pill with a Set key button', async () => {
 	const screen = await render(Consumers, { data });
 	const without = row(screen, 'homelab-new');
 
-	await expect
-		.poll(() => without.element().textContent)
-		.toContain('not registered');
+	await expect.poll(() => without.element().textContent).toContain('No key');
 	const setKey = without.getByRole('button', {
 		name: 'Set key for homelab-new',
 	});
@@ -124,13 +122,11 @@ test('a consumer with a key shows it truncated, with Copy and Replace key', asyn
 });
 
 // #482: on a phone the card says the same, from the same data.
-test('a phone card says not registered and offers no Copy for a consumer without a key', async () => {
+test('a phone card shows a No key pill and offers no Copy for a consumer without a key', async () => {
 	const screen = await render(Consumers, { data });
 	const without = card(screen, 'homelab-new');
 
-	await expect
-		.poll(() => without.element().textContent)
-		.toContain('not registered');
+	await expect.poll(() => without.element().textContent).toContain('No key');
 	await expect.poll(() => without.element().textContent).toMatch(/0 secrets\b/);
 	expect(without.getByRole('button', { name: /^Copy/ }).query()).toBeNull();
 	const setKey = without.getByRole('button', {

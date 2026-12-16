@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.18.1](https://github.com/alrayyes/hush-hush/compare/v5.18.0...v5.18.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **web:** name Copy sealed by secret, latest copy wins ([#1422](https://github.com/alrayyes/hush-hush/issues/1422)) ([1ef67f8](https://github.com/alrayyes/hush-hush/commit/1ef67f8f2fc3c74dcff2b7a042f73c51ed90a361)), closes [#1421](https://github.com/alrayyes/hush-hush/issues/1421)
+
 ## [5.18.0](https://github.com/alrayyes/hush-hush/compare/v5.17.0...v5.18.0) (2026-12-16)
 
 
