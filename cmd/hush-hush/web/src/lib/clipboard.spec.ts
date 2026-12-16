@@ -78,4 +78,50 @@ describe('createCopier', () => {
 
 		expect(onChange).toHaveBeenCalledTimes(1);
 	});
+
+	describe('copyFrom', () => {
+		it('fetches only when called, then writes the text and reports the key', async () => {
+			const onChange = vi.fn();
+			const fetchText = vi.fn().mockResolvedValue('sealed');
+			const copier = createCopier<string>(onChange);
+
+			expect(fetchText).not.toHaveBeenCalled();
+			await copier.copyFrom('a', fetchText);
+
+			expect(fetchText).toHaveBeenCalledTimes(1);
+			expect(writeText).toHaveBeenCalledWith('sealed');
+			expect(onChange).toHaveBeenLastCalledWith('a');
+		});
+
+		it('hands a ClipboardItem the pending text where the browser has one, so Safari keeps the click', async () => {
+			const write = vi.fn().mockResolvedValue(undefined);
+			class FakeItem {
+				constructor(readonly items: Record<string, Promise<Blob>>) {}
+			}
+			vi.stubGlobal('ClipboardItem', FakeItem);
+			vi.stubGlobal('navigator', { clipboard: { writeText, write } });
+			const onChange = vi.fn();
+
+			await createCopier<string>(onChange).copyFrom('a', async () => 'sealed');
+
+			expect(write).toHaveBeenCalledTimes(1);
+			const [[item]] = write.mock.calls[0] as [[FakeItem]];
+			expect(await (await item.items['text/plain']).text()).toBe('sealed');
+			expect(writeText).not.toHaveBeenCalled();
+			expect(onChange).toHaveBeenLastCalledWith('a');
+		});
+
+		it('says it failed, never copied, when the fetch fails', async () => {
+			const onChange = vi.fn();
+			const onFailure = vi.fn();
+
+			await createCopier<string>(onChange, onFailure).copyFrom('a', async () => {
+				throw new Error('offline');
+			});
+
+			expect(writeText).not.toHaveBeenCalled();
+			expect(onChange).not.toHaveBeenCalled();
+			expect(onFailure).toHaveBeenLastCalledWith('a');
+		});
+	});
 });
