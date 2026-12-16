@@ -1,4 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest';
+import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import type { AuditLogEntry, ObjectMetadata } from '#lib/api.js';
 import { formatTimestamp } from '#lib/datetime.js';
@@ -71,7 +72,8 @@ const found = {
 
 const sealedValue = btoa('sealed-bytes');
 const writeText = vi.fn();
-beforeEach(() => {
+beforeEach(async () => {
+	await page.viewport(390, 800);
 	// The ClipboardItem path is covered in clipboard.spec.ts.
 	vi.stubGlobal('ClipboardItem', undefined);
 	writeText.mockReset();
@@ -238,6 +240,7 @@ test('links each consumer it is sealed for', async () => {
 });
 
 test('tables the recent activity in the order the server gave it', async () => {
+	await page.viewport(1024, 800);
 	const screen = await render(SecretDetail, { data: found });
 
 	const table = screen.getByRole('table', { name: 'Recent activity' });
@@ -254,10 +257,26 @@ test('tables the recent activity in the order the server gave it', async () => {
 			.slice(1)
 			.map((row) => row.textContent),
 	).toEqual([
-		expect.stringContaining('read'),
-		expect.stringContaining('update'),
-		expect.stringContaining('create'),
+		expect.stringContaining('Read'),
+		expect.stringContaining('Updated'),
+		expect.stringContaining('Created'),
 	]);
+});
+
+// #1409: below md the activity is a card per entry, with the same pill.
+test('recent activity is a card per entry on a phone, in the same order', async () => {
+	const screen = await render(SecretDetail, { data: found });
+
+	const cards = screen
+		.getByRole('list', { name: 'Recent activity' })
+		.getByRole('listitem');
+	await expect.poll(() => cards.elements().length).toBe(3);
+	const first = cards.first().element();
+	expect(first.querySelector('[data-testid=action-pill]')?.textContent).toBe(
+		'Read',
+	);
+	expect(first.textContent).toContain('Actor');
+	expect(first.querySelector('time')).not.toBeNull();
 });
 
 test('an unknown secret says it was not found instead of rendering empty', async () => {

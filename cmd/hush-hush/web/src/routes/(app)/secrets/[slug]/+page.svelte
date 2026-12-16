@@ -1,5 +1,6 @@
 <script lang="ts">
 import { onDestroy } from 'svelte';
+import ActionPill from '#lib/ActionPill.svelte';
 import { getObjectValue } from '#lib/api.js';
 import { actorLabel, actorName } from '#lib/attribution.js';
 import ConsumerList from '#lib/ConsumerList.svelte';
@@ -222,7 +223,18 @@ async function deleted() {
 			{#if data.events.length === 0}
 				<p>No activity recorded.</p>
 			{:else}
-				<Table.Root aria-labelledby="activity-heading">
+				<ul aria-label="Recent activity" class="m-0 flex list-none flex-col gap-2 p-0 md:hidden">
+					{#each data.events as entry (entry.id)}
+						<li class="flex flex-col gap-1 rounded-md border border-border-subtle p-3">
+							<div class="flex flex-wrap items-center justify-between gap-2">
+								<time class="text-sm" datetime={entry.timestamp} title={entry.timestamp}>{formatTimestamp(entry.timestamp)}</time>
+								<ActionPill action={entry.action} />
+							</div>
+							<span class="text-sm break-all text-text-muted">Actor {actorLabel(entry)}</span>
+						</li>
+					{/each}
+				</ul>
+				<Table.Root aria-labelledby="activity-heading" class="hidden md:table">
 					<Table.Header>
 						<Table.Row>
 							<Table.Head scope="col">When</Table.Head>
@@ -236,7 +248,7 @@ async function deleted() {
 								<Table.Cell class="whitespace-normal">
 									<time datetime={entry.timestamp} title={entry.timestamp}>{formatTimestamp(entry.timestamp)}</time>
 								</Table.Cell>
-								<Table.Cell>{entry.action}</Table.Cell>
+								<Table.Cell><ActionPill action={entry.action} /></Table.Cell>
 								<Table.Cell class="break-all whitespace-normal">{actorLabel(entry)}</Table.Cell>
 							</Table.Row>
 						{/each}

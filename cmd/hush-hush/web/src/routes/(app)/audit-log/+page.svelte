@@ -1,5 +1,6 @@
 <script lang="ts">
 import { onDestroy, untrack } from 'svelte';
+import ActionPill from '#lib/ActionPill.svelte';
 import {
 	ApiError,
 	type AuditLogEntry,
@@ -270,6 +271,19 @@ function unsetFilter(name: FilterName) {
 	if (name === 'to') toFilter = '';
 }
 
+// A type-or-pick field: what was typed or picked is the filter. An actor
+// picked by its label sends the id behind it.
+function setTyped(name: 'object' | 'actor' | 'caller', text: string) {
+	const typed = text.trim();
+	if (name === 'object') objectFilter = typed;
+	if (name === 'caller') callerFilter = typed;
+	if (name === 'actor') {
+		actorFilter =
+			data.filterOptions.actors.find((a) => a.label === typed)?.value ?? typed;
+	}
+	resetToFirstPage();
+}
+
 function clearFilter(name: FilterName) {
 	unsetFilter(name);
 	resetToFirstPage();
@@ -314,7 +328,7 @@ const summary = $derived(
 );
 
 // actorLabel resolves a filter-options value back to its label, for the
-// select's own closed-state display and for the applied-filter chip -
+// actor field's text and for the applied-filter chip -
 // the value sent to the server (a raw token id, or the "none" sentinel)
 // isn't what a visitor should read back.
 function actorLabel(value: string): string {
@@ -327,20 +341,6 @@ let gone = false;
 onDestroy(() => {
 	gone = true;
 });
-
-const actionPillClass: Record<string, string> = {
-	create: 'border-accent text-accent',
-	read: 'border-border text-text-muted',
-	update: 'border-warning text-warning',
-	delete: 'border-error text-error',
-	token_create: 'border-accent text-accent',
-	token_rotate: 'border-warning text-warning',
-	token_extend: 'border-warning text-warning',
-	token_revoke: 'border-error text-error',
-	token_purge: 'border-error text-error',
-	recovery_used: 'border-warning text-warning',
-	recovery_phrase_replaced: 'border-warning text-warning',
-};
 
 function downloadBlob(content: string, mimeType: string, filename: string) {
 	const blob = new Blob([content], { type: mimeType });
@@ -379,41 +379,39 @@ function exportCSV() {
 		}}
 	>
 		<div class="flex flex-col gap-1">
-			<Label id="filter-object-label">Object id</Label>
-			<Select.Root
-				type="single"
-				bind:value={objectFilter}
-				onValueChange={resetToFirstPage}
-			>
-				<Select.Trigger aria-labelledby="filter-object-label" class="w-full">
-					<Select.Value placeholder="Any object" />
-				</Select.Trigger>
-				<Select.Content>
-					<Select.Item value="" label="Any object" />
-					{#each data.filterOptions.object_ids as objectID (objectID)}
-						<Select.Item value={objectID} label={objectID} />
-					{/each}
-				</Select.Content>
-			</Select.Root>
+			<label class="text-sm" for="filter-object">Object id</label>
+			<Input
+				id="filter-object"
+				class="w-full"
+				list="audit-objects"
+				placeholder="Any object"
+				autocomplete="off"
+				value={objectFilter}
+				onchange={(event) => setTyped('object', event.currentTarget.value)}
+			/>
+			<datalist id="audit-objects">
+				{#each data.filterOptions.object_ids as objectID (objectID)}
+					<option value={objectID}></option>
+				{/each}
+			</datalist>
 		</div>
 
 		<div class="flex flex-col gap-1">
-			<Label id="filter-actor-label">Actor</Label>
-			<Select.Root
-				type="single"
-				bind:value={actorFilter}
-				onValueChange={resetToFirstPage}
-			>
-				<Select.Trigger aria-labelledby="filter-actor-label" class="w-full">
-					<Select.Value placeholder="Any actor" />
-				</Select.Trigger>
-				<Select.Content>
-					<Select.Item value="" label="Any actor" />
-					{#each data.filterOptions.actors as actor (actor.value)}
-						<Select.Item value={actor.value} label={actor.label} />
-					{/each}
-				</Select.Content>
-			</Select.Root>
+			<label class="text-sm" for="filter-actor">Actor</label>
+			<Input
+				id="filter-actor"
+				class="w-full"
+				list="audit-actors"
+				placeholder="Any actor"
+				autocomplete="off"
+				value={actorLabel(actorFilter)}
+				onchange={(event) => setTyped('actor', event.currentTarget.value)}
+			/>
+			<datalist id="audit-actors">
+				{#each data.filterOptions.actors as actor (actor.value)}
+					<option value={actor.label}></option>
+				{/each}
+			</datalist>
 		</div>
 
 		<div class="flex flex-col gap-1">
@@ -436,22 +434,21 @@ function exportCSV() {
 		</div>
 
 		<div class="flex flex-col gap-1">
-			<Label id="filter-caller-label">Caller</Label>
-			<Select.Root
-				type="single"
-				bind:value={callerFilter}
-				onValueChange={resetToFirstPage}
-			>
-				<Select.Trigger aria-labelledby="filter-caller-label" class="w-full">
-					<Select.Value placeholder="Any caller" />
-				</Select.Trigger>
-				<Select.Content>
-					<Select.Item value="" label="Any caller" />
-					{#each data.filterOptions.callers as caller (caller)}
-						<Select.Item value={caller} label={caller} />
-					{/each}
-				</Select.Content>
-			</Select.Root>
+			<label class="text-sm" for="filter-caller">Caller</label>
+			<Input
+				id="filter-caller"
+				class="w-full"
+				list="audit-callers"
+				placeholder="Any caller"
+				autocomplete="off"
+				value={callerFilter}
+				onchange={(event) => setTyped('caller', event.currentTarget.value)}
+			/>
+			<datalist id="audit-callers">
+				{#each data.filterOptions.callers as caller (caller)}
+					<option value={caller}></option>
+				{/each}
+			</datalist>
 		</div>
 
 		<div class="flex flex-col gap-1">
@@ -501,12 +498,7 @@ function exportCSV() {
 			<li class="space-y-2 rounded-lg border border-border bg-background p-4">
 				<div class="flex items-start justify-between gap-2">
 					<span class="min-w-0 font-mono font-semibold break-words">{entry.object_id}</span>
-					<span
-						data-testid="action-pill"
-						class="rounded-full border px-2 py-0.5 text-xs font-semibold uppercase {actionPillClass[
-							entry.action
-						] ?? 'border-border text-text-muted'}"
-					>{entry.action}</span>
+					<ActionPill action={entry.action} />
 				</div>
 				<dl class="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
 					<dt class="text-text-muted">Actor</dt>
@@ -538,9 +530,9 @@ function exportCSV() {
 		</thead>
 		<tbody>
 			{#each entries as entry (entry.id)}
-				<tr>
+				<tr class="even:bg-muted/40">
 					<td data-label="Object">{entry.object_id}</td>
-					<td data-label="Action">{entry.action}</td>
+					<td data-label="Action"><ActionPill action={entry.action} /></td>
 					<td data-label="Actor">{auditActorLabel(entry)}</td>
 					<td data-label="Caller">{entry.caller ?? ''}</td>
 					<td data-label="Timestamp">

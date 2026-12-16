@@ -1,4 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { ApiError, type AuditLogEntry } from '#lib/api.js';
 import AuditLog from './+page.svelte';
@@ -301,22 +302,65 @@ const filterData = {
 };
 const chip = (screen: Awaited<ReturnType<typeof render>>, text: string) =>
 	screen.getByRole('listitem').filter({ hasText: text });
+// #1409: Object, Actor and Caller are type-or-pick fields: free text, with the
+// known values offered as suggestions.
 const actorMenu = (screen: Awaited<ReturnType<typeof render>>) =>
 	screen.getByRole('combobox', { name: 'Actor', exact: true });
 const objectMenu = (screen: Awaited<ReturnType<typeof render>>) =>
 	screen.getByRole('combobox', { name: 'Object id', exact: true });
+const callerMenu = (screen: Awaited<ReturnType<typeof render>>) =>
+	screen.getByRole('combobox', { name: 'Caller', exact: true });
+const enter = async (field: ReturnType<typeof actorMenu>, text: string) => {
+	await field.fill(text);
+	await userEvent.keyboard('{Enter}');
+};
+const suggestions = (id: string) =>
+	[...(document.getElementById(id) as HTMLDataListElement).options].map(
+		(o) => o.label || o.value,
+	);
 
-test('the Actor menu offers Any actor and the actors the server listed, and nothing else', async () => {
+test('the Actor field suggests the actors the server listed, and nothing else', async () => {
+	await render(AuditLog, { data: filterData });
+
+	expect(suggestions('audit-actors')).toEqual(
+		filterData.filterOptions.actors.map((a) => a.label),
+	);
+});
+
+test('the Object field suggests the objects the server listed', async () => {
+	await render(AuditLog, { data: filterData });
+
+	expect(suggestions('audit-objects')).toEqual([
+		'mattermost_deploy_webhook',
+		'other_secret',
+	]);
+});
+
+test('an object the list does not suggest can still be typed', async () => {
+	stub.queryAuditLog.mockResolvedValue(newestFirst);
 	const screen = await render(AuditLog, { data: filterData });
 
-	await actorMenu(screen).click();
+	await enter(objectMenu(screen), 'something_else');
 
-	const options = screen
-		.getByRole('listbox', { name: 'Actor' })
-		.getByRole('option');
-	await expect
-		.poll(() => options.elements().map((o) => o.textContent?.trim()))
-		.toEqual(['Any actor', 'admin', 'token:a1b2c3d4e5f6a7b8']);
+	await expect.element(chip(screen, 'object: something_else')).toBeVisible();
+	await vi.waitFor(() =>
+		expect(stub.queryAuditLog).toHaveBeenCalledWith(
+			expect.objectContaining({ object_id: 'something_else' }),
+		),
+	);
+});
+
+test('a caller can be typed', async () => {
+	stub.queryAuditLog.mockResolvedValue(newestFirst);
+	const screen = await render(AuditLog, { data: filterData });
+
+	await enter(callerMenu(screen), 'ci-runner');
+
+	await vi.waitFor(() =>
+		expect(stub.queryAuditLog).toHaveBeenCalledWith(
+			expect.objectContaining({ caller: 'ci-runner' }),
+		),
+	);
 });
 
 const actionMenu = (screen: Awaited<ReturnType<typeof render>>) =>
@@ -406,8 +450,7 @@ test('picking an actor shows its chip and fetches with that actor', async () => 
 	stub.queryAuditLog.mockResolvedValue(newestFirst);
 	const screen = await render(AuditLog, { data: filterData });
 
-	await actorMenu(screen).click();
-	await screen.getByRole('option', { name: 'admin', exact: true }).click();
+	await enter(actorMenu(screen), 'admin');
 
 	await expect.element(chip(screen, 'actor: admin')).toBeVisible();
 	await vi.waitFor(() =>
@@ -421,10 +464,7 @@ test('the chip names a token actor by its label, and fetches with its id', async
 	stub.queryAuditLog.mockResolvedValue(newestFirst);
 	const screen = await render(AuditLog, { data: filterData });
 
-	await actorMenu(screen).click();
-	await screen
-		.getByRole('option', { name: 'token:a1b2c3d4e5f6a7b8', exact: true })
-		.click();
+	await enter(actorMenu(screen), filterData.filterOptions.actors[1].value);
 
 	await expect
 		.element(chip(screen, 'actor: token:a1b2c3d4e5f6a7b8'))
@@ -436,15 +476,13 @@ test('the chip names a token actor by its label, and fetches with its id', async
 	);
 });
 
-test('choosing Any actor afterwards takes the chip away and fetches without an actor', async () => {
+test('clearing the Actor field afterwards takes the chip away and fetches without an actor', async () => {
 	stub.queryAuditLog.mockResolvedValue(newestFirst);
 	const screen = await render(AuditLog, { data: filterData });
-	await actorMenu(screen).click();
-	await screen.getByRole('option', { name: 'admin', exact: true }).click();
+	await enter(actorMenu(screen), 'admin');
 	await expect.element(chip(screen, 'actor: admin')).toBeVisible();
 
-	await actorMenu(screen).click();
-	await screen.getByRole('option', { name: 'Any actor' }).click();
+	await enter(actorMenu(screen), '');
 
 	await expect.poll(() => chip(screen, 'actor:').query()).toBeNull();
 	await vi.waitFor(() =>
@@ -458,10 +496,7 @@ test('picking an object shows its chip, and the chip removes it and fetches with
 	stub.queryAuditLog.mockResolvedValue(newestFirst);
 	const screen = await render(AuditLog, { data: filterData });
 
-	await objectMenu(screen).click();
-	await screen
-		.getByRole('option', { name: 'mattermost_deploy_webhook', exact: true })
-		.click();
+	await enter(objectMenu(screen), 'mattermost_deploy_webhook');
 	await expect
 		.element(chip(screen, 'object: mattermost_deploy_webhook'))
 		.toBeVisible();
@@ -484,8 +519,7 @@ test('picking an object shows its chip, and the chip removes it and fetches with
 test("the actor chip's button removes it and fetches without an actor", async () => {
 	stub.queryAuditLog.mockResolvedValue(newestFirst);
 	const screen = await render(AuditLog, { data: filterData });
-	await actorMenu(screen).click();
-	await screen.getByRole('option', { name: 'admin', exact: true }).click();
+	await enter(actorMenu(screen), 'admin');
 	await expect.element(chip(screen, 'actor: admin')).toBeVisible();
 
 	await screen.getByRole('button', { name: 'Remove actor filter' }).click();
@@ -607,7 +641,7 @@ test('a card per event, in order, naming the object, the actor and the time', as
 			.map(
 				(card) => card.querySelector('[data-testid=action-pill]')?.textContent,
 			),
-	).toEqual(actions);
+	).toEqual(['Created', 'Read', 'Updated', 'Deleted']);
 });
 
 test('every action is a word on the pill, never only a colour', async () => {
@@ -616,8 +650,36 @@ test('every action is a word on the pill, never only a colour', async () => {
 	const pills = eventCards(screen).getByTestId('action-pill');
 	await expect.poll(() => pills.elements().length).toBe(4);
 	for (const pill of pills.elements()) {
-		expect(pill.textContent?.trim()).toMatch(/^(create|read|update|delete)$/);
+		expect(pill.textContent?.trim()).toMatch(
+			/^(Created|Read|Updated|Deleted)$/,
+		);
 	}
+});
+
+test('the table shows the same pill, not the raw value', async () => {
+	const screen = await render(AuditLog, { data: everyAction });
+
+	const cells = screen
+		.getByRole('table')
+		.getByRole('cell')
+		.filter({ hasText: 'Created' });
+	await expect.element(cells.first()).toBeInTheDocument();
+	expect(
+		screen
+			.getByRole('table')
+			.getByTestId('action-pill')
+			.elements()
+			.map((p) => p.textContent?.trim()),
+	).toEqual(['Created', 'Read', 'Updated', 'Deleted']);
+});
+
+test('the header counts the entries on the current result', async () => {
+	stub.total = 4;
+	const screen = await render(AuditLog, { data: { ...everyAction, total: 4 } });
+
+	await expect
+		.element(screen.getByRole('status').first())
+		.toHaveTextContent('4 entries');
 });
 
 // alrayyes/hush-hush#1259: the page holds only what a reader acts on. Querying

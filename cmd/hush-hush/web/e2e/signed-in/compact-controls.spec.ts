@@ -68,8 +68,8 @@ for (const [name, width, touch] of [
 // wide.
 test('a filter chip can be removed with a 24px target', async ({ page }) => {
 	await page.goto('/audit-log');
-	await page.getByRole('combobox', { name: 'Actor' }).click();
-	await page.getByRole('option', { name: 'admin', exact: true }).click();
+	await page.getByRole('combobox', { name: 'Actor' }).fill('admin');
+	await page.keyboard.press('Enter');
 
 	const box = await page
 		.getByRole('button', { name: 'Remove actor filter' })

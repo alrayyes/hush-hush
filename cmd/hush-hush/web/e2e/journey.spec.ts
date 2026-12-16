@@ -467,11 +467,12 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 
 	// At most three recent audit events, newest first. The secret has been
 	// created and nothing else yet, bar this page's own read.
-	const activity = page.getByRole('table', { name: 'Recent activity' });
-	const activityRows = activity.getByRole('row');
-	expect(await activityRows.count()).toBeGreaterThanOrEqual(2);
-	expect(await activityRows.count()).toBeLessThanOrEqual(4);
-	await expect(activityRows.last()).toContainText('create');
+	// Below 768px that is a card per event, from 768px a table.
+	const activity = page.getByRole('list', { name: 'Recent activity' });
+	const activityRows = activity.getByRole('listitem');
+	expect(await activityRows.count()).toBeGreaterThanOrEqual(1);
+	expect(await activityRows.count()).toBeLessThanOrEqual(3);
+	await expect(activityRows.last()).toContainText('Created');
 
 	const detailResults = await new AxeBuilder({ page })
 		.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

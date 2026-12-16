@@ -188,8 +188,10 @@ name opens the secrets it uses, with a link back to the list as you left it.
 #### Audit log
 
 Every create, read, update and delete of a secret, and every token issued,
-rotated, extended, revoked or purged, filterable and exportable. A token's row
-names the token by its id, never its secret. On a wider screen,
+rotated, extended, revoked or purged, filterable and exportable. Each action
+is a coloured pill with a plain label, and the Object, Actor and Caller
+filters suggest the values the log holds while still taking free text. A
+token's row names the token by its id, never its secret. On a wider screen,
 select a column header to sort the whole log by it, and again to reverse the
 order. Select Timestamp to go back to time order. An export holds the page you
 are looking at. Its `ip` field, which the page
