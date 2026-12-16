@@ -27,17 +27,19 @@ func addMCPAuditLogTool(srv *mcp.Server, s objectStore) {
 // query parameters. The cursors and limit are pointers so one that is left
 // out is told apart from a 0, which is refused.
 type mcpAuditLogInput struct {
-	ObjectID string `json:"object_id,omitempty" maxLength:"128" jsonschema:"only entries for this object's slug or id"`
-	Caller   string `json:"caller,omitempty" maxLength:"128" jsonschema:"only entries recorded with this self-reported caller"`
-	Actor    string `json:"actor,omitempty" maxLength:"128" jsonschema:"only entries by this verified actor (a token id), or none for unauthenticated reads"`
-	From     string `json:"from,omitempty" maxLength:"64" jsonschema:"only entries at or after this RFC 3339 time"`
-	To       string `json:"to,omitempty" maxLength:"64" jsonschema:"only entries at or before this RFC 3339 time"`
-	After    *int   `json:"after,omitempty" jsonschema:"only entries with an id above this, for paging forward"`
-	Before   *int   `json:"before,omitempty" jsonschema:"only entries with an id below this, for paging back"`
-	Sort     string `json:"sort,omitempty" jsonschema:"order the whole log by object_id, action or actor instead of by id"`
-	Order    string `json:"order,omitempty" jsonschema:"asc (lowest or oldest first, the default) or desc"`
-	Cursor   *int   `json:"cursor,omitempty" jsonschema:"the last id of the page you have, to read what follows it in the same order"`
-	Limit    *int   `json:"limit,omitempty" jsonschema:"how many entries to return, 1 to 500; 50 when left out"`
+	ObjectID  string   `json:"object_id,omitempty" maxLength:"128" jsonschema:"only entries for this object's slug or id"`
+	Caller    string   `json:"caller,omitempty" maxLength:"128" jsonschema:"only entries recorded with this self-reported caller"`
+	Actor     string   `json:"actor,omitempty" maxLength:"128" jsonschema:"only entries by this verified actor (a token id), or none for unauthenticated reads"`
+	Action    []string `json:"action,omitempty" jsonschema:"only entries with one of these actions (create, read, update, delete, token_create, token_rotate, token_extend, token_revoke, token_purge, recovery_used, recovery_phrase_replaced)"`
+	NotAction []string `json:"not_action,omitempty" jsonschema:"leave out entries with any of these actions; [\"read\"] is everything except reads, and covers actions added later"`
+	From      string   `json:"from,omitempty" maxLength:"64" jsonschema:"only entries at or after this RFC 3339 time"`
+	To        string   `json:"to,omitempty" maxLength:"64" jsonschema:"only entries at or before this RFC 3339 time"`
+	After     *int     `json:"after,omitempty" jsonschema:"only entries with an id above this, for paging forward"`
+	Before    *int     `json:"before,omitempty" jsonschema:"only entries with an id below this, for paging back"`
+	Sort      string   `json:"sort,omitempty" jsonschema:"order the whole log by object_id, action or actor instead of by id"`
+	Order     string   `json:"order,omitempty" jsonschema:"asc (lowest or oldest first, the default) or desc"`
+	Cursor    *int     `json:"cursor,omitempty" jsonschema:"the last id of the page you have, to read what follows it in the same order"`
+	Limit     *int     `json:"limit,omitempty" jsonschema:"how many entries to return, 1 to 500; 50 when left out"`
 }
 
 // query is the input as the query string GET /audit-log reads, so the tool
@@ -54,6 +56,14 @@ func (in mcpAuditLogInput) query() url.Values {
 		if value != "" {
 			q.Set(name, value)
 		}
+	}
+
+	if len(in.Action) > 0 {
+		q["action"] = in.Action
+	}
+
+	if len(in.NotAction) > 0 {
+		q["not_action"] = in.NotAction
 	}
 
 	return q

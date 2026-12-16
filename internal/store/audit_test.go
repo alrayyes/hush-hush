@@ -64,3 +64,29 @@ func TestRecordAuditLogWithNoCallerLeavesCallerNull(t *testing.T) {
 	require.Len(t, rows, 1)
 	require.Nil(t, rows[0].Caller)
 }
+
+func TestCountAuditLogFollowsTheActionFilters(t *testing.T) {
+	t.Parallel()
+
+	s := openTestStore(t)
+	ctx := context.Background()
+
+	for _, a := range []store.AuditAction{store.AuditActionCreate, store.AuditActionRead, store.AuditActionRead, store.AuditActionDelete} {
+		require.NoError(t, s.RecordAuditLog(ctx, "x", a, "", "10.0.0.1", "", ""))
+	}
+
+	for name, tc := range map[string]struct {
+		filter store.AuditLogFilter
+		want   int
+	}{
+		"none":        {store.AuditLogFilter{}, 4},
+		"one action":  {store.AuditLogFilter{Actions: []store.AuditAction{store.AuditActionRead}}, 2},
+		"two actions": {store.AuditLogFilter{Actions: []store.AuditAction{store.AuditActionCreate, store.AuditActionDelete}}, 2},
+		"not reads":   {store.AuditLogFilter{NotActions: []store.AuditAction{store.AuditActionRead}}, 2},
+		"both":        {store.AuditLogFilter{Actions: []store.AuditAction{store.AuditActionRead}, NotActions: []store.AuditAction{store.AuditActionRead}}, 0},
+	} {
+		got, err := s.CountAuditLog(ctx, tc.filter)
+		require.NoError(t, err, name)
+		require.Equal(t, tc.want, got, name)
+	}
+}
