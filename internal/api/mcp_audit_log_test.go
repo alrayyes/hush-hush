@@ -76,6 +76,39 @@ func TestMCPAuditLogFiltersByObjectAndCaller(t *testing.T) {
 	require.Equal(t, "read", entries[1].Action)
 }
 
+func TestMCPAuditLogFiltersByAction(t *testing.T) {
+	t.Parallel()
+
+	only, result := mcpAuditLog(t, map[string]any{"action": []string{"create"}})
+	require.False(t, result.IsError, "content: %+v", result.Content)
+	require.Equal(t, []string{"create", "create"}, mcpActions(only))
+
+	notReads, result := mcpAuditLog(t, map[string]any{"not_action": []string{"read"}})
+	require.False(t, result.IsError, "content: %+v", result.Content)
+	require.Equal(t, []string{"create", "create"}, mcpActions(notReads))
+
+	none, result := mcpAuditLog(t, map[string]any{"action": []string{"read"}, "not_action": []string{"read"}})
+	require.False(t, result.IsError, "content: %+v", result.Content)
+	require.Empty(t, none)
+}
+
+func mcpActions(entries []mcpAuditEntry) []string {
+	actions := make([]string, 0, len(entries))
+	for _, e := range entries {
+		actions = append(actions, e.Action)
+	}
+
+	return actions
+}
+
+func TestMCPAuditLogRefusesAnUnknownAction(t *testing.T) {
+	t.Parallel()
+
+	_, result := mcpAuditLog(t, map[string]any{"not_action": []string{"peek"}})
+	require.True(t, result.IsError)
+	require.Contains(t, result.Content[0].Text, "audit action")
+}
+
 func TestMCPAuditLogPagesNewestFirstWithALimitAndACursor(t *testing.T) {
 	t.Parallel()
 

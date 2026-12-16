@@ -1320,6 +1320,15 @@ export interface components {
              */
             public_key?: string;
         };
+        /**
+         * @description What happened. `create`, `read`, `update` and `delete` are about a
+         *     secret object. The `token_` actions are about a token, and then
+         *     `object_id` is the token's id and never its secret. The `recovery_`
+         *     actions are about the owner's recovery phrase, and then `object_id`
+         *     is the owner's user id.
+         * @enum {string}
+         */
+        AuditAction: "create" | "read" | "update" | "delete" | "token_create" | "token_rotate" | "token_extend" | "token_revoke" | "token_purge" | "recovery_used" | "recovery_phrase_replaced";
         AuditLogEntry: {
             /**
              * Format: int64
@@ -1334,15 +1343,7 @@ export interface components {
              * @example 0b9f6c1e-3c7a-4a52-9d57-4f2a1c8e5b10
              */
             variant_id?: string;
-            /**
-             * @description What happened. `create`, `read`, `update` and `delete` are about a
-             *     secret object. The `token_` actions are about a token, and then
-             *     `object_id` is the token's id and never its secret. The `recovery_`
-             *     actions are about the owner's recovery phrase, and then `object_id`
-             *     is the owner's user id.
-             * @enum {string}
-             */
-            action: "create" | "read" | "update" | "delete" | "token_create" | "token_rotate" | "token_extend" | "token_revoke" | "token_purge" | "recovery_used" | "recovery_phrase_replaced";
+            action: components["schemas"]["AuditAction"];
             /** Format: date-time */
             timestamp: string;
             /** @description The caller's presented identity, if any. */
@@ -2650,6 +2651,22 @@ export interface operations {
                  *     values, alongside every real actor.
                  */
                 actor?: string;
+                /**
+                 * @description Keep only entries with one of these actions. Repeat the parameter
+                 *     to allow several (`action=create&action=delete`). An unknown
+                 *     action is a 400.
+                 */
+                action?: components["schemas"]["AuditAction"][];
+                /**
+                 * @description Drop entries with any of these actions. Repeat the parameter to
+                 *     drop several. `not_action=read` is "everything except reads",
+                 *     and it also covers any action added later, which listing the
+                 *     others in `action` would not. With both given, an entry must
+                 *     match `action` and not match `not_action`, so naming one action in
+                 *     both gives an empty result, not an error. An unknown action is a
+                 *     400.
+                 */
+                not_action?: components["schemas"]["AuditAction"][];
                 /** @description Restrict to entries at or after this time. */
                 from?: string;
                 /** @description Restrict to entries at or before this time. */
