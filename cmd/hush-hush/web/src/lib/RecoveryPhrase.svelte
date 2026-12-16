@@ -12,6 +12,7 @@ let status = $state<{
 	createdAt?: string;
 	lastRecoveryAt?: string;
 }>();
+let replacing = $state(false);
 let open = $state(false);
 let pending = $state(false);
 let error = $state('');
@@ -28,6 +29,8 @@ onMount(async () => {
 
 async function create() {
 	pending = true;
+	// Read before the call: the refresh afterwards reports an identity either way.
+	replacing = Boolean(status?.hasIdentity);
 	error = '';
 	try {
 		phrase = await replaceRecoveryPhrase();
@@ -86,7 +89,7 @@ function finish() {
 				<div class="space-y-4">
 					{#if phrase}
 						<p class="m-0 text-sm text-text-muted">
-							Write these words down. They are shown once. Your old phrase works until you press Done.
+							Write these words down. They are shown once.{replacing ? ' Your old phrase no longer works.' : ''}
 						</p>
 						<CopyableValue value={phrase} label="New recovery phrase words" noun="phrase" />
 						<label class="flex min-h-11 items-center gap-2 text-sm">
@@ -96,7 +99,7 @@ function finish() {
 						<Button class="min-h-11 compact:min-h-9" disabled={!saved} onclick={finish}>Done</Button>
 					{:else}
 						<p class="m-0 text-sm text-text-muted">
-							You'll tap a passkey to confirm it's you. {status.hasIdentity ? 'The new phrase replaces the old one.' : 'It also sets up your encryption key.'}
+							You'll tap a passkey to confirm it's you. {status.hasIdentity ? 'Your old phrase stops working as soon as you confirm.' : 'It also sets up your encryption key.'}
 						</p>
 						{#if error}
 							<p role="alert" class="text-error">{error}</p>

@@ -96,6 +96,57 @@ test('shows the new phrase once and holds the close button until it is saved', a
 	await expect.element(done).toBeEnabled();
 });
 
+test('warns before confirming that the old phrase stops working at once', async () => {
+	stub.getRecoveryStatus.mockResolvedValue({ hasIdentity: true });
+	const screen = await render(RecoveryPhrase);
+
+	await screen.getByRole('button', { name: 'Create a new phrase' }).click();
+
+	await expect
+		.element(
+			screen.getByText(
+				/Your old phrase stops working as soon as you confirm\./,
+			),
+		)
+		.toBeVisible();
+});
+
+test('says the old phrase no longer works once a replacement is shown', async () => {
+	stub.getRecoveryStatus.mockResolvedValue({ hasIdentity: true });
+	stub.replaceRecoveryPhrase.mockResolvedValue('one two three');
+	const screen = await render(RecoveryPhrase);
+
+	await screen.getByRole('button', { name: 'Create a new phrase' }).click();
+	await screen.getByRole('button', { name: 'Confirm with passkey' }).click();
+
+	await expect
+		.element(screen.getByText(/Your old phrase no longer works\./))
+		.toBeVisible();
+	await expect
+		.element(screen.getByText(/works until you press Done/))
+		.not.toBeInTheDocument();
+});
+
+test('mentions no old phrase when the first one is made', async () => {
+	// The status refresh after the replace reports an identity, so this also
+	// pins that "replaced" is read before the call, not after.
+	stub.getRecoveryStatus
+		.mockResolvedValueOnce({ hasIdentity: false })
+		.mockResolvedValue({ hasIdentity: true });
+	stub.replaceRecoveryPhrase.mockResolvedValue('one two three');
+	const screen = await render(RecoveryPhrase);
+
+	await screen
+		.getByRole('button', { name: 'Create a recovery phrase' })
+		.click();
+	await screen.getByRole('button', { name: 'Confirm with passkey' }).click();
+
+	await expect
+		.element(screen.getByLabelText('New recovery phrase words'))
+		.toBeVisible();
+	await expect.element(screen.getByText(/old phrase/)).not.toBeInTheDocument();
+});
+
 test('shows the reason when no passkey can open the identity', async () => {
 	stub.getRecoveryStatus.mockResolvedValue({ hasIdentity: true });
 	stub.replaceRecoveryPhrase.mockRejectedValue(new Error('No passkey here.'));
