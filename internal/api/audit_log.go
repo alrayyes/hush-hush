@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"time"
 
@@ -17,6 +18,7 @@ var (
 	errAfterMustBeInteger  = errors.New("after must be a non-negative integer")
 	errBeforeMustBeInteger = errors.New("before must be a positive integer")
 	errInvalidOrder        = errors.New("order must be asc or desc")
+	errUnknownAction       = errors.New("action and not_action must each be an audit action")
 	errInvalidLimit        = errors.New("limit must be an integer between 1 and 500")
 	errInvalidSort         = errors.New("sort must be object_id, action or actor")
 	errCursorMustBeInteger = errors.New("cursor must be a positive integer")
@@ -110,6 +112,16 @@ func auditLogFilterFrom(q url.Values) (store.AuditLogFilter, error) {
 		filter.To = t
 	}
 
+	var err error
+
+	if filter.Actions, err = auditActionsFrom(q["action"]); err != nil {
+		return store.AuditLogFilter{}, err
+	}
+
+	if filter.NotActions, err = auditActionsFrom(q["not_action"]); err != nil {
+		return store.AuditLogFilter{}, err
+	}
+
 	if err := parseAuditLogPosition(q, &filter); err != nil {
 		return store.AuditLogFilter{}, err
 	}
@@ -124,6 +136,22 @@ func auditLogFilterFrom(q url.Values) (store.AuditLogFilter, error) {
 	}
 
 	return filter, nil
+}
+
+// auditActionsFrom turns repeated action parameters into audit actions,
+// refusing a value the log never records.
+func auditActionsFrom(values []string) ([]store.AuditAction, error) {
+	actions := make([]store.AuditAction, 0, len(values))
+
+	for _, v := range values {
+		if !slices.Contains(store.AuditActions, store.AuditAction(v)) {
+			return nil, errUnknownAction
+		}
+
+		actions = append(actions, store.AuditAction(v))
+	}
+
+	return actions, nil
 }
 
 // parseAuditLogPosition sets the filter's order and the place in it to read

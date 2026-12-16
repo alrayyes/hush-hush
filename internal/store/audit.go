@@ -36,6 +36,15 @@ const (
 	AuditActionRecoveryPhraseReplaced AuditAction = "recovery_phrase_replaced"
 )
 
+// AuditActions is every action the audit log records, in the order the spec
+// lists them.
+var AuditActions = []AuditAction{
+	AuditActionCreate, AuditActionRead, AuditActionUpdate, AuditActionDelete,
+	AuditActionTokenCreate, AuditActionTokenRotate, AuditActionTokenExtend,
+	AuditActionTokenRevoke, AuditActionTokenPurge,
+	AuditActionRecoveryUsed, AuditActionRecoveryPhraseReplaced,
+}
+
 // AuditOption sets an optional field on an audit entry.
 type AuditOption func(*auditOptions)
 
@@ -174,9 +183,13 @@ type AuditLogFilter struct {
 	// (actorFilterNone), which matches an unauthenticated read
 	// (actor_type IS NULL) instead.
 	Actor string
-	From  time.Time
-	To    time.Time
-	After int64
+	// Actions keeps only entries with one of these actions, and NotActions
+	// drops entries with any of them. Both empty means no restriction.
+	Actions    []AuditAction
+	NotActions []AuditAction
+	From       time.Time
+	To         time.Time
+	After      int64
 	// Before is After's counterpart for Desc: the previous page's last
 	// (lowest) entry ID, so the next page continues with older entries.
 	// Zero means unset; both may be set to bound an ID window.
@@ -321,6 +334,21 @@ func auditLogOrder(filter AuditLogFilter, cursorValue *string) (orderBy, clause 
 	return expr + direction + ", id" + direction, clause, args
 }
 
+// appendActionClause adds "<prefix> (?, ?, ...)" for the actions, if any.
+func appendActionClause(clauses []string, args []any, prefix string, actions []AuditAction) ([]string, []any) {
+	if len(actions) == 0 {
+		return clauses, args
+	}
+
+	marks := make([]string, len(actions))
+	for i, action := range actions {
+		marks[i] = "?"
+		args = append(args, string(action))
+	}
+
+	return append(clauses, prefix+" ("+strings.Join(marks, ", ")+")"), args
+}
+
 // auditLogClauses is the conditions the filter's own fields add.
 func auditLogClauses(filter AuditLogFilter) ([]string, []any) {
 	var (
@@ -346,6 +374,9 @@ func auditLogClauses(filter AuditLogFilter) ([]string, []any) {
 		clauses = append(clauses, "actor_id = ?")
 		args = append(args, filter.Actor)
 	}
+
+	clauses, args = appendActionClause(clauses, args, "action IN", filter.Actions)
+	clauses, args = appendActionClause(clauses, args, "action NOT IN", filter.NotActions)
 
 	if !filter.From.IsZero() {
 		clauses = append(clauses, "timestamp >= ?")

@@ -805,6 +805,37 @@ paths:
           schema:
             type: string
             maxLength: 128
+        - name: action
+          in: query
+          required: false
+          description: |
+            Keep only entries with one of these actions. Repeat the parameter
+            to allow several (`action=create&action=delete`). An unknown
+            action is a 400.
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 20
+            items:
+              $ref: "#/components/schemas/AuditAction"
+        - name: not_action
+          in: query
+          required: false
+          description: |
+            Drop entries with any of these actions. Repeat the parameter to
+            drop several. `not_action=read` is "everything except reads",
+            and it also covers any action added later, which listing the
+            others in `action` would not. With both given, an entry must
+            match `action` and not match `not_action`. An unknown action is a
+            400.
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 20
+            items:
+              $ref: "#/components/schemas/AuditAction"
         - name: from
           in: query
           required: false
@@ -2699,6 +2730,26 @@ components:
           examples:
             [age1xl8amwv0vaxfk3gkrsgfv8l9nwkfuyqf448jwauhkn4vsw9jfqzq5290c0]
 
+    AuditAction:
+      type: string
+      enum:
+        - create
+        - read
+        - update
+        - delete
+        - token_create
+        - token_rotate
+        - token_extend
+        - token_revoke
+        - token_purge
+        - recovery_used
+        - recovery_phrase_replaced
+      description: |
+        What happened. `create`, `read`, `update` and `delete` are about a
+        secret object. The `token_` actions are about a token, and then
+        `object_id` is the token's id and never its secret. The `recovery_`
+        actions are about the owner's recovery phrase, and then `object_id`
+        is the owner's user id.
     AuditLogEntry:
       type: object
       required: [id, object_id, action, timestamp, ip]
@@ -2721,25 +2772,7 @@ components:
           examples:
             - 0b9f6c1e-3c7a-4a52-9d57-4f2a1c8e5b10
         action:
-          type: string
-          enum:
-            - create
-            - read
-            - update
-            - delete
-            - token_create
-            - token_rotate
-            - token_extend
-            - token_revoke
-            - token_purge
-            - recovery_used
-            - recovery_phrase_replaced
-          description: |
-            What happened. `create`, `read`, `update` and `delete` are about a
-            secret object. The `token_` actions are about a token, and then
-            `object_id` is the token's id and never its secret. The `recovery_`
-            actions are about the owner's recovery phrase, and then `object_id`
-            is the owner's user id.
+          $ref: "#/components/schemas/AuditAction"
         timestamp:
           type: string
           format: date-time
