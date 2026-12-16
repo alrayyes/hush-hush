@@ -113,7 +113,13 @@ test('at 390px links stay inline and dependency updates open', async ({
 		.filter({ has: page.getByRole('link', { name: /^#\d+$/ }) });
 	await expect(linked.first()).toHaveCSS('display', 'list-item');
 
+	// A release train ages its last dependency bump off the first 20 releases,
+	// so page back until one shows rather than rely on today's data.
 	const summary = page.getByText(/^Dependency updates/).first();
+	const older = page.getByRole('button', { name: /^Show \d+ older$/ });
+	while ((await summary.count()) === 0 && (await older.count()) > 0) {
+		await older.click();
+	}
 	expect((await summary.boundingBox())?.height).toBeGreaterThanOrEqual(36);
 	await summary.click();
 
