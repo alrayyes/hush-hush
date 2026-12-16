@@ -1,12 +1,13 @@
 import {
-	ApiError,
-	getObjectValue,
 	getOwnerIdentity,
 	listVariants,
 	queryAuditLog,
 } from '#lib/api.js';
 import type { PageLoad } from './$types';
 
+// Opening a secret reads only its metadata. The sealed value is fetched when
+// Copy sealed value is pressed, since fetching it records a read
+// (alrayyes/hush-hush#1408).
 // app:objects is invalidated by the secrets mutations, so this page
 // refreshes the same way the overview does.
 export const load: PageLoad = async ({
@@ -60,18 +61,6 @@ export const load: PageLoad = async ({
 		? entries.filter((e) => e.variant_id === variant.id).slice(0, 3)
 		: entries;
 
-	// Fetched up front although the page doesn't show it: "Copy sealed value"
-	// has to write to the clipboard inside the click, with no request first.
-	let value: string;
-	try {
-		value = await getObjectValue(slug, variant.id);
-	} catch (err) {
-		if (err instanceof ApiError && err.status === 404) {
-			return { slug, notFound: true as const };
-		}
-		throw err;
-	}
-
 	return {
 		slug,
 		notFound: false as const,
@@ -79,7 +68,6 @@ export const load: PageLoad = async ({
 		object: variant,
 		variantCount: variants.length,
 		ownerPublicKey,
-		value,
 		events,
 	};
 };

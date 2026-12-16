@@ -54,6 +54,25 @@ describe('secret page load', () => {
 		}
 	});
 
+	// Fetching the value records a read, so opening the page must not do it
+	// (alrayyes/hush-hush#1408): Copy sealed value fetches it on press.
+	it('does not fetch the sealed value, so opening it records no read', async () => {
+		const requests = stubServer([{ id: id(1), slug: 'release_token' }]);
+
+		const data = await loadPage();
+
+		expect(requests.filter((u) => u.pathname.startsWith('/objects/'))).toEqual([]);
+		expect(data).not.toHaveProperty('value');
+	});
+
+	it('says not found when the name has no such variant', async () => {
+		stubServer([{ id: id(1), slug: 'release_token' }]);
+
+		const data = await loadPage(`?id=${id(9)}`);
+
+		expect(data.notFound).toBe(true);
+	});
+
 	it('still offers every variant of the name', async () => {
 		stubServer([
 			{ id: id(1), slug: 'release_token' },
