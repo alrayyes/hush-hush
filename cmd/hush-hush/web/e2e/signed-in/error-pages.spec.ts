@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { fromRowMenu } from '../row-menu.js';
+import { copySealedButton } from '../row-actions.js';
 
 // The worker would answer some requests before page.route sees them.
 test.use({ serviceWorkers: 'block' });
@@ -97,14 +97,10 @@ for (const theme of ['light', 'dark'] as const) {
 		);
 		await page.route('**/objects/offline_demo**', (route) => route.abort());
 		await page.reload();
-		await fromRowMenu(page, page.locator('main'), 'View sealed value');
-		const dialog = page.getByRole('dialog');
+		await copySealedButton(page.locator('main')).click();
 		await expect(
-			dialog.getByText('Couldn’t load the sealed value.'),
-		).toBeVisible();
-		await expect(
-			dialog.getByRole('button', { name: 'Try again' }),
-		).toBeVisible();
+			page.getByRole('status').filter({ hasText: 'Couldn’t copy.' }),
+		).toHaveCount(1);
 		expect(await axe()).toEqual([]);
 	});
 }

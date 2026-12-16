@@ -126,7 +126,7 @@ test('the Secrets table sorts from its headers and keeps the filter', async ({
 		await page.setViewportSize({ width: 1280, height: 900 });
 		await page.goto('/?used_by=sortable%2Fsecrets');
 		const id = page.getByRole('columnheader', { name: 'Id', exact: true });
-		const ids = page.locator('tbody tr td:first-child > a[title]');
+		const ids = page.locator('tbody tr td:first-child a[title]');
 
 		await tabBackTo(
 			page,

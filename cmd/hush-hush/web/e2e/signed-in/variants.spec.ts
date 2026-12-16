@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Response, test } from '@playwright/test';
 import * as age from 'age-encryption';
-import { fromRowMenu } from '../row-menu.js';
+import { copySealed, openDelete } from '../row-actions.js';
 
 // alrayyes/hush-hush#670: one name can hold a value per consumer, each under its
 // own id. What each dialog says and which id each button uses is
@@ -17,6 +17,7 @@ test('one name holds a value per consumer, and each is edited, created and delet
 	const csrfToken =
 		(await context.cookies()).find((c) => c.name === 'csrf_token')?.value ?? '';
 	const headers = { 'X-CSRF-Token': csrfToken };
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 
 	// Sealing here only needs a well-formed age file, which any recipient gives.
 	const recipient = await age.identityToRecipient(await age.generateIdentity());
@@ -71,12 +72,7 @@ test('one name holds a value per consumer, and each is edited, created and delet
 		await expect(variantA).toContainText('consumer_a');
 		await expect(variantD).toContainText('consumer_d');
 
-		await fromRowMenu(page, variantA, 'View sealed value');
-		const variantView = page.getByRole('dialog', { name: 'release_token' });
-		await expect(variantView.getByLabel('Ciphertext (base64)')).not.toHaveValue(
-			'',
-		);
-		await variantView.getByRole('button', { name: 'Close' }).click();
+		expect(await copySealed(page, variantA)).not.toBe('');
 
 		// Creating a name that already exists adds a variant when no consumer of
 		// it already has one, and says why when one does.
@@ -159,11 +155,7 @@ test('one name holds a value per consumer, and each is edited, created and delet
 		expect(variantCardResults.violations).toEqual([]);
 
 		// Delete removes the one variant, and leaves its siblings.
-		await fromRowMenu(
-			page,
-			variantCards.filter({ hasText: 'consumer_d' }),
-			'Delete…',
-		);
+		await openDelete(page, variantCards.filter({ hasText: 'consumer_d' }));
 		const variantDelete = page.getByRole('alertdialog', {
 			name: 'Delete release_token?',
 		});
@@ -178,11 +170,7 @@ test('one name holds a value per consumer, and each is edited, created and delet
 			['consumer_a', 'Delete variant'],
 			['consumer_e', 'Delete secret'],
 		]) {
-			await fromRowMenu(
-				page,
-				variantCards.filter({ hasText: consumer }),
-				'Delete…',
-			);
+			await openDelete(page, variantCards.filter({ hasText: consumer }));
 			await page
 				.getByRole('alertdialog', { name: 'Delete release_token?' })
 				.getByRole('button', { name: confirm })

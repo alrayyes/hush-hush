@@ -66,12 +66,14 @@ const found = {
 	object,
 	variantCount: 1,
 	ownerPublicKey: KEY,
-	value: btoa('sealed-bytes'),
 	events: [event(3, 'read'), event(2, 'update'), event(1, 'create')],
 };
 
+const sealedValue = btoa('sealed-bytes');
 const writeText = vi.fn();
 beforeEach(() => {
+	// The ClipboardItem path is covered in clipboard.spec.ts.
+	vi.stubGlobal('ClipboardItem', undefined);
 	writeText.mockReset();
 	writeText.mockResolvedValue(undefined);
 	vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(writeText);
@@ -80,7 +82,7 @@ beforeEach(() => {
 	deleteObject.mockReset();
 	deleteObject.mockResolvedValue(undefined);
 	getObjectValue.mockReset();
-	getObjectValue.mockResolvedValue(found.value);
+	getObjectValue.mockResolvedValue(sealedValue);
 });
 
 // alrayyes/hush-hush#1243: a title, the details, and the actions.
@@ -124,31 +126,55 @@ test('Copy name puts the name on the clipboard', async () => {
 	await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(object.slug));
 });
 
-test('the actions menu copies the sealed value, and only that', async () => {
-	const screen = await render(SecretDetail, { data: found });
+test('opening the page asks for no sealed value', async () => {
+	await render(SecretDetail, { data: found });
 
-	await screen.getByRole('button', { name: 'More actions' }).click();
-	await screen.getByRole('menuitem', { name: 'Copy sealed value' }).click();
-
-	await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(found.value));
+	expect(getObjectValue).not.toHaveBeenCalled();
 });
 
-test('the actions menu shows the sealed value in a dialog', async () => {
+test('Copy sealed value fetches the value once, then copies it', async () => {
 	const screen = await render(SecretDetail, { data: found });
 
-	await screen.getByRole('button', { name: 'More actions' }).click();
-	await screen.getByRole('menuitem', { name: 'View sealed value' }).click();
+	await screen.getByRole('button', { name: 'Copy sealed value' }).click();
+
+	await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(sealedValue));
+	expect(getObjectValue).toHaveBeenCalledTimes(1);
+	expect(getObjectValue).toHaveBeenCalledWith(object.slug, object.id);
+	await expect
+		.element(screen.getByRole('status'))
+		.toHaveTextContent('Copied the sealed value.');
+});
+
+test('a failed fetch says it could not copy, never copied', async () => {
+	getObjectValue.mockRejectedValue(new Error('offline'));
+	const screen = await render(SecretDetail, { data: found });
+
+	await screen.getByRole('button', { name: 'Copy sealed value' }).click();
 
 	await expect
-		.element(screen.getByRole('textbox', { name: 'Ciphertext (base64)' }))
-		.toHaveValue(found.value);
+		.element(screen.getByRole('status'))
+		.toHaveTextContent('Couldn’t copy.');
+	expect(writeText).not.toHaveBeenCalled();
 });
 
-test('Delete asks first, then goes back to the list', async () => {
+test('has no actions menu and no sealed value dialog', async () => {
 	const screen = await render(SecretDetail, { data: found });
 
-	await screen.getByRole('button', { name: 'More actions' }).click();
-	await screen.getByRole('menuitem', { name: 'Delete…' }).click();
+	await expect
+		.element(screen.getByRole('button', { name: 'More actions' }))
+		.not.toBeInTheDocument();
+});
+
+test('Delete sits in its own section at the bottom, and asks first', async () => {
+	const screen = await render(SecretDetail, { data: found });
+
+	await expect
+		.element(screen.getByRole('heading', { name: 'Delete this secret' }))
+		.toBeVisible();
+	await expect
+		.element(screen.getByText(/Anything that reads it stops working/))
+		.toBeVisible();
+	await screen.getByRole('button', { name: 'Delete…' }).click();
 
 	const dialog = screen.getByRole('alertdialog');
 	await expect.element(dialog).toBeVisible();
