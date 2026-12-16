@@ -818,6 +818,7 @@ paths:
             type: array
             items:
               $ref: "#/components/schemas/AuditAction"
+            maxItems: 20
         - name: not_action
           in: query
           required: false
@@ -835,6 +836,7 @@ paths:
             type: array
             items:
               $ref: "#/components/schemas/AuditAction"
+            maxItems: 20
         - name: from
           in: query
           required: false

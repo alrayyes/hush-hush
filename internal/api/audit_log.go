@@ -138,9 +138,16 @@ func auditLogFilterFrom(q url.Values) (store.AuditLogFilter, error) {
 	return filter, nil
 }
 
+// maxAuditActionValues is the spec's maxItems for action and not_action.
+const maxAuditActionValues = 20
+
 // auditActionsFrom turns repeated action parameters into audit actions,
 // refusing a value the log never records.
 func auditActionsFrom(values []string) ([]store.AuditAction, error) {
+	if len(values) > maxAuditActionValues {
+		return nil, errUnknownAction
+	}
+
 	actions := make([]store.AuditAction, 0, len(values))
 
 	for _, v := range values {

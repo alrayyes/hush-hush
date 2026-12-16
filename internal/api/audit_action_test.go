@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	hushhush "github.com/alrayyes/hush-hush/internal/api"
@@ -146,4 +147,11 @@ func TestTheSpecAndTheStoreListTheSameAuditActions(t *testing.T) {
 	}
 
 	require.Equal(t, inSpec, inStore)
+}
+
+func TestAuditLogRefusesMoreThanTwentyActionValues(t *testing.T) {
+	t.Parallel()
+
+	code, _ := queryAuditActions(t, "?"+strings.Repeat("action=read&", 21))
+	require.Equal(t, http.StatusBadRequest, code)
 }
