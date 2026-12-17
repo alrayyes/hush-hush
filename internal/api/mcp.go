@@ -168,9 +168,9 @@ type mcpDeleteOutput struct {
 // mcpListInput is the "list" tool's input, mirroring GET /objects's
 // slug, used_by and tag query parameters.
 type mcpListInput struct {
-	Slug   string `json:"slug,omitempty" jsonschema:"restrict to the objects with exactly this slug, every variant of it"`
-	UsedBy string `json:"used_by,omitempty" jsonschema:"restrict to objects whose recorded used_by lineage includes this consumer"`
-	Tag    string `json:"tag,omitempty" jsonschema:"restrict to objects carrying this tag"`
+	Slug   string   `json:"slug,omitempty" maxLength:"128" jsonschema:"restrict to the objects with exactly this slug, every variant of it"`
+	UsedBy string   `json:"used_by,omitempty" maxLength:"128" jsonschema:"restrict to objects whose recorded used_by lineage includes this consumer"`
+	Tag    []string `json:"tag,omitempty" jsonschema:"restrict to objects carrying every one of these tags, at most 10"`
 	// Limit and Offset page the result like GET /objects does. They're pointers
 	// so a client that sends neither gets the first page, and one that sends 0
 	// is refused rather than read as absent.
@@ -252,7 +252,7 @@ func newMCPServer(s objectStore, version string, r *http.Request) *mcp.Server {
 
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "list",
-		Description: "List stored objects' metadata (id, slug, used_by, description) - never the sealed value. One page of 50 unless limit says otherwise; the result's text says how many there are in all.",
+		Description: "List stored objects' metadata (id, slug, used_by, tags, description, and when and by whom it was created and updated) - never the sealed value. One page of 50 unless limit says otherwise; the result's text says how many there are in all.",
 	}, mcpList(s))
 
 	addMCPConsumerTools(srv, s)
@@ -508,16 +508,16 @@ func mcpDelete(s objectStore, caller, sourceIP, actorType, actorID string) mcp.T
 // specific object are.
 func mcpList(s objectStore) mcp.ToolHandlerFor[mcpListInput, []ObjectMetadata] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in mcpListInput) (*mcp.CallToolResult, []ObjectMetadata, error) {
-		filter := store.ObjectFilter{Slug: in.Slug, UsedBy: in.UsedBy}
-
-		if in.Tag != "" {
-			tag, err := normaliseTag(in.Tag)
-			if err != nil {
-				return nil, nil, err
-			}
-
-			filter.Tags = []string{tag}
+		if err := checkLimits(in); err != nil {
+			return nil, nil, err
 		}
+
+		tags, err := tagFilters(in.Tag)
+		if err != nil {
+			return nil, nil, err
+		}
+
+		filter := store.ObjectFilter{Slug: in.Slug, UsedBy: in.UsedBy, Tags: tags}
 
 		limit, offset, err := pageBounds(optionalInt(in.Limit), optionalInt(in.Offset))
 		if err != nil {

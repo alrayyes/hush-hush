@@ -18,23 +18,14 @@ func handleListObjects(s objectStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		filter := store.ObjectFilter{Slug: r.URL.Query().Get("slug"), UsedBy: r.URL.Query().Get("used_by")}
 
-		tags := r.URL.Query()["tag"]
-		if len(tags) > maxTagsPerObject {
-			writeError(w, r, http.StatusBadRequest, errTooManyTagFilters.Error())
+		tags, err := tagFilters(r.URL.Query()["tag"])
+		if err != nil {
+			writeError(w, r, http.StatusBadRequest, err.Error())
 
 			return
 		}
 
-		for _, tag := range tags {
-			tag, err := normaliseTag(tag)
-			if err != nil {
-				writeError(w, r, http.StatusBadRequest, err.Error())
-
-				return
-			}
-
-			filter.Tags = append(filter.Tags, tag)
-		}
+		filter.Tags = tags
 
 		objs, err := s.ListObjects(r.Context(), filter)
 		if err != nil {

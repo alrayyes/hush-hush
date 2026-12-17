@@ -296,7 +296,7 @@ func TestMCPInjectUpdateAndListCarryTags(t *testing.T) {
 	})
 	require.False(t, result.IsError, "content: %+v", result.Content)
 
-	result = callTool(t, mux, token, "list", map[string]any{"tag": "homelab"})
+	result = callTool(t, mux, token, "list", map[string]any{"tag": []string{"homelab"}})
 	require.False(t, result.IsError, "content: %+v", result.Content)
 
 	var out []struct {
