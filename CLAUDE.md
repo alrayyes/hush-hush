@@ -44,6 +44,13 @@ Full list and what each one does: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 [CONTRIBUTING.md](CONTRIBUTING.md) says what each needs.
 
+## Definition of done
+
+The usual one, plus MCP: work that changes what the API can do isn't done until
+the MCP tools do it too, in the same pull request. That covers a new operation,
+and a new parameter, body field or response field on an existing one. Write it
+into a ticket's definition of done.
+
 ## Gotchas
 
 - **Branch protection on `main`** requires a pull request before merging
@@ -70,7 +77,9 @@ Full list and what each one does: [CONTRIBUTING.md](CONTRIBUTING.md).
   spec's `x-mcp-excluded: "<reason>"` on it in `api/openapi.yaml`.**
   `internal/api/mcp_parity_test.go` reads every operation ID from the spec and
   fails on one with neither (`rules/mcp.md`). Add the tool, then map the
-  operation to it in `mcpOperationTool`. The extension covers the `/mcp`
+  operation to it in `mcpOperationTool`. `mcp_field_parity_test.go` also fails
+  on a query parameter or body field its tool doesn't take: add it, or list it
+  in `mcpFieldExcluded` with a reason. The extension covers the `/mcp`
   endpoint only: WebMCP tools run as the signed-in session, so they keep their
   own list.
 - **A new token, passkey, preference or session operation needs a

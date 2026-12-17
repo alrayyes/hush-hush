@@ -132,6 +132,10 @@ operations as [`hush-hush-cli`](https://github.com/alrayyes/hush-hush-cli) -
   `revoke_consumer_token` and `purge_consumer_token`, for the read tokens a
   consumer fetches its secrets with.
 
+`list` returns the same metadata as `GET /objects`. Where a name has several
+variants, `get`, `update`, `edit`, `delete` and `used_by` take either `id` or
+`consumer` to say which one.
+
 Point an MCP client at it with the same bearer token a write call needs:
 
 ```json
