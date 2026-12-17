@@ -69,6 +69,7 @@ jobs:
               - 'docker/golang/**'
               - 'docker/golangci-lint/**'
               - 'scripts/hook-tool.sh'
+              - 'scripts/link-coverage-back.sh'
               - '.github/workflows/ci.yml'
             # web adds CHANGELOG.md and LICENSE, which the web build copies in
             # and a unit test parses; web-src is the sources alone, for the
@@ -146,6 +147,8 @@ jobs:
               - 'scripts/test-ci.ts'
               - 'scripts/build-reports.sh'
               - 'scripts/test-build-reports.sh'
+              - 'scripts/link-coverage-back.sh'
+              - 'scripts/test-link-coverage-back.sh'
               - 'scripts/lint-prose.sh'
               - 'scripts/hook-tool.sh'
               - 'scripts/test-hook-tool.sh'
@@ -544,6 +547,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: go-reports
@@ -554,9 +558,12 @@ jobs:
           reports: _go-reports/coverage.xml
           targetdir: _go-coverage-page
           reporttypes: Html_Light
+      - name: Link the coverage page back to the reports
+        run: scripts/link-coverage-back.sh _go-coverage-page/index.html
       - name: Check the coverage page
         run: |
           grep -q 'viewport' _go-coverage-page/index.html
+          grep -q 'href="../"' _go-coverage-page/index.html
           grep -qi 'line coverage' _go-coverage-page/index.html
       - name: Keep the page for pages
         if: github.event_name == 'push'
