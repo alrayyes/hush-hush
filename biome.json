@@ -17,6 +17,7 @@
       "!dist",
       "!bun.lock",
       "!go.sum",
+      "!api/openapi.sdk.yaml",
       "!CHANGELOG.md",
       "!.claude",
       "!.claude",

@@ -9,3 +9,12 @@
 
 [extend]
 useDefault = true
+
+# api/openapi.sdk.yaml is generated from api/openapi.yaml, so it repeats the
+# example values there that generic-api-key reads as secrets (the fixtures
+# .gitleaksignore already lists). A fingerprint can't name it ahead of time,
+# since it includes the commit, and the source file stays covered by its own.
+[[allowlists]]
+description = "Generated copy of the OpenAPI examples"
+targetRules = ["generic-api-key"]
+paths = ['''^api/openapi\.sdk\.yaml$''']
