@@ -10,7 +10,8 @@
 #
 # Inputs are the directories the pages job downloads, each overridable
 # through the environment:
-#   GO_REPORTS          junit.xml, coverage.html, coverage.xml, coverage.out
+#   GO_REPORTS          junit.xml, coverage.xml, coverage.out
+#   GO_COVERAGE_PAGE    ReportGenerator's Html_Light page for the Go coverage
 #   WEB_REPORTS         reports/unit.xml and coverage/ (vitest, with
 #                       cobertura-coverage.xml)
 #   E2E_REPORTS         e2e.xml and component.xml (the e2e job runs both the
@@ -25,6 +26,7 @@ set -euo pipefail
 
 dest="${1:?usage: build-reports.sh <dest-dir>}"
 go_dir="${GO_REPORTS:-_go-reports}"
+go_page="${GO_COVERAGE_PAGE:-_go-coverage-page}"
 web_dir="${WEB_REPORTS:-_web-reports}"
 e2e_dir="${E2E_REPORTS:-_e2e-reports}"
 lh_dir="${LIGHTHOUSE_REPORTS:-}"
@@ -59,7 +61,7 @@ page "Test results" '<ul>
 
 # Coverage: the Go report keeps the directory's own names, the web one sits
 # under web/.
-cp "$go_dir/coverage.html" "$reports/coverage/index.html"
+cp -r "$go_page/." "$reports/coverage/"
 cp "$go_dir/coverage.xml" "$go_dir/coverage.out" "$reports/coverage/"
 cp -r "$web_dir/coverage/." "$reports/coverage/web/"
 cp "$reports/coverage/web/cobertura-coverage.xml" "$reports/coverage/web/coverage.xml"
