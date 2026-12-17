@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.21.1](https://github.com/alrayyes/hush-hush/compare/v5.21.0...v5.21.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **mcp:** match the API's fields ([#1438](https://github.com/alrayyes/hush-hush/issues/1438)) ([aee5ddd](https://github.com/alrayyes/hush-hush/commit/aee5dddaf2c86d9efba351fb5105987e2a02a1ad))
+
 ## [5.21.0](https://github.com/alrayyes/hush-hush/compare/v5.20.0...v5.21.0) (2026-12-17)
 
 
