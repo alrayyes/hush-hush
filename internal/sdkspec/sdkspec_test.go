@@ -86,6 +86,39 @@ func TestAnExcludedOperationAndWhatOnlyItUsedAreGone(t *testing.T) {
 	require.Len(t, doc["tags"], 1)
 }
 
+func TestAReferenceIntoASchemaKeepsTheWholeSchemaAndWebhooksCount(t *testing.T) {
+	t.Parallel()
+
+	doc := filter(t, `
+openapi: 3.1.0
+paths:
+  /a:
+    get:
+      operationId: a
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Foo/properties/bar'}
+webhooks:
+  hook:
+    post:
+      operationId: hook
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Event'}
+components:
+  schemas:
+    Foo: {type: object, properties: {bar: {type: string}}}
+    Event: {type: object}
+    Unused: {type: object}
+`)
+
+	schemas := doc["components"].(map[string]any)["schemas"].(map[string]any)
+	require.ElementsMatch(t, []string{"Foo", "Event"}, keys(schemas))
+}
+
 func TestAnExcludedOperationNeedsAReason(t *testing.T) {
 	t.Parallel()
 

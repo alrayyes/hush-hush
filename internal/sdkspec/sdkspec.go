@@ -162,6 +162,7 @@ func pruneComponents(root *yaml.Node) {
 	schemes := map[string]bool{}
 
 	walkRefs(get(root, "paths"), components, used, schemes)
+	walkRefs(get(root, "webhooks"), components, used, schemes)
 	collectSchemes(get(root, "security"), schemes)
 
 	var kinds []*yaml.Node
@@ -235,6 +236,7 @@ func componentRef(ref string) (kind, name string, ok bool) {
 		return "", "", false
 	}
 	kind, name, found = strings.Cut(rest, "/")
+	name, _, _ = strings.Cut(name, "/") // a ref into a schema's own parts
 
 	return kind, name, found
 }
