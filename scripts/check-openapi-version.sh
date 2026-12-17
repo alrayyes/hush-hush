@@ -1,7 +1,8 @@
 #!/usr/bin/env sh
-# Fails when the info.version of api/openapi.yaml or api/openapi.sdk.yaml is not the version release-please
-# last wrote to .release-please-manifest.json. release-please-config.json lists
-# the spec under extra-files, so every release pull request moves both; a
+# Fails when the info.version of api/openapi.yaml or api/openapi.sdk.yaml is
+# not the version release-please last wrote to .release-please-manifest.json.
+# release-please-config.json lists both specs under extra-files, so every
+# release pull request moves both; a
 # disagreement means the config lost that entry or someone edited one by hand.
 set -eu
 cd "$(dirname "$0")/.."
@@ -35,7 +36,7 @@ for file in api/openapi.yaml api/openapi.sdk.yaml; do
 	fi
 	if [ "$manifest" != "$spec" ]; then
 		echo "$file info.version is $spec but .release-please-manifest.json says $manifest" >&2
-		echo "list the spec under extra-files in release-please-config.json and set both to the same version" >&2
+		echo "list $file under extra-files in release-please-config.json and set it to the manifest version" >&2
 		exit 1
 	fi
 done
