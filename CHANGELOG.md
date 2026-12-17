@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.21.0](https://github.com/alrayyes/hush-hush/compare/v5.20.0...v5.21.0) (2026-12-17)
+
+
+### Features
+
+* **api:** generate the sdks from a filtered spec ([#1429](https://github.com/alrayyes/hush-hush/issues/1429)) ([b1ba743](https://github.com/alrayyes/hush-hush/commit/b1ba74353f890269afc01ab3938f1c36ac9bfce9))
+
 ## [5.20.0](https://github.com/alrayyes/hush-hush/compare/v5.19.0...v5.20.0) (2026-12-16)
 
 
