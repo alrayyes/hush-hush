@@ -1,10 +1,12 @@
 package api_test
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"sort"
 	"testing"
 
+	"github.com/alrayyes/hush-hush/internal/store"
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/stretchr/testify/require"
 )
@@ -139,11 +141,45 @@ func TestMCPToolsPickAVariantByConsumer(t *testing.T) {
 
 			result := callTool(t, f.mux, f.write, tool, args)
 			require.False(t, result.IsError, "content: %+v", result.Content)
+			requireActedOnD(t, f, tool, result)
 
 			args["id"] = f.idD
 			both := callTool(t, f.mux, f.write, tool, args)
 			require.True(t, both.IsError)
 			require.Contains(t, both.Content[0].Text, "not both")
 		})
+	}
+}
+
+// requireActedOnD checks tool read or wrote consumer d's variant, not the
+// a/b/c one.
+func requireActedOnD(t *testing.T, f variantFixture, tool string, result mcpCallToolResult) {
+	t.Helper()
+
+	variant := func(id string) (store.Object, error) {
+		return f.s.GetObject(t.Context(), "release_token", store.WithID(id))
+	}
+
+	abc, err := variant(f.idABC)
+	require.NoError(t, err)
+	require.Equal(t, sealedFixture, abc.Value)
+	require.Empty(t, abc.Description)
+
+	d, err := variant(f.idD)
+
+	switch tool {
+	case "delete":
+		require.ErrorIs(t, err, store.ErrNotFound)
+	case "update":
+		require.NoError(t, err)
+		require.Equal(t, sealedFixture, d.Value)
+	case "edit":
+		require.NoError(t, err)
+		require.Equal(t, "for d", d.Description)
+	case "get":
+		require.Contains(t, string(result.StructuredContent), base64.StdEncoding.EncodeToString(sealedFixtureNew))
+	case "used_by":
+		require.NotContains(t, string(result.StructuredContent), `"a"`)
+		require.Contains(t, string(result.StructuredContent), `"d"`)
 	}
 }
