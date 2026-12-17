@@ -17,7 +17,8 @@ fail() {
 # Fixtures, named like the artifacts in ci.yml's pages job.
 mkdir -p "$tmp/in/go" "$tmp/in/web/reports" "$tmp/in/web/coverage" "$tmp/in/e2e" "$tmp/in/lh"
 echo '<testsuites/>' >"$tmp/in/go/junit.xml"
-echo '<html>go coverage</html>' >"$tmp/in/go/coverage.html"
+mkdir -p "$tmp/in/page"
+echo '<html>report generator page</html>' >"$tmp/in/page/index.html"
 echo '<?xml version="1.0"?><coverage line-rate="1"/>' >"$tmp/in/go/coverage.xml"
 echo 'mode: atomic' >"$tmp/in/go/coverage.out"
 echo '<testsuites/>' >"$tmp/in/web/reports/unit.xml"
@@ -31,7 +32,7 @@ for page in login secrets-overview; do
 done
 
 build() { # build <dest> [lighthouse dir]
-  GO_REPORTS="$tmp/in/go" WEB_REPORTS="$tmp/in/web" E2E_REPORTS="$tmp/in/e2e" \
+  GO_REPORTS="$tmp/in/go" GO_COVERAGE_PAGE="$tmp/in/page" WEB_REPORTS="$tmp/in/web" E2E_REPORTS="$tmp/in/e2e" \
     LIGHTHOUSE_REPORTS="${2:-$tmp/in/none}" \
     "$here/build-reports.sh" "$1" >/dev/null
 }
@@ -66,6 +67,16 @@ for index in "$r/index.html" "$r/tests/index.html" "$r/lighthouse/index.html"; d
 done
 grep -q 'secrets-overview.report.html' "$r/lighthouse/index.html" || fail "lighthouse index misses the overview"
 grep -q 'lighthouse/' "$r/index.html" || fail "reports index does not link lighthouse/"
+
+grep -q 'report generator page' "$r/coverage/index.html" || fail "coverage/index.html is not the ReportGenerator page"
+
+# The Go coverage page is ReportGenerator's, from an action pinned to a commit,
+# and the stock `go tool cover -html` page is gone.
+ci="$here/../.github/workflows/ci.yml"
+grep -qE 'uses: danielpalme/ReportGenerator-GitHub-Action@[0-9a-f]{40} # ' "$ci" ||
+  fail "ci.yml: want ReportGenerator-GitHub-Action pinned to a commit SHA"
+grep -q 'reporttypes: Html_Light' "$ci" || fail "ci.yml: want 'reporttypes: Html_Light'"
+if grep -q 'go tool cover -html' "$ci"; then fail "ci.yml still writes the stock go tool cover page"; fi
 
 # 2. Without Lighthouse reports: nothing to link, nothing published.
 build "$tmp/without"

@@ -212,9 +212,7 @@ jobs:
         # person. `pages` publishes both next to the JUnit file.
         run: |
           go tool gocover-cobertura < coverage.out > coverage.xml
-          go tool cover -html=coverage.out -o coverage.html
       - name: Keep the reports for pages
-        if: github.event_name == 'push'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: go-reports
@@ -222,7 +220,6 @@ jobs:
             junit.xml
             coverage.out
             coverage.xml
-            coverage.html
           if-no-files-found: error
           retention-days: 1
       - name: Upload coverage to Codecov
@@ -437,6 +434,7 @@ jobs:
         changes,
         lint,
         test,
+        coverage-page,
         pact,
         build,
         gomod,
@@ -454,7 +452,7 @@ jobs:
         advisories,
         commits,
       ]
-    if: ${{ !failure() && !cancelled() && needs.test.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    if: ${{ !failure() && !cancelled() && needs.test.result == 'success' && needs.coverage-page.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -474,6 +472,10 @@ jobs:
         with:
           name: go-reports
           path: _go-reports
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: go-coverage-page
+          path: _go-coverage-page
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: web-reports
@@ -531,6 +533,39 @@ jobs:
             --retry-all-errors --output coverage.xml \
             "${PAGE_URL%/}/reports/coverage/coverage.xml"
           grep -q '<coverage ' coverage.xml
+
+  # The Go coverage page, built from the Cobertura file `test` writes. Go's own
+  # HTML page opens on one file with no total, a legend over
+  # its first line and no viewport tag; ReportGenerator builds a summary and a
+  # sortable table. Runs on pull requests too, so a broken step fails before
+  # merge; only a push keeps the page for `pages`.
+  coverage-page:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: go-reports
+          path: _go-reports
+      - name: Build the coverage page
+        uses: danielpalme/ReportGenerator-GitHub-Action@fd404d06b34ea07a99ad9bf691bfc0b2cb9fcdb4 # 5.6.3
+        with:
+          reports: _go-reports/coverage.xml
+          targetdir: _go-coverage-page
+          reporttypes: Html_Light
+      - name: Check the coverage page
+        run: |
+          grep -q 'viewport' _go-coverage-page/index.html
+          grep -qi 'line coverage' _go-coverage-page/index.html
+      - name: Keep the page for pages
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: go-coverage-page
+          path: _go-coverage-page
+          if-no-files-found: error
+          retention-days: 1
 
   # package.json's own canonical shape - sort-package-json fills the same
   # role here that Biome fills for everything else.
@@ -806,6 +841,7 @@ jobs:
         changes,
         lint,
         test,
+        coverage-page,
         pact,
         build,
         gomod,
@@ -828,4 +864,4 @@ jobs:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           jobs: ${{ toJSON(needs) }}
-          allowed-skips: lint, test, pact, build, advisories, gomod, goreleaser, dockerfile, container-integration, prose, api, package-json, ci-config, semgrep, web, e2e, commits
+          allowed-skips: lint, test, coverage-page, pact, build, advisories, gomod, goreleaser, dockerfile, container-integration, prose, api, package-json, ci-config, semgrep, web, e2e, commits
