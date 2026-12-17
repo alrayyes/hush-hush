@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/url"
 
 	"github.com/alrayyes/hush-hush/internal/store"
@@ -92,7 +93,14 @@ func mcpAuditLog(s objectStore) mcp.ToolHandlerFor[mcpAuditLogInput, []AuditLogE
 			return nil, nil, mcpInternalError(ctx, "audit_log", err)
 		}
 
-		return nil, auditLogEntriesFrom(rows), nil
+		total, err := s.CountAuditLog(ctx, filter)
+		if err != nil {
+			return nil, nil, mcpInternalError(ctx, "audit_log", err)
+		}
+
+		entries := auditLogEntriesFrom(rows)
+
+		return auditSummary(len(entries), total), entries, nil
 	}
 }
 
@@ -112,4 +120,12 @@ func mcpAuditLogFilterOptions(s objectStore) mcp.ToolHandlerFor[mcpAuditLogFilte
 
 		return nil, auditLogFilterOptionsFrom(options), nil
 	}
+}
+
+// auditSummary is HTTP's X-Total-Count as a result's text. The log is paged by
+// cursor, so there is no offset to name, unlike pageSummary.
+func auditSummary(returned, total int) *mcp.CallToolResult {
+	return &mcp.CallToolResult{Content: []mcp.Content{
+		&mcp.TextContent{Text: fmt.Sprintf("%d returned, %d match in all.", returned, total)},
+	}}
 }
