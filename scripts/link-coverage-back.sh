@@ -10,7 +10,8 @@ if grep -q 'data-reports-link' "$page"; then
   exit 0
 fi
 
-perl -0pi -e 's{(<body[^>]*>)}{$1\n<p data-reports-link style="margin:8px 12px;font:14px sans-serif"><a href="../">&larr; All reports</a></p>}' "$page"
+# sed, not perl: the Alpine image that runs `bun run test:ci` has no perl.
+sed -i 's|<body[^>]*>|&\n<p data-reports-link style="margin:8px 12px;font:14px sans-serif"><a href="../">\&larr; All reports</a></p>|' "$page"
 
 grep -q 'data-reports-link' "$page" || {
   echo "link-coverage-back: no <body> tag in $page" >&2

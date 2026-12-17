@@ -69,6 +69,7 @@ jobs:
               - 'docker/golang/**'
               - 'docker/golangci-lint/**'
               - 'scripts/hook-tool.sh'
+              - 'scripts/link-coverage-back.sh'
               - '.github/workflows/ci.yml'
             # web adds CHANGELOG.md and LICENSE, which the web build copies in
             # and a unit test parses; web-src is the sources alone, for the
