@@ -220,6 +220,15 @@ the MCP rule (`x-mcp-excluded`). `cmd/hush-hush/cli_parity_test.go` fails on
 an operation with neither and names it. Say why a command is missing, since a
 client may lack a capability on purpose.
 
+The SDKs are generated from `api/openapi.sdk.yaml`, which is `api/openapi.yaml`
+without the operations marked `x-sdk-excluded: "<reason>"`, and without what
+only those used. An operation no bearer token reaches (cookie-only, a sign-in
+ceremony) or that streams needs that marker, or `x-sdk-included: "<reason>"`
+saying why an SDK needs it. `internal/api/sdk_parity_test.go` fails on one with
+neither. After a spec change run `go run ./internal/sdkspec/gen` and commit the
+result; a test fails on a stale file. The dispatch to the SDK repos watches the
+filtered file, so a browser-only change releases no SDK.
+
 ## Contract tests
 
 `internal/api` carries the provider side of a [Pact](https://pact.io)

@@ -3,7 +3,9 @@
 # dispatches once release-please actually cuts a release. release-please
 # can sit on a pending release PR for a while, so a spec-affecting merge
 # could otherwise wait days for the SDK repos to hear about it. This
-# workflow watches api/openapi.yaml directly and dispatches the same
+# workflow watches api/openapi.sdk.yaml, the spec the SDKs are generated
+# from (api/openapi.yaml without the operations marked x-sdk-excluded), so
+# a change to a browser-only operation dispatches nothing. It sends the same
 # `spec-updated` event each SDK repo's codegen.yml already listens for
 # (alrayyes/hush-hush-go#65 and its siblings), so a spec change and its
 # downstream client regeneration land the same day regardless of when the
@@ -19,7 +21,7 @@ on:
   push:
     branches: [main]
     paths:
-      - api/openapi.yaml
+      - api/openapi.sdk.yaml
 
 permissions:
   contents: read
