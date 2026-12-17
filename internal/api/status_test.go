@@ -230,6 +230,25 @@ func TestMCPOwnerIdentityReportsTheEscrowedPublicKey(t *testing.T) {
 	require.Equal(t, "age1ownerkey", identity.PublicKey)
 }
 
+func TestMCPOwnerIdentityReturnsWhatGetAuthIdentityDoes(t *testing.T) {
+	t.Parallel()
+
+	r := startRecoverRun(t)
+	r.finish(t)
+	token := issueToken(t, r.owner.store)
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/auth/identity", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	rec := httptest.NewRecorder()
+	r.owner.mux.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	require.Contains(t, rec.Body.String(), `"last_recovery_at"`)
+
+	result := callTool(t, r.owner.mux, token, "owner_identity", map[string]any{})
+	require.False(t, result.IsError, "content: %+v", result.Content)
+	require.JSONEq(t, rec.Body.String(), string(result.StructuredContent))
+}
+
 func TestMCPOwnerIdentityBeforeEscrowIsAnEmptyKeyNotAnError(t *testing.T) {
 	t.Parallel()
 

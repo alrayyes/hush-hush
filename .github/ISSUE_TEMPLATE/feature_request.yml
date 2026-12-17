@@ -20,6 +20,6 @@ body:
     id: definition_of_done
     attributes:
       label: Definition of done
-      description: Tests written and passing, diff reviewed, docs true again.
+      description: Tests written and passing, diff reviewed, docs true again, MCP tools match the API.
     validations:
       required: true
