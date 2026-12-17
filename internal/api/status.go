@@ -1,6 +1,10 @@
 package api
 
-import "net/http"
+import (
+	"context"
+	"fmt"
+	"net/http"
+)
 
 // AuthStatus is the body GET /auth/status answers with. Matches
 // components.schemas.AuthStatus in api/openapi.yaml.
@@ -64,27 +68,33 @@ type OwnerIdentity struct {
 // so the answer is the same whichever credential asks.
 func handleAuthIdentity(s objectStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		publicKey, err := s.CurrentUserPublicKey(r.Context())
+		identity, err := ownerIdentity(r.Context(), s)
 		if err != nil {
 			writeInternalError(w, r, err)
 
 			return
 		}
 
-		createdAt, err := s.CurrentUserRecoveryCreatedAt(r.Context())
-		if err != nil {
-			writeInternalError(w, r, err)
-
-			return
-		}
-
-		usedAt, err := s.CurrentUserLastRecoveryAt(r.Context())
-		if err != nil {
-			writeInternalError(w, r, err)
-
-			return
-		}
-
-		writeJSON(w, http.StatusOK, OwnerIdentity{PublicKey: publicKey, RecoveryCreatedAt: createdAt, LastRecoveryAt: usedAt})
+		writeJSON(w, http.StatusOK, identity)
 	}
+}
+
+// ownerIdentity reads that body, for the route and the MCP tool alike.
+func ownerIdentity(ctx context.Context, s objectStore) (OwnerIdentity, error) {
+	publicKey, err := s.CurrentUserPublicKey(ctx)
+	if err != nil {
+		return OwnerIdentity{}, fmt.Errorf("read public key: %w", err)
+	}
+
+	createdAt, err := s.CurrentUserRecoveryCreatedAt(ctx)
+	if err != nil {
+		return OwnerIdentity{}, fmt.Errorf("read recovery phrase date: %w", err)
+	}
+
+	usedAt, err := s.CurrentUserLastRecoveryAt(ctx)
+	if err != nil {
+		return OwnerIdentity{}, fmt.Errorf("read last recovery: %w", err)
+	}
+
+	return OwnerIdentity{PublicKey: publicKey, RecoveryCreatedAt: createdAt, LastRecoveryAt: usedAt}, nil
 }
