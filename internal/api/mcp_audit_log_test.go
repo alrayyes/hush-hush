@@ -48,6 +48,16 @@ func mcpAuditLogSeeded(t *testing.T, seed func(*store.Store), args map[string]an
 	return entries, result
 }
 
+// HTTP answers with X-Total-Count; a tool says it in the result's text.
+func TestMCPAuditLogSaysHowManyEntriesMatch(t *testing.T) {
+	t.Parallel()
+
+	entries, result := mcpAuditLogSeeded(t, seedAuditRows(3), map[string]any{"limit": 2})
+	require.False(t, result.IsError, "content: %+v", result.Content)
+	require.Len(t, entries, 2)
+	require.Equal(t, "2 returned, 3 match in all.", result.Content[0].Text)
+}
+
 func seedAuditRows(n int) func(*store.Store) {
 	return func(s *store.Store) {
 		for range n {

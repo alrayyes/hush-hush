@@ -98,3 +98,24 @@ func updateTagOptions(tags *[]string) ([]store.ObjectOption, error) {
 
 	return []store.ObjectOption{store.WithTags(normalised)}, nil
 }
+
+// tagFilters is the tags a list is narrowed by, over HTTP and MCP alike: an
+// object must carry every one.
+func tagFilters(raw []string) ([]string, error) {
+	if len(raw) > maxTagsPerObject {
+		return nil, errTooManyTagFilters
+	}
+
+	var tags []string
+
+	for _, value := range raw {
+		tag, err := normaliseTag(value)
+		if err != nil {
+			return nil, err
+		}
+
+		tags = append(tags, tag)
+	}
+
+	return tags, nil
+}

@@ -220,6 +220,13 @@ the MCP rule (`x-mcp-excluded`). `cmd/hush-hush/cli_parity_test.go` fails on
 an operation with neither and names it. Say why a command is missing, since a
 client may lack a capability on purpose.
 
+An MCP tool takes its operation's fields too, not just its name:
+`internal/api/mcp_field_parity_test.go` fails on a query parameter or body
+field with no matching tool input. Add it, or list it in `mcpFieldExcluded`
+with a reason. It doesn't read response fields. Those count too, so test them
+yourself, as `mcp_list_test.go` does for `list`: a change isn't done until the
+MCP tools match the API.
+
 The SDKs are generated from `api/openapi.sdk.yaml`, which is `api/openapi.yaml`
 without the operations marked `x-sdk-excluded: "<reason>"`, and without what
 only those used. An operation no bearer token reaches (cookie-only, a sign-in
