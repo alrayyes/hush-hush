@@ -45,14 +45,19 @@ func handleListObjects(s objectStore) http.HandlerFunc {
 
 		metadata := make([]ObjectMetadata, len(objs))
 		for i, obj := range objs {
-			metadata[i] = ObjectMetadata{
-				ID: obj.ID, Slug: obj.Slug, UsedBy: obj.UsedBy, Tags: tagsOrEmpty(obj.Tags), Description: obj.Description,
-				CreatedAt: timeOrNil(obj.CreatedAt), UpdatedAt: timeOrNil(obj.UpdatedAt),
-				CreatedBy: actorOrNil(obj.CreatedBy), UpdatedBy: actorOrNil(obj.UpdatedBy),
-			}
+			metadata[i] = listedMetadata(obj)
 		}
 
 		writePage(w, r, metadata)
+	}
+}
+
+// listedMetadata is one object as a list returns it, over HTTP and MCP alike.
+func listedMetadata(obj store.Object) ObjectMetadata {
+	return ObjectMetadata{
+		ID: obj.ID, Slug: obj.Slug, UsedBy: obj.UsedBy, Tags: tagsOrEmpty(obj.Tags), Description: obj.Description,
+		CreatedAt: timeOrNil(obj.CreatedAt), UpdatedAt: timeOrNil(obj.UpdatedAt),
+		CreatedBy: actorOrNil(obj.CreatedBy), UpdatedBy: actorOrNil(obj.UpdatedBy),
 	}
 }
 
