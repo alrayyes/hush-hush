@@ -26,21 +26,27 @@ var (
 )
 
 // mcpSelector holds a tool's input to its field limits and turns its optional
-// id into the store option that picks a variant.
-func mcpSelector(in any, id string) ([]store.ObjectOption, error) {
+// id or consumer into the store option that picks a variant, as selectorFrom
+// does for the HTTP routes.
+func mcpSelector(in any, id, consumer string) ([]store.ObjectOption, error) {
 	if err := checkLimits(in); err != nil {
 		return nil, err
 	}
 
-	if id == "" {
-		return nil, nil
+	switch {
+	case id != "" && consumer != "":
+		return nil, errIDAndConsumer
+	case id != "":
+		if !objectIDPattern.MatchString(id) {
+			return nil, errInvalidObjectID
+		}
+
+		return []store.ObjectOption{store.WithID(id)}, nil
+	case consumer != "":
+		return []store.ObjectOption{store.ForConsumer(consumer)}, nil
 	}
 
-	if !objectIDPattern.MatchString(id) {
-		return nil, errInvalidObjectID
-	}
-
-	return []store.ObjectOption{store.WithID(id)}, nil
+	return nil, nil
 }
 
 // mcpLookupError is what a tool answers when a lookup or write by name fails:
@@ -102,8 +108,9 @@ type mcpInjectInput struct {
 // mcpGetInput is the "get" tool's input - just the object's slug, the same
 // single value api/openapi.yaml's getObject documents.
 type mcpGetInput struct {
-	Slug string `json:"slug" maxLength:"128" jsonschema:"the object's slug"`
-	ID   string `json:"id,omitempty" maxLength:"36" jsonschema:"the object's UUID, to pick one variant when the slug has several"`
+	Slug     string `json:"slug" maxLength:"128" jsonschema:"the object's slug"`
+	ID       string `json:"id,omitempty" maxLength:"36" jsonschema:"the object's UUID, to pick one variant when the slug has several"`
+	Consumer string `json:"consumer,omitempty" maxLength:"128" jsonschema:"a consumer, to pick the one variant whose consumers include it; use it instead of id"`
 }
 
 // mcpGetOutput is the "get" tool's output - the sealed ciphertext exactly
@@ -117,11 +124,12 @@ type mcpGetOutput struct {
 // fields plus the slug (the HTTP PUT takes it from the URL path instead),
 // Value base64-encoded for the same reason mcpInjectInput's is.
 type mcpUpdateInput struct {
-	Slug   string    `json:"slug" maxLength:"128" jsonschema:"the object's slug"`
-	ID     string    `json:"id,omitempty" maxLength:"36" jsonschema:"the object's UUID, to pick one variant when the slug has several"`
-	Value  string    `json:"value" jsonschema:"the new sealed ciphertext, base64-encoded"`
-	UsedBy *[]string `json:"used_by,omitempty" maxItems:"100" maxLength:"128" jsonschema:"replaces the object's recorded consumers; omit to leave them unchanged"`
-	Tags   *[]string `json:"tags,omitempty" jsonschema:"replaces the object's tags; an empty list clears them; omit to leave them unchanged"`
+	Slug     string    `json:"slug" maxLength:"128" jsonschema:"the object's slug"`
+	ID       string    `json:"id,omitempty" maxLength:"36" jsonschema:"the object's UUID, to pick one variant when the slug has several"`
+	Consumer string    `json:"consumer,omitempty" maxLength:"128" jsonschema:"a consumer, to pick the one variant whose consumers include it; use it instead of id"`
+	Value    string    `json:"value" jsonschema:"the new sealed ciphertext, base64-encoded"`
+	UsedBy   *[]string `json:"used_by,omitempty" maxItems:"100" maxLength:"128" jsonschema:"replaces the object's recorded consumers; omit to leave them unchanged"`
+	Tags     *[]string `json:"tags,omitempty" jsonschema:"replaces the object's tags; an empty list clears them; omit to leave them unchanged"`
 }
 
 // mcpEditInput is the "edit" tool's input - PatchObjectRequest's fields plus
@@ -130,6 +138,7 @@ type mcpUpdateInput struct {
 type mcpEditInput struct {
 	Slug        string    `json:"slug" maxLength:"128" jsonschema:"the object's current slug"`
 	ID          string    `json:"id,omitempty" maxLength:"36" jsonschema:"the object's UUID, to pick one variant when the slug has several"`
+	Consumer    string    `json:"consumer,omitempty" maxLength:"128" jsonschema:"a consumer, to pick the one variant whose consumers include it; use it instead of id"`
 	NewSlug     *string   `json:"new_slug,omitempty" maxLength:"128" jsonschema:"renames the object, every variant of it; omit to keep the slug"`
 	Description *string   `json:"description,omitempty" maxLength:"1000" jsonschema:"replaces the description; an empty string clears it; omit to leave it unchanged"`
 	Tags        *[]string `json:"tags,omitempty" jsonschema:"replaces the object's tags; an empty list clears them; omit to leave them unchanged"`
@@ -137,15 +146,17 @@ type mcpEditInput struct {
 
 // mcpDeleteInput is the "delete" tool's input - just the object's slug.
 type mcpDeleteInput struct {
-	Slug string `json:"slug" maxLength:"128" jsonschema:"the object's slug"`
-	ID   string `json:"id,omitempty" maxLength:"36" jsonschema:"the object's UUID, to pick one variant when the slug has several"`
+	Slug     string `json:"slug" maxLength:"128" jsonschema:"the object's slug"`
+	ID       string `json:"id,omitempty" maxLength:"36" jsonschema:"the object's UUID, to pick one variant when the slug has several"`
+	Consumer string `json:"consumer,omitempty" maxLength:"128" jsonschema:"a consumer, to pick the one variant whose consumers include it; use it instead of id"`
 }
 
 // mcpUsedByInput is the "used_by" tool's input - the object's slug and the
 // optional variant id, as GET /objects/{slug}/used-by takes them.
 type mcpUsedByInput struct {
-	Slug string `json:"slug" maxLength:"128" jsonschema:"the object's slug"`
-	ID   string `json:"id,omitempty" maxLength:"36" jsonschema:"the object's UUID, to pick one variant when the slug has several"`
+	Slug     string `json:"slug" maxLength:"128" jsonschema:"the object's slug"`
+	ID       string `json:"id,omitempty" maxLength:"36" jsonschema:"the object's UUID, to pick one variant when the slug has several"`
+	Consumer string `json:"consumer,omitempty" maxLength:"128" jsonschema:"a consumer, to pick the one variant whose consumers include it; use it instead of id"`
 }
 
 // mcpDeleteOutput confirms a delete happened, since the HTTP DELETE's 204
@@ -331,7 +342,7 @@ func mcpInject(s objectStore, caller, sourceIP, actorType, actorID string) mcp.T
 // HTTP GET records.
 func mcpGet(s objectStore, caller, sourceIP, actorType, actorID string) mcp.ToolHandlerFor[mcpGetInput, mcpGetOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in mcpGetInput) (*mcp.CallToolResult, mcpGetOutput, error) {
-		opts, err := mcpSelector(in, in.ID)
+		opts, err := mcpSelector(in, in.ID, in.Consumer)
 		if err != nil {
 			return nil, mcpGetOutput{}, err
 		}
@@ -388,7 +399,7 @@ func mcpUpdate(s objectStore, caller, sourceIP, actorType, actorID string) mcp.T
 // alone) names, and reads it back by id, since the update may change which
 // consumers name it.
 func mcpUpdateObject(ctx context.Context, s objectStore, in mcpUpdateInput, value []byte, opts []store.ObjectOption) (store.Object, error) {
-	selector, err := mcpSelector(in, in.ID)
+	selector, err := mcpSelector(in, in.ID, in.Consumer)
 	if err != nil {
 		return store.Object{}, err
 	}
@@ -412,7 +423,7 @@ func mcpUpdateObject(ctx context.Context, s objectStore, in mcpUpdateInput, valu
 // handlePatchObject (patch.go) performs over HTTP.
 func mcpEdit(s objectStore, caller, sourceIP, actorType, actorID string) mcp.ToolHandlerFor[mcpEditInput, ObjectMetadata] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in mcpEditInput) (*mcp.CallToolResult, ObjectMetadata, error) {
-		selector, err := mcpSelector(in, in.ID)
+		selector, err := mcpSelector(in, in.ID, in.Consumer)
 		if err != nil {
 			return nil, ObjectMetadata{}, err
 		}
@@ -449,7 +460,7 @@ func mcpEdit(s objectStore, caller, sourceIP, actorType, actorID string) mcp.Too
 // matching it: only reads of the value are logged.
 func mcpUsedBy(s objectStore) mcp.ToolHandlerFor[mcpUsedByInput, UsedBy] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in mcpUsedByInput) (*mcp.CallToolResult, UsedBy, error) {
-		opts, err := mcpSelector(in, in.ID)
+		opts, err := mcpSelector(in, in.ID, in.Consumer)
 		if err != nil {
 			return nil, UsedBy{}, err
 		}
@@ -472,7 +483,7 @@ func mcpUsedBy(s objectStore) mcp.ToolHandlerFor[mcpUsedByInput, UsedBy] {
 // handleDeleteObject (delete.go) performs over HTTP.
 func mcpDelete(s objectStore, caller, sourceIP, actorType, actorID string) mcp.ToolHandlerFor[mcpDeleteInput, mcpDeleteOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in mcpDeleteInput) (*mcp.CallToolResult, mcpDeleteOutput, error) {
-		opts, err := mcpSelector(in, in.ID)
+		opts, err := mcpSelector(in, in.ID, in.Consumer)
 		if err != nil {
 			return nil, mcpDeleteOutput{}, err
 		}
