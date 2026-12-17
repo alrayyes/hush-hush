@@ -71,7 +71,7 @@ jobs:
   # its siblings) - this job only closes the notification gap so
   # regeneration doesn't wait up to 24h for the next cron tick. It doesn't
   # diff the spec itself: the SDK repos' own "did the spec actually move"
-  # check already no-ops a release that didn't touch api/openapi.yaml, so
+  # check already no-ops a release that didn't touch api/openapi.sdk.yaml, so
   # doing that twice here would just be duplicate bookkeeping.
   notify-sdks:
     needs: release-please
