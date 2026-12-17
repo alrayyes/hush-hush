@@ -43,3 +43,6 @@ carried methods nobody could call.
   the same friction as the MCP and CLI rules.
 - Two files describe the API. `api/openapi.yaml` stays the contract and the
   docs source. The filtered one is derived and never edited by hand.
+- The filtered file carries `info.version`, so release-please bumps it with the
+  source spec (both are `extra-files`) and every release changes it. That is
+  fine: a release dispatches the SDKs anyway.
