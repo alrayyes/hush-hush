@@ -19,6 +19,10 @@
         {
           "type": "generic",
           "path": "api/openapi.yaml"
+        },
+        {
+          "type": "generic",
+          "path": "api/openapi.sdk.yaml"
         }
       ]
     }
