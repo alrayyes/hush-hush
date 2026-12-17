@@ -7,6 +7,11 @@
 # x-mcp-excluded (no MCP tool) and x-cli-excluded (no `hush-hush token`
 # subcommand), each with the reason as its value. Go tests fail on an
 # operation with neither the client nor a reason.
+# A third, x-sdk-excluded, keeps an operation no SDK caller can use out of
+# api/openapi.sdk.yaml, the spec the SDKs are generated from. It is needed on
+# an operation a personal API token can't reach (no bearerAuth or
+# consumerBearerAuth) and on a streaming one, or x-sdk-included says why not.
+# Regenerate the SDK spec with: go run ./internal/sdkspec/gen
 openapi: 3.1.0
 
 info:
@@ -94,6 +99,7 @@ paths:
   /healthz:
     get:
       operationId: health
+      x-sdk-excluded: "Liveness probe for the orchestrator, not something an SDK caller does."
       x-mcp-excluded: "Liveness probe for the orchestrator, not a task an agent does."
       summary: Liveness
       description: |
@@ -114,6 +120,7 @@ paths:
   /readyz:
     get:
       operationId: ready
+      x-sdk-excluded: "Readiness probe for the orchestrator, not something an SDK caller does."
       x-mcp-excluded: "Readiness probe for the orchestrator, not a task an agent does."
       summary: Readiness
       description: |
@@ -997,6 +1004,7 @@ paths:
   /mcp:
     post:
       operationId: mcp
+      x-sdk-excluded: "A separate protocol that streams (text/event-stream), for MCP clients, not generated SDKs."
       x-mcp-excluded: "The MCP transport itself."
       summary: MCP (Model Context Protocol) endpoint
       description: |
@@ -1054,6 +1062,7 @@ paths:
   /auth/register/begin:
     post:
       operationId: beginRegistration
+      x-sdk-excluded: "A browser sign-in or passkey ceremony, run by the web UI, not by a program."
       x-cli-excluded: "Passkey ceremony: it needs the owner's authenticator in a browser."
       x-mcp-excluded: "Passkey ceremony: it needs the owner's authenticator in a browser."
       summary: Begin passkey registration
@@ -1086,6 +1095,7 @@ paths:
   /auth/register/finish:
     post:
       operationId: finishRegistration
+      x-sdk-excluded: "A browser sign-in or passkey ceremony, run by the web UI, not by a program."
       x-cli-excluded: "Passkey ceremony: it needs the owner's authenticator in a browser."
       x-mcp-excluded: "Passkey ceremony: it needs the owner's authenticator in a browser."
       summary: Complete passkey registration
@@ -1141,6 +1151,7 @@ paths:
   /auth/login/begin:
     post:
       operationId: beginLogin
+      x-sdk-excluded: "A browser sign-in or passkey ceremony, run by the web UI, not by a program."
       x-cli-excluded: "Passkey ceremony: it needs the owner's authenticator in a browser."
       x-mcp-excluded: "Passkey ceremony: it needs the owner's authenticator in a browser."
       summary: Begin passkey login
@@ -1170,6 +1181,7 @@ paths:
   /auth/login/finish:
     post:
       operationId: finishLogin
+      x-sdk-excluded: "A browser sign-in or passkey ceremony, run by the web UI, not by a program."
       x-cli-excluded: "Passkey ceremony: it needs the owner's authenticator in a browser."
       x-mcp-excluded: "Passkey ceremony: it needs the owner's authenticator in a browser."
       summary: Complete passkey login
@@ -1203,6 +1215,7 @@ paths:
   /auth/recovery-phrase/begin:
     post:
       operationId: beginRecoveryPhraseReplacement
+      x-sdk-excluded: "Cookie-only: a personal API token is refused, so no SDK caller can use it."
       x-cli-excluded: "Web-only: the new phrase is made in the browser, which holds the passkey's PRF secret."
       x-mcp-excluded: "Needs a signed-in browser session, its CSRF token and a passkey touch, and a bearer-token MCP call has none of them."
       summary: Start replacing the recovery phrase
@@ -1243,6 +1256,7 @@ paths:
   /auth/recovery-phrase:
     put:
       operationId: replaceRecoveryPhrase
+      x-sdk-excluded: "Cookie-only: a personal API token is refused, so no SDK caller can use it."
       x-cli-excluded: "Web-only: the new phrase is made in the browser, which holds the passkey's PRF secret."
       x-mcp-excluded: "Needs a signed-in browser session, its CSRF token and a passkey touch, and a bearer-token MCP call has none of them."
       summary: Replace the recovery phrase
@@ -1290,6 +1304,7 @@ paths:
   /auth/recover/begin:
     post:
       operationId: beginRecovery
+      x-sdk-excluded: "A browser sign-in or passkey ceremony, run by the web UI, not by a program."
       x-cli-excluded: "Web-only: it signs in with a recovery phrase typed into the browser, which also makes the new passkey."
       x-mcp-excluded: "Signs the owner in from a browser with no session, and a bearer-token MCP call has no use for it."
       summary: Start signing in with the recovery phrase
@@ -1316,6 +1331,7 @@ paths:
   /auth/recover/prove:
     post:
       operationId: proveRecovery
+      x-sdk-excluded: "A browser sign-in or passkey ceremony, run by the web UI, not by a program."
       x-cli-excluded: "Web-only: it signs in with a recovery phrase typed into the browser, which also makes the new passkey."
       x-mcp-excluded: "Signs the owner in from a browser with no session, and a bearer-token MCP call has no use for it."
       summary: Prove the recovery phrase and get options for a new passkey
@@ -1355,6 +1371,7 @@ paths:
   /auth/recover/complete:
     post:
       operationId: completeRecovery
+      x-sdk-excluded: "A browser sign-in or passkey ceremony, run by the web UI, not by a program."
       x-cli-excluded: "Web-only: it needs the browser's recovery ceremony cookie and makes a new passkey."
       x-mcp-excluded: "Signs the owner in from a browser with no session, and a bearer-token MCP call has no use for it."
       summary: Finish a recovery sign-in with a new passkey and a new phrase
@@ -1395,6 +1412,7 @@ paths:
   /auth/logout:
     post:
       operationId: logout
+      x-sdk-excluded: "A browser sign-in or passkey ceremony, run by the web UI, not by a program."
       x-cli-excluded: "Web-only: it needs the owner's browser session, so there is no server command."
       x-mcp-excluded: "Ends a browser session and needs its CSRF token, and a bearer-token MCP call has neither."
       summary: End the current session
@@ -1419,6 +1437,7 @@ paths:
   /auth/status:
     get:
       operationId: getAuthStatus
+      x-sdk-excluded: "A browser sign-in or passkey ceremony, run by the web UI, not by a program."
       x-cli-excluded: "Web-only: it needs the owner's browser session, so there is no server command."
       x-mcp-excluded: "Tells the sign-in page whether to offer registration; an MCP call is already authenticated and cannot register."
       summary: Report whether an admin account exists and whether the caller has a session
@@ -1480,6 +1499,7 @@ paths:
   /credentials:
     get:
       operationId: listCredentials
+      x-sdk-excluded: "Cookie-only: a personal API token is refused, so no SDK caller can use it."
       x-cli-excluded: "Web-only: it needs the owner's browser session, so there is no server command."
       x-mcp-excluded: "Session-only over HTTP, and a tool keeps its route's authorisation: a write token is not a session."
       summary: List registered passkeys
@@ -1513,6 +1533,7 @@ paths:
   /preferences:
     get:
       operationId: getPreferences
+      x-sdk-excluded: "Cookie-only: a personal API token is refused, so no SDK caller can use it."
       x-cli-excluded: "A display preference of the web UI, kept per owner session."
       x-mcp-excluded: "A display setting of the web UI, read by the signed-in session only; an MCP client has no screen to theme."
       summary: Read the owner's saved preferences
@@ -1536,6 +1557,7 @@ paths:
           $ref: "#/components/responses/Unauthorized"
     put:
       operationId: putPreferences
+      x-sdk-excluded: "Cookie-only: a personal API token is refused, so no SDK caller can use it."
       x-cli-excluded: "A display preference of the web UI, kept per owner session."
       x-mcp-excluded: "A display setting of the web UI, written by the signed-in session only; an MCP client has no screen to theme."
       summary: Save the owner's preferences
@@ -1572,6 +1594,7 @@ paths:
   /credentials/{id}:
     patch:
       operationId: renameCredential
+      x-sdk-excluded: "Cookie-only: a personal API token is refused, so no SDK caller can use it."
       x-cli-excluded: "Passkeys are managed in the browser, where the authenticator is."
       x-mcp-excluded: "The owner's passkeys are session-only: a write token that could rename or delete them could lock the owner out."
       summary: Rename a passkey
@@ -1605,6 +1628,7 @@ paths:
           $ref: "#/components/responses/UnprocessableEntity"
     delete:
       operationId: deleteCredential
+      x-sdk-excluded: "Cookie-only: a personal API token is refused, so no SDK caller can use it."
       x-cli-excluded: "Passkeys are managed in the browser, where the authenticator is."
       x-mcp-excluded: "The owner's passkeys are session-only: a write token that could rename or delete them could lock the owner out."
       summary: Remove a passkey
@@ -1639,6 +1663,7 @@ paths:
   /tokens:
     post:
       operationId: createToken
+      x-sdk-excluded: "Cookie-only: a personal API token is refused, so no SDK caller can use it."
       x-mcp-excluded: "Owner write tokens are session-only: minting or revoking one with a write token is the escalation the design rules out."
       summary: Create a write bearer token
       description: |
@@ -1678,6 +1703,7 @@ paths:
 
     get:
       operationId: listTokens
+      x-sdk-excluded: "Cookie-only: a personal API token is refused, so no SDK caller can use it."
       x-mcp-excluded: "Session-only over HTTP, and a tool keeps its route's authorisation: a write token is not a session."
       summary: List write bearer tokens
       description: |
@@ -1712,6 +1738,7 @@ paths:
   /tokens/{id}:
     delete:
       operationId: revokeToken
+      x-sdk-excluded: "Cookie-only: a personal API token is refused, so no SDK caller can use it."
       x-mcp-excluded: "Owner write tokens are session-only: minting or revoking one with a write token is the escalation the design rules out."
       summary: Revoke a write bearer token
       description: |
@@ -1735,6 +1762,7 @@ paths:
   /tokens/{id}/rotate:
     post:
       operationId: rotateToken
+      x-sdk-excluded: "Cookie-only: a personal API token is refused, so no SDK caller can use it."
       x-mcp-excluded: "Owner write tokens are session-only: minting or revoking one with a write token is the escalation the design rules out."
       summary: Rotate a write bearer token
       description: |
@@ -1784,6 +1812,7 @@ paths:
   /tokens/{id}/extend:
     post:
       operationId: extendToken
+      x-sdk-excluded: "Cookie-only: a personal API token is refused, so no SDK caller can use it."
       x-mcp-excluded: "Extending a token's lifetime is the owner's decision, made in a session: a bearer token must not be able to keep itself alive."
       summary: Extend a write bearer token
       description: |
@@ -1838,6 +1867,7 @@ paths:
   /tokens/{id}/purge:
     delete:
       operationId: purgeToken
+      x-sdk-excluded: "Cookie-only: a personal API token is refused, so no SDK caller can use it."
       x-mcp-excluded: "Owner write tokens are session-only: minting or revoking one with a write token is the escalation the design rules out."
       summary: Permanently delete a dead write bearer token
       description: |
@@ -2023,6 +2053,7 @@ paths:
   /consumer-tokens/{id}/extend:
     post:
       operationId: extendConsumerToken
+      x-sdk-excluded: "Cookie-only: a personal API token is refused, so no SDK caller can use it."
       x-cli-excluded: "Web UI only: extending a consumer token's lifetime is the owner's decision, made in a session; the server command covers write tokens."
       x-mcp-excluded: "Extending a token's lifetime is the owner's decision, made in a session: a bearer token must not be able to keep itself alive."
       summary: Extend a consumer read token

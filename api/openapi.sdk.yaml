@@ -1,0 +1,1951 @@
+# Generated from api/openapi.yaml by "go run ./internal/sdkspec/gen". Do not edit.
+# It is the spec the SDKs are generated from: operations marked
+# x-sdk-excluded, and what only they used, are left out.
+openapi: 3.1.0
+info:
+  title: Hush Hush
+  summary: A standalone secrets object store.
+  description: |
+    A writer needs a write token and the consumers' public keys to seal a
+    value; a consumer needs a read token and its own private key. Every
+    object is sealed (age) to one or more recipients chosen at write time -
+    the service stores and serves ciphertext only, and never computes or
+    returns plaintext.
+
+    Fetching an object's ciphertext needs a credential: a write bearer
+    token, a web-UI session, or a consumer read token scoped to that
+    object's recorded consumers. The confidentiality boundary is still
+    "who holds a matching private key", and every fetch is recorded to the
+    audit log, which is what answers "did anyone access this" during a
+    rotation or incident. Writes (create, update, delete) need a bearer
+    token or a web-UI session.
+
+    A separate web UI adds a second, human-facing way in: a single admin
+    account authenticates with a WebAuthn passkey and gets a browser
+    session, used only by the `/auth/*`, `/credentials/*`, and `/tokens/*`
+    endpoints below - it never substitutes for the bearer token the
+    `objects`/`audit-log` endpoints above require. WebAuthn needs a fixed
+    relying-party ID and origin, so a deployment that enables the web UI
+    sets a new `PUBLIC_URL` environment variable (see the server's own
+    README) - unset, every `/auth/*` endpoint responds with a
+    configuration error rather than guessing a host from request headers.
+  # x-release-please-start-version
+  version: 5.20.0
+  # x-release-please-end-version
+  contact:
+    name: Hush Hush
+    url: https://github.com/alrayyes/hush-hush
+servers:
+  - url: "{scheme}://{host}"
+    x-internal: false
+    description: |
+      No canonical host - this is meant to run anywhere, not just one
+      environment: local, staging or production.
+    variables:
+      scheme:
+        default: https
+        enum: [https, http]
+      host:
+        default: localhost:8080
+        description: The default listen address. Set ADDR to change it.
+security: []
+tags:
+  - name: objects
+    description: Sealed secret objects - create, fetch, update, delete.
+  - name: audit-log
+    description: The record of every read and write against an object.
+  - name: consumers
+    description: |
+      Distinct `used_by` consumer names already recorded across every
+      object - for the web UI's create/edit form to offer instead of
+      free-text recall.
+  - name: auth
+    description: |
+      WebAuthn passkey registration and login for the single admin
+      account, and the browser session that results.
+  - name: tokens
+    description: |
+      HTTP management of write bearer tokens - create, list, revoke -
+      for the web UI's settings page. Session-gated, distinct from the
+      tokens themselves, which still authenticate the `objects` write
+      path above.
+paths:
+  /objects:
+    get:
+      operationId: listObjects
+      summary: List stored objects
+      description: |
+        Returns every stored object's metadata (slug, used_by, tags,
+        description, and who created and last updated it and when) - never
+        the sealed value, and never the internal id as something
+        addressable. Gated by a write token or a session unlike every
+        other read path here: a slug-scoped read only ever discloses what
+        a caller already knows the slug of, but enumerating every object
+        is a capability none of those reads grant on their own. The web UI
+        holds a session, never a bearer token, and uses this for its
+        secrets overview - the two credentials are equally valid here
+        (auth/spec.md's "A session authenticates secret-object access"
+        requirement).
+      tags: [objects]
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - name: slug
+          in: query
+          required: false
+          description: |
+            Restrict to the objects with exactly this slug. A name can hold
+            several variants, and every one of them is returned.
+          schema:
+            $ref: "#/components/schemas/ObjectSlug"
+        - name: used_by
+          in: query
+          required: false
+          description: Restrict to objects whose recorded used_by lineage includes this consumer.
+          schema:
+            type: string
+            maxLength: 128
+        - name: tag
+          in: query
+          required: false
+          description: |
+            Restrict to objects carrying this tag. Repeat the parameter to
+            require several - an object must carry every one. Matched
+            case-insensitively.
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/Tag"
+            maxItems: 10
+          style: form
+          explode: true
+        - $ref: "#/components/parameters/pageLimit"
+        - $ref: "#/components/parameters/pageOffset"
+      responses:
+        "200":
+          description: Matching objects' metadata, sorted by slug.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ObjectMetadata"
+                maxItems: 500
+          headers:
+            X-Total-Count:
+              $ref: "#/components/headers/TotalCount"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+    post:
+      operationId: createObject
+      summary: Create a new sealed object
+      description: |
+        Stores an already-sealed value under a new, caller-chosen slug -
+        the object's own internal id is generated server-side and never
+        returned as something addressable. The service never decrypts the
+        value, and it can't know how many recipients it was sealed to or
+        whether any key is right. It does read the age header: a value
+        that isn't base64 of a well-formed age file, or whose header
+        names no recipient, is a 422 and nothing is stored. A session-
+        authenticated call needs its CSRF token too; a bearer-token-
+        authenticated one doesn't, since there's no session to have one.
+      tags: [objects]
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/caller"
+        - $ref: "#/components/parameters/csrfTokenOptional"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateObjectRequest"
+            example:
+              slug: mattermost_deploy_webhook
+              value: YWdlLWVuY3J5cHRpb24ub3JnL3Yx
+              used_by: [homelab/vps-docker]
+      responses:
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "201":
+          description: The object was created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ObjectMetadata"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "409":
+          description: An object already exists under that name for one of its `used_by` consumers, or the name is taken and `used_by` is empty. A name can hold one object per group of consumers, and a consumer is in at most one of them. The message names the consumer, the secret's name and its id.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                consumer:
+                  summary: A consumer is already in a secret with this name
+                  value:
+                    error: consumer "billing" is already in the secret named "db_password" (id 3f9a2c1e-6b7d-4e58-9a10-2d4c5b6e7f80)
+                noConsumer:
+                  summary: The name is taken and used_by is empty
+                  value:
+                    error: a secret named "db_password" already exists and this one names no consumer
+  /objects/{slug}:
+    get:
+      operationId: getObject
+      summary: Fetch an object's sealed ciphertext
+      description: |
+        Returns the stored ciphertext exactly as sealed, byte for byte -
+        the service never decrypts it. Requires a write bearer token, an
+        admin session, or a consumer read token whose bound consumer
+        appears in this object's `used_by` list - the confidentiality
+        boundary is still "who holds a matching private key," this adds
+        an access-control layer on top of it
+        (openspec/changes/consumer-read-tokens/proposal.md). Every fetch
+        is recorded to the audit log regardless of which credential
+        authenticated it.
+
+        A consumer token presented for an object outside its scope gets
+        the same 404 an unknown slug would, not 403 - so it can't be used
+        to enumerate which other slugs exist.
+      tags: [objects]
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+        - consumerBearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/slug"
+        - $ref: "#/components/parameters/caller"
+        - $ref: "#/components/parameters/objectId"
+        - $ref: "#/components/parameters/objectConsumer"
+      responses:
+        "200":
+          description: The sealed object.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+                maxLength: 1048576
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "409":
+          $ref: "#/components/responses/VariantConflict"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+    put:
+      operationId: updateObject
+      summary: Rotate an object's value
+      description: |
+        Replaces the stored ciphertext for an existing object. The new
+        value is checked the same way a created one is: not base64 of a
+        well-formed age file, or no recipient in its header, is a 422
+        and the stored value is left alone. The
+        object's slug and description metadata are always preserved
+        unchanged; `PATCH` is what edits them. used_by is preserved too, unless the request body
+        includes it - in which case it fully replaces the object's
+        recorded consumers, the same way creating an object sets it. A
+        session-authenticated call needs its CSRF token too; a
+        bearer-token-authenticated one doesn't.
+      tags: [objects]
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/slug"
+        - $ref: "#/components/parameters/caller"
+        - $ref: "#/components/parameters/csrfTokenOptional"
+        - $ref: "#/components/parameters/objectId"
+        - $ref: "#/components/parameters/objectConsumer"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateObjectRequest"
+            example:
+              value: YWdlLWVuY3J5cHRpb24ub3JnL3Yx
+      responses:
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "200":
+          description: The object's value was replaced.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ObjectMetadata"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VariantConflict"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+    patch:
+      operationId: patchObject
+      summary: Edit an object's description, tags or slug
+      description: |
+        Changes metadata without touching the sealed value, so fixing a
+        typo or reorganising names never needs the plaintext again. Send
+        any of `description`, `tags` and `slug`; a field left out stays as
+        it is, and at least one is required. The change is applied whole
+        or not at all, so a refused rename applies none of the request.
+
+        `slug` renames the name: every variant of it moves, each keeps its
+        id, value and `used_by`, and the old slug is a 404 afterwards. A
+        slug that already has objects is a 409, and one that doesn't match
+        the slug pattern is a 400. `description` and `tags` change the one
+        variant `id` names, the same as `PUT`; a name with several
+        variants and no `id` is a 409. The response describes that variant
+        under its (possibly new) slug.
+
+        The call is recorded in the audit log as an update of the object
+        under its new slug; entries written before a rename keep the name
+        they were written under. A session-authenticated call needs its
+        CSRF token too; a bearer-token-authenticated one doesn't.
+      tags: [objects]
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/slug"
+        - $ref: "#/components/parameters/caller"
+        - $ref: "#/components/parameters/csrfTokenOptional"
+        - $ref: "#/components/parameters/objectId"
+        - $ref: "#/components/parameters/objectConsumer"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchObjectRequest"
+            examples:
+              description:
+                summary: Fix a description
+                value:
+                  description: prod deploy webhook, rotated on incident
+              rename:
+                summary: Rename
+                value:
+                  slug: deploy_webhook
+      responses:
+        "200":
+          description: The metadata was updated; the object as it is now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ObjectMetadata"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VariantConflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+    delete:
+      operationId: deleteObject
+      summary: Remove an object
+      description: |
+        Permanently removes an object. A subsequent fetch by this slug
+        returns 404. A session-authenticated call needs its CSRF token
+        too; a bearer-token-authenticated one doesn't.
+      tags: [objects]
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/slug"
+        - $ref: "#/components/parameters/caller"
+        - $ref: "#/components/parameters/csrfTokenOptional"
+        - $ref: "#/components/parameters/objectId"
+        - $ref: "#/components/parameters/objectConsumer"
+      responses:
+        "204":
+          description: The object was removed.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "409":
+          $ref: "#/components/responses/VariantConflict"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /objects/{slug}/used-by:
+    get:
+      operationId: getObjectUsedBy
+      summary: Query what depends on an object
+      description: |
+        Returns the recorded list of consumers (repos or hosts) for an
+        object - the "what depends on this" mapping, kept queryable rather
+        than left as an implied convention.
+
+        Takes the same credentials as fetching the object. A consumer token
+        outside the object's `used_by` gets the 404 an unknown slug would.
+      tags: [objects]
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+        - consumerBearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/slug"
+        - $ref: "#/components/parameters/objectId"
+        - $ref: "#/components/parameters/objectConsumer"
+      responses:
+        "200":
+          description: The object's recorded consumers.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsedBy"
+              example:
+                used_by: [homelab/vps-docker]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VariantConflict"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /consumers:
+    get:
+      operationId: listConsumers
+      summary: List every distinct recorded consumer
+      description: |
+        Returns every distinct consumer name currently present in any
+        object's `used_by` list - gated the same way `GET /objects` is (a
+        write token or a session), since listing needs no id the caller
+        already holds.
+
+        Called with none of `q`, `page`, or `page_size`, it returns the
+        original plain, unpaginated array of names, sorted, with no
+        duplicates - `consumer-combobox`'s (alrayyes/hush-hush#251) own
+        call site depends on this shape staying unchanged. Given any of
+        the three, it instead returns a `ConsumersPage`: one page of
+        consumers whose name contains `q` (case-insensitive) when given,
+        each with a count of the secret objects that reference it and its
+        registered age public key when one has been set (absent
+        otherwise), plus the total matching count so a caller can render
+        page-number navigation.
+      tags: [consumers]
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Restrict to consumers whose name contains this substring, case-insensitive.
+          schema:
+            type: string
+            maxLength: 128
+        - name: page
+          in: query
+          required: false
+          description: 1-based page number. Given alone or with the other two, triggers the paginated response shape.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 2147483647
+        - name: page_size
+          in: query
+          required: false
+          description: Maximum consumers per page. Defaults to 20, capped at 100.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: |
+            Every distinct consumer name (no parameters given), or one
+            page of consumers matching the filter, each with its secret
+            count and registered public key (if any), plus the total
+            matching count (any parameter given).
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: array
+                    items:
+                      type: string
+                      maxLength: 128
+                  - $ref: "#/components/schemas/ConsumersPage"
+              examples:
+                unpaginated:
+                  summary: No parameters given
+                  value: [homelab/mattermost, homelab/vps-docker]
+                paginated:
+                  summary: page given
+                  value:
+                    consumers:
+                      - name: homelab/mattermost
+                        secret_count: 2
+                      - name: homelab/vps-docker
+                        secret_count: 1
+                        public_key: age1xl8amwv0vaxfk3gkrsgfv8l9nwkfuyqf448jwauhkn4vsw9jfqzq5290c0
+                    total: 2
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+    post:
+      operationId: addConsumer
+      summary: Add a consumer with no secret referencing it yet
+      description: |
+        Adds `name` to the directory (`alrayyes/hush-hush#324`) without
+        requiring any object's `used_by` list to reference it first -
+        unlike every other consumer here, which only ever exist because
+        some object's `used_by` recorded them. The new entry appears in
+        `GET /consumers` with a `secret_count` of 0 until something
+        actually uses it. A session-authenticated call needs its CSRF
+        token too; a bearer-token-authenticated one doesn't.
+      tags: [consumers]
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/csrfTokenOptional"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddConsumerRequest"
+            example:
+              name: homelab/new-device
+      responses:
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "201":
+          description: The consumer was added.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsumerEntry"
+              example:
+                name: homelab/new-device
+                secret_count: 0
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/ConsumerAlreadyExists"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /consumers/{name}:
+    patch:
+      operationId: updateConsumer
+      summary: Rename a consumer and/or register its public key
+      description: |
+        Consumers aren't a stored resource of their own (`alrayyes/hush-hush#282`,
+        following ADR 0002's deferred consumer-identity decision) - a
+        `name` in the request body replaces `name` in every stored
+        object's `used_by` list that currently records it, the same as
+        before this endpoint also took `public_key`. An object already
+        recording the target name keeps a single entry, not a duplicate.
+        If the target name already has its own recorded objects, they
+        merge under it: the response's `secret_count` reflects every
+        object now recording the new name, old and already-there
+        combined. Renaming an unknown name is rejected with a 404.
+
+        A `public_key` in the request body registers or replaces that age
+        public key on the (possibly just-renamed) consumer, upserting a
+        directory entry for it even if it had none before - unlike a bare
+        rename, this never 404s on an unrecognized name. It must be a valid
+        age recipient, X25519 (`age1...`) or post-quantum hybrid
+        (`age1pq1...`); anything else, a private key included, is a 400 and nothing in the request is applied. Sending both
+        fields in the same call renames first, then sets the key on the
+        resulting name, in one step: if the key can't be written, the rename
+        isn't applied either.
+
+        A rename also moves the consumer's read tokens to the new name, so
+        they keep reading the same secrets; when it merges into an existing
+        consumer, tokens of both names read as the merged name.
+
+        A session-authenticated call needs its CSRF token too; a
+        bearer-token-authenticated one doesn't.
+      tags: [consumers]
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/consumerName"
+        - $ref: "#/components/parameters/csrfTokenOptional"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateConsumerRequest"
+            examples:
+              rename:
+                summary: Rename only
+                value:
+                  name: homelab/vps-docker-2
+              registerPublicKey:
+                summary: Register a public key only
+                value:
+                  public_key: age1xl8amwv0vaxfk3gkrsgfv8l9nwkfuyqf448jwauhkn4vsw9jfqzq5290c0
+      responses:
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "200":
+          description: The consumer was updated; the resulting entry under its (possibly new) name.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsumerEntry"
+              example:
+                name: homelab/vps-docker-2
+                secret_count: 3
+                public_key: age1xl8amwv0vaxfk3gkrsgfv8l9nwkfuyqf448jwauhkn4vsw9jfqzq5290c0
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/UnknownConsumer"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "409":
+          $ref: "#/components/responses/VariantConflict"
+    delete:
+      operationId: deleteConsumer
+      summary: Remove a consumer from every object that references it
+      description: |
+        Strips `name` from the `used_by` list of every stored object that
+        currently records it - the objects themselves aren't touched
+        otherwise, and none are deleted even if this empties their
+        `used_by` list. A subsequent `GET /consumers` no longer lists this
+        name. The consumer's read tokens are revoked in the same step, so a
+        token never outlives the consumer it was minted for and can't read
+        again if a consumer of that name is added later. A
+        session-authenticated call needs its CSRF token too; a
+        bearer-token-authenticated one doesn't.
+      tags: [consumers]
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/consumerName"
+        - $ref: "#/components/parameters/csrfTokenOptional"
+      responses:
+        "204":
+          description: The consumer was removed from every object that referenced it.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/UnknownConsumer"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /audit-log:
+    get:
+      operationId: queryAuditLog
+      summary: Query the audit log
+      description: |
+        Every create, read, update, and delete call is recorded here -
+        this is what answers "did anyone fetch this ciphertext" during a
+        rotation or incident. Filters combine with AND when more than one is
+        given.
+
+        It names who fetched what, so it takes a write token or a session
+        (docs/adr/0040-the-audit-log-takes-a-credential.md). A consumer read
+        token is refused.
+      tags: [audit-log]
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - name: object_id
+          in: query
+          required: false
+          description: Restrict to entries for this object id.
+          schema:
+            $ref: "#/components/schemas/ObjectSlug"
+        - name: caller
+          in: query
+          required: false
+          description: Restrict to entries recorded with this caller identity.
+          schema:
+            type: string
+            maxLength: 128
+        - name: actor
+          in: query
+          required: false
+          description: |
+            Restrict to entries authenticated by this verified actor - a
+            token id, or the admin account's own actor_id. Unlike caller,
+            this is never self-reported. The literal value `none` is a
+            sentinel matching an unauthenticated read (no real actor_id
+            ever takes that value) - `GET /audit-log/filter-options`
+            returns it as one of the actor filter's own selectable
+            values, alongside every real actor.
+          schema:
+            type: string
+            maxLength: 128
+        - name: action
+          in: query
+          required: false
+          description: |
+            Keep only entries with one of these actions. Repeat the parameter
+            to allow several (`action=create&action=delete`). An unknown
+            action is a 400.
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/AuditAction"
+            maxItems: 20
+        - name: not_action
+          in: query
+          required: false
+          description: |
+            Drop entries with any of these actions. Repeat the parameter to
+            drop several. `not_action=read` is "everything except reads",
+            and it also covers any action added later, which listing the
+            others in `action` would not. With both given, an entry must
+            match `action` and not match `not_action`, so naming one action in
+            both gives an empty result, not an error. An unknown action is a
+            400.
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/AuditAction"
+            maxItems: 20
+        - name: from
+          in: query
+          required: false
+          description: Restrict to entries at or after this time.
+          schema:
+            type: string
+            format: date-time
+            maxLength: 64
+        - name: to
+          in: query
+          required: false
+          description: Restrict to entries at or before this time.
+          schema:
+            type: string
+            format: date-time
+            maxLength: 64
+        - name: after
+          in: query
+          required: false
+          description: |
+            Cursor: restrict to entries recorded after this entry's own
+            id. Combine with limit to page forward through a large log -
+            id-based rather than offset-based, so a concurrent write
+            during paging can't shift or double-count a row
+            (design.md's "Audit log UI" decision).
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+            maximum: 9223372036854775807
+        - name: before
+          in: query
+          required: false
+          description: |
+            Cursor: restrict to entries recorded before this entry's own
+            id. The counterpart of `after` for `order=desc` - pass the
+            last id of the page you have to get the next, older one.
+            Combine with `after` to bound an id window. Id-based for the
+            same reason as `after`.
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+            maximum: 9223372036854775807
+        - name: sort
+          in: query
+          required: false
+          description: |
+            Sort the whole log by this column rather than by entry id.
+            `actor` sorts by the label the entry's verified actor is shown
+            as: `admin`, `consumer-token:<id>`, `none` or `token:<id>`.
+            Entries that tie on the column follow id order, in the
+            direction `order` gives. Page with `cursor`: `after` and
+            `before` only bound an id window.
+          schema:
+            type: string
+            enum: [object_id, action, actor]
+        - name: order
+          in: query
+          required: false
+          description: |
+            Sort direction, of `sort` when given and of entry id otherwise.
+            `asc` (the default) is lowest or oldest first; `desc` is the
+            reverse, so combined with limit and no `sort` it returns the
+            newest entries - `?object_id=x&order=desc&limit=3` is an
+            object's three latest events.
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: asc
+        - name: cursor
+          in: query
+          required: false
+          description: |
+            The id of the last entry of the page you have: return the
+            entries that follow it in the order `sort` and `order` give.
+            Works with or without `sort`. Keep the other parameters the
+            same between pages. With `sort`, an id that names no entry is
+            a 400.
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+            maximum: 9223372036854775807
+        - name: limit
+          in: query
+          required: false
+          description: Maximum entries to return. Defaults to 50, capped at 500.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 500
+            default: 50
+      responses:
+        "200":
+          description: Matching audit log entries, one page - by entry id, oldest first, unless `sort` or `order` say otherwise.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditLogEntry"
+                maxItems: 500
+          headers:
+            X-Total-Count:
+              description: How many entries match the filters in all. `limit` and the paging cursors `cursor`, `after` and `before` don't narrow it.
+              schema:
+                type: integer
+                format: int32
+                minimum: 0
+                maximum: 2147483647
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /audit-log/filter-options:
+    get:
+      operationId: queryAuditLogFilterOptions
+      summary: List the values GET /audit-log's own filters can select from
+      description: |
+        Returns every distinct object id, actor, and caller currently
+        recorded in the audit log - computed from the audit log itself,
+        not from `GET /objects`'s currently-existing objects, since an
+        audit entry outlives the object it's about by design. Backs the
+        web UI's object-id and actor/caller filter select boxes with
+        values that actually appear in the log, rather than a free-text
+        guess. Takes the same credential as `GET /audit-log`.
+      tags: [audit-log]
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      responses:
+        "200":
+          description: The distinct object ids, actors, and callers recorded in the audit log.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditLogFilterOptions"
+              example:
+                object_ids: [mattermost_deploy_webhook]
+                actors:
+                  - value: admin
+                    label: admin
+                  - value: a1b2c3d4e5f6a7b8
+                    label: "token:a1b2c3d4e5f6a7b8"
+                  - value: none
+                    label: none
+                callers: [homelab/vps-docker]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /auth/identity:
+    get:
+      operationId: getOwnerIdentity
+      x-cli-excluded: "Web-only: it needs the owner's browser session, so there is no server command."
+      summary: Report the calling session's escrowed identity public key
+      description: |
+        The web UI's create/edit dialog reads this to offer the owner's
+        own public key as an additional sealing recipient when the
+        owner-recipient opt-in checkbox is checked
+        (specs/secret-objects/spec.md's "Opt-in owner-recipient inclusion
+        at create time" requirement). An SDK client reads it too, with a
+        write bearer token and no session, to honour `keep_readable_copy`
+        on a create or update: the key is the same whichever credential
+        asks, since there is one user to read it from. Credentialed,
+        unlike `GET /auth/status`: an age public key isn't secret on its
+        own, but every other endpoint that exposes stored data
+        (`GET /consumers` included) stays behind a session or bearer
+        token, and this keeps that same posture rather than carving out
+        an exception.
+      tags: [auth]
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      responses:
+        "200":
+          description: |
+            The owner's escrowed identity public key, empty if the user
+            hasn't completed a first registration yet.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerIdentity"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /consumer-tokens:
+    post:
+      operationId: createConsumerToken
+      x-cli-excluded: "Consumer tokens are managed from the web UI and MCP; the server command covers write tokens."
+      summary: Create a consumer read token
+      description: |
+        Issues a new read token scoped to one consumer name. The raw
+        token value is returned here only - it is never recoverable
+        again once this response is read. A write bearer token may mint
+        one too, not only an admin session - a narrowing delegation,
+        since the resulting token can only ever read as far as its one
+        bound consumer, never as far as the write token that issued it
+        (alrayyes/hush-hush#467). A session-authenticated call needs its
+        CSRF token too; a bearer-token-authenticated one doesn't, since
+        there's no session to have one.
+      tags: [tokens]
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/csrfTokenOptional"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateConsumerTokenRequest"
+            example:
+              consumer: homelab/vps-docker
+              description: deploy read token
+              ttl_seconds: 7776000
+      responses:
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "201":
+          description: The consumer token was created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsumerTokenWithValue"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    get:
+      operationId: listConsumerTokens
+      x-cli-excluded: "Consumer tokens are managed from the web UI and MCP; the server command covers write tokens."
+      summary: List consumer read tokens
+      description: |
+        Returns every issued consumer token's metadata - never a raw
+        value, which by design no longer exists anywhere to return once a
+        token is created.
+      tags: [tokens]
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Every issued consumer token's metadata.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ConsumerTokenMetadata"
+                maxItems: 500
+          headers:
+            X-Total-Count:
+              $ref: "#/components/headers/TotalCount"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+      parameters:
+        - $ref: "#/components/parameters/pageLimit"
+        - $ref: "#/components/parameters/pageOffset"
+  /consumer-tokens/{id}:
+    delete:
+      operationId: revokeConsumerToken
+      x-cli-excluded: "Consumer tokens are managed from the web UI and MCP; the server command covers write tokens."
+      summary: Revoke a consumer read token
+      description: |
+        Invalidates the consumer token issued under id. Revoking an id
+        that's already expired or doesn't exist isn't an error - both
+        leave every other token's state unaffected either way. A write
+        bearer token may revoke one too, the same as it may create one
+        (alrayyes/hush-hush#467).
+      tags: [tokens]
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/consumerTokenId"
+        - $ref: "#/components/parameters/csrfTokenOptional"
+      responses:
+        "204":
+          description: The consumer token was revoked, or already wasn't valid.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /consumer-tokens/{id}/rotate:
+    post:
+      operationId: rotateConsumerToken
+      x-cli-excluded: "Consumer tokens are managed from the web UI and MCP; the server command covers write tokens."
+      summary: Rotate a consumer read token
+      description: |
+        Replaces the secret and expiry of the consumer token issued under
+        id, keeping its id, consumer, and description unchanged. The old
+        secret stops authenticating immediately. The new raw token value
+        is returned here only, the same as `createConsumerToken`.
+
+        Unlike `revokeConsumerToken`, an id that's unknown, already
+        revoked, or already expired is an error: a rotate response
+        promises the caller a working new secret, and there's no valid
+        token to hand one to. A write bearer token may rotate one too,
+        the same as it may create one (alrayyes/hush-hush#467).
+      tags: [tokens]
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/consumerTokenId"
+        - $ref: "#/components/parameters/csrfTokenOptional"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RotateConsumerTokenRequest"
+            example:
+              ttl_seconds: 7776000
+      responses:
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "200":
+          description: The consumer token was rotated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsumerTokenWithValue"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /consumer-tokens/{id}/purge:
+    delete:
+      operationId: purgeConsumerToken
+      x-cli-excluded: "Consumer tokens are managed from the web UI and MCP; the server command covers write tokens."
+      summary: Permanently delete a dead consumer read token
+      description: |
+        Permanently removes the consumer token issued under id, once it's
+        already revoked or past its expiry - `revokeConsumerToken`'s
+        soft-delete stays the only way to invalidate a still-active token.
+        Unlike `revokeConsumerToken`, an audit-log entry attributed to a
+        purged token's id no longer resolves to a description or owner
+        afterward - the accepted tradeoff for actually removing it. A
+        write bearer token may purge one too, the same as it may create
+        one (alrayyes/hush-hush#467).
+      tags: [tokens]
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/consumerTokenId"
+        - $ref: "#/components/parameters/csrfTokenOptional"
+      responses:
+        "204":
+          description: The consumer token was purged.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/TokenStillActive"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: |
+        A write token, checked on every create, update, and delete call.
+        Each token carries its own description and expiry, issued and
+        revoked through the server's own `token` CLI command (direct
+        store access, not an HTTP endpoint - issuing a *write* token over
+        HTTP would need its own write token to call it with). Any number
+        of tokens may be valid at once; revoking or expiring one never
+        affects the others.
+
+        Also accepted, as an alternative to `cookieAuth`, on every
+        `/consumer-tokens` operation: a write token already reads or
+        writes any object, so authorizing it to mint or manage a
+        consumer token - itself scoped to reading a single consumer's
+        objects - is a narrowing delegation, not the bootstrap problem
+        minting a *write* token over HTTP would be
+        (alrayyes/hush-hush#467).
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: session
+      description: |
+        A browser session, issued by a successful `/auth/login/finish` or
+        `/auth/register/finish` call. Used by the `/auth/*` (post-login),
+        `/credentials/*`, and `/tokens/*` endpoints, and as an alternative
+        to `bearerAuth` on `/objects/*` - an admin session reads or
+        writes any object, the same access a write bearer token has.
+    consumerBearerAuth:
+      type: http
+      scheme: bearer
+      description: |
+        A consumer read token, scoped to exactly one consumer name at
+        creation. Authorizes `getObject` and `getObjectUsedBy` only for an object whose
+        `used_by` list includes that token's bound consumer - unlike
+        `bearerAuth`, which reads any object. Issued and managed through
+        `/consumer-tokens`, never authorizes any other endpoint.
+  parameters:
+    slug:
+      name: slug
+      in: path
+      required: true
+      description: |
+        The object's slug - the caller-facing identifier a writer chose at
+        create time, the last path segment, and so has to survive being in
+        a URL. The object's internal id is never part of any path
+        (specs/secret-objects/spec.md's "Internal id decoupled from
+        user-facing slug" requirement).
+      schema:
+        $ref: "#/components/schemas/ObjectSlug"
+    caller:
+      name: X-Caller
+      in: header
+      required: false
+      description: |
+        The caller's own identity - a repo or host name, whatever the
+        caller wants attributed to it in the audit log. Not authenticated
+        or verified: a courtesy label a caller presents about itself, not
+        an identity check the service performs. Absent means the
+        resulting audit log entry's caller field is empty.
+      schema:
+        type: string
+        maxLength: 128
+    consumerName:
+      name: name
+      in: path
+      required: true
+      description: |
+        The consumer's recorded name, taken verbatim from the rest of the
+        path - unlike `id`, this isn't restricted to a URL-safe pattern,
+        since a consumer name is free text that routinely contains `/`
+        (`homelab/vps-docker`). Send it unencoded; the server matches
+        everything after `/consumers/` as this value rather than treating
+        `/` as a path separator, so there's no `%2F`-escaping for a client
+        to get right or wrong.
+      schema:
+        type: string
+        maxLength: 128
+    consumerTokenId:
+      name: id
+      in: path
+      required: true
+      description: The consumer token's id.
+      schema:
+        $ref: "#/components/schemas/ConsumerTokenId"
+    csrfTokenOptional:
+      name: X-CSRF-Token
+      in: header
+      required: false
+      description: |
+        The current session's own CSRF token - required when the request
+        is authenticated by a session, not present or checked when it's
+        authenticated by a bearer token instead (which has no session, and
+        so no CSRF token to send). See `csrfToken` for the always-required
+        form used where session auth is the only option.
+      schema:
+        type: string
+        maxLength: 128
+    objectId:
+      name: id
+      in: query
+      required: false
+      description: The UUID of one variant, when the name has several. Without it a name with one variant is addressed as always, and a name with several is a 409. It has to belong to that name, or the answer is 404.
+      schema:
+        type: string
+        format: uuid
+        maxLength: 36
+    objectConsumer:
+      name: consumer
+      in: query
+      required: false
+      description: The name of a consumer, to pick the one variant whose consumers include it, when the name has several. Use it instead of `id` when you know who reads the value and not its UUID. Sending both is a 400. A consumer that is in none of the name's variants is a 404. A consumer token's own consumer always wins over this.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+    pageLimit:
+      name: limit
+      in: query
+      required: false
+      description: "How many rows to return, at most. A list is one page: 50 rows when `limit` is left out. `X-Total-Count` says how many there are in all, so read the rest by asking for the next `offset`."
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 500
+        default: 50
+    pageOffset:
+      name: offset
+      in: query
+      required: false
+      description: How many rows to skip. Add the number of rows you got to read the next page.
+      schema:
+        type: integer
+        format: int32
+        minimum: 0
+        maximum: 2147483647
+  responses:
+    BadRequest:
+      description: The request could not be parsed as documented.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: from must be RFC 3339
+    PayloadTooLarge:
+      description: |
+        The request body is larger than the server reads, or a sealed
+        `value` is over its 1 MiB limit. The server stops reading at the
+        limit.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: value is larger than the 1048576 byte limit
+    UnprocessableEntity:
+      description: |
+        The request parsed, but a value in it is outside what the API
+        allows. The message names the limit or the problem.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: ttl_seconds must be at most 31536000 (365 days)
+    Unauthorized:
+      description: The request is missing a valid bearer token.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: missing or invalid bearer token
+    NotFound:
+      description: No object is stored under that slug.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: unknown object
+    UnknownConsumer:
+      description: No stored object's used_by list currently records this consumer.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: unknown consumer
+    ConsumerAlreadyExists:
+      description: |
+        This name already appears in the directory, whether added
+        directly or recorded by an object's used_by list.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: consumer already exists
+    TokenStillActive:
+      description: |
+        This token is neither revoked nor expired - purge is only allowed
+        once a token is already dead; revoke it first, or wait for it to
+        expire.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: token must be revoked or expired before it can be purged
+    VariantConflict:
+      description: The name has several variants and no `id` was given to say which, or the change would put a consumer in two variants of one name. A consumer is in at most one variant of a name.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            ambiguous:
+              summary: A name with several variants and no id
+              value:
+                error: name has several variants; pass id to say which
+            consumer:
+              summary: A consumer is already in another secret with this name (PUT /objects/{slug} and PATCH /consumers/{name} only)
+              value:
+                error: consumer "billing" is already in the secret named "db_password" (id 3f9a2c1e-6b7d-4e58-9a10-2d4c5b6e7f80)
+  schemas:
+    ObjectSlug:
+      type: string
+      maxLength: 128
+      pattern: "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+      examples: [mattermost_deploy_webhook]
+      description: |
+        A caller-chosen, unique identifier for an object - what every
+        documented request path (URL, CLI, API) addresses it by. Letters of
+        either case, digits, `_` and `-`, starting with a letter or digit;
+        names are case-sensitive, so `Api_Token` and `api_token` are two
+        secrets. Create and rename follow the same rule. The
+        object's internal id is a separate, opaque value never exposed to
+        or accepted from a caller (specs/secret-objects/spec.md's
+        "Internal id decoupled from user-facing slug" requirement).
+    CreateObjectRequest:
+      type: object
+      required: [slug, value]
+      properties:
+        slug:
+          $ref: "#/components/schemas/ObjectSlug"
+        value:
+          type: string
+          format: byte
+          maxLength: 1398104
+          description: |
+            The sealed (encrypted) value, base64-encoded. It has to be a
+            well-formed age file naming at least one recipient; the
+            service reads only its header, never the payload. At most 1 MiB
+            once decoded.
+        used_by:
+          $ref: "#/components/schemas/UsedByList"
+        tags:
+          $ref: "#/components/schemas/Tags"
+        description:
+          $ref: "#/components/schemas/ObjectDescription"
+        keep_readable_copy:
+          $ref: "#/components/schemas/KeepReadableCopy"
+    UpdateObjectRequest:
+      type: object
+      required: [value]
+      properties:
+        value:
+          type: string
+          format: byte
+          maxLength: 1398104
+          description: |
+            The new sealed (encrypted) value, base64-encoded. It has to be
+            a well-formed age file naming at least one recipient; the
+            service reads only its header, never the payload. At most 1 MiB
+            once decoded.
+        used_by:
+          allOf:
+            - $ref: "#/components/schemas/UsedByList"
+          description: |
+            Replaces the object's recorded used_by list, the same way
+            CreateObjectRequest's used_by sets it initially - omit this
+            field entirely to leave the existing list untouched. An
+            empty array clears it.
+        tags:
+          allOf:
+            - $ref: "#/components/schemas/Tags"
+          description: |
+            Replaces the object's tags - omit this field entirely to leave
+            them untouched. An empty array clears them.
+        keep_readable_copy:
+          $ref: "#/components/schemas/KeepReadableCopy"
+    PatchObjectRequest:
+      type: object
+      minProperties: 1
+      description: |
+        At least one of `description`, `slug` or `tags` is required; a field
+        left out leaves that aspect of the object unchanged.
+      properties:
+        description:
+          type: string
+          maxLength: 1000
+          description: |
+            Replaces the description. An empty string clears it.
+        slug:
+          type: string
+          maxLength: 128
+          pattern: "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+          examples: [deploy_webhook]
+          description: |
+            Renames the object, in the same shape as `ObjectSlug`. Every
+            variant of the name moves to the new slug. It must not already
+            have objects.
+        tags:
+          allOf:
+            - $ref: "#/components/schemas/Tags"
+          description: |
+            Replaces the object's tags. An empty array clears them.
+    KeepReadableCopy:
+      type: boolean
+      default: false
+      description: |
+        Requests that the owner's own escrowed identity public key be
+        included as an additional decrypt recipient, alongside whatever
+        consumer recipients the client already resolved
+        (specs/secret-objects/spec.md's "Opt-in owner-recipient inclusion
+        at create time" requirement). Omitting this field (the default)
+        means the owner is not added as a recipient - this service never
+        makes ownership imply decrypt access on its own.
+
+        This is a client-side sealing instruction, not something this
+        service enforces or verifies: it never decrypts, and never adds a
+        recipient to `value` itself - the caller has to add the owner's
+        public key (`GET /auth/identity`) to its own recipient list before
+        sealing. A create or update response echoes back exactly what that
+        same request asked for; it isn't persisted, so a later fetch never
+        carries this field.
+    ObjectMetadata:
+      type: object
+      required:
+        - id
+        - slug
+        - tags
+      properties:
+        id:
+          type: string
+          format: uuid
+          maxLength: 36
+          description: The object's UUID. Several objects can share a name (each is a variant, with its own value and consumers), so this is what tells them apart and what `id` selects.
+          examples:
+            - 0b9f6c1e-3c7a-4a52-9d57-4f2a1c8e5b10
+        slug:
+          $ref: "#/components/schemas/ObjectSlug"
+        used_by:
+          $ref: "#/components/schemas/UsedByList"
+        tags:
+          $ref: "#/components/schemas/Tags"
+        description:
+          $ref: "#/components/schemas/ObjectDescription"
+        keep_readable_copy:
+          $ref: "#/components/schemas/KeepReadableCopy"
+        created_at:
+          type: string
+          format: date-time
+          description: |
+            When the object was created. Returned by `GET /objects`; left
+            out of a create or update response.
+          maxLength: 64
+        updated_at:
+          type: string
+          format: date-time
+          description: |
+            When the object's value was last replaced - equal to
+            `created_at` for an object never updated. Returned by
+            `GET /objects`; left out of a create or update response.
+          maxLength: 64
+        created_by:
+          allOf:
+            - $ref: "#/components/schemas/Actor"
+          description: |
+            Who created the object, from the audit log's create entry. Left
+            out when the audit log has none, as for an object that predates
+            auditing.
+        updated_by:
+          allOf:
+            - $ref: "#/components/schemas/Actor"
+          description: |
+            Who last updated the object, from the audit log. The creator
+            for an object never updated. Left out when the audit log has
+            no entry at all.
+    Actor:
+      type: object
+      required: [type, id]
+      description: |
+        Who performed an audited write. `type` is `session` (the admin
+        account, `id` is its actor id), `token` (a write token, `id` is its
+        token id) or `consumer_token` (a consumer token, `id` is its id) -
+        the same values `GET /audit-log` reports.
+      properties:
+        type:
+          type: string
+          examples: [session]
+          maxLength: 16
+        id:
+          type: string
+          examples: [a1b2c3d4e5f6a7b8]
+          maxLength: 128
+    Tag:
+      type: string
+      maxLength: 32
+      pattern: "^[a-z0-9._/-]{1,32}$"
+      examples: [prod]
+    Tags:
+      type: array
+      maxItems: 10
+      description: |
+        Labels for grouping and filtering objects (`GET /objects?tag=`).
+        Free-form, 1 to 32 characters from `a-z 0-9 . _ / -`, at most 10
+        per object. Uppercase is converted to lowercase and duplicates are dropped.
+        Metadata only - never part of the sealed value. A response always
+        carries the array, empty when the object has none.
+      items:
+        $ref: "#/components/schemas/Tag"
+      examples:
+        - [prod, homelab]
+    ObjectDescription:
+      type: string
+      maxLength: 1000
+      description: |
+        A free-text label set at creation, for a reader who only knows the
+        slug. Fixed at creation - there is no way to change it later.
+      examples: ["prod deploy webhook for homelab/vps-docker"]
+    UsedByList:
+      type: array
+      maxItems: 100
+      description: |
+        The consumers (repos or hosts) recorded as depending on this
+        object. Set at creation, and replaceable later via
+        UpdateObjectRequest's own used_by field - a plain value update
+        that omits it leaves the list as it was.
+        A consumer named more than once is recorded once.
+      items:
+        type: string
+        maxLength: 128
+      examples:
+        - [homelab/vps-docker]
+    UsedBy:
+      type: object
+      required: [used_by]
+      properties:
+        used_by:
+          $ref: "#/components/schemas/UsedByList"
+    ConsumerEntry:
+      type: object
+      required: [name, secret_count]
+      properties:
+        name:
+          type: string
+          description: A distinct consumer name recorded in some object's used_by list.
+          maxLength: 128
+        secret_count:
+          type: integer
+          format: int32
+          description: How many stored secret objects' used_by list includes this consumer.
+          minimum: 0
+          maximum: 2147483647
+        public_key:
+          type: string
+          description: |
+            The consumer's registered age public key, safe to store and
+            return server-side since it's public - a private key is never
+            sent to or stored by this API. Absent entirely when no key has
+            been registered for this consumer, rather than present as an
+            error or `null`.
+          maxLength: 2048
+      example:
+        name: homelab/vps-docker
+        secret_count: 1
+    ConsumersPage:
+      type: object
+      required: [consumers, total]
+      properties:
+        consumers:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConsumerEntry"
+          maxItems: 100
+        total:
+          type: integer
+          format: int32
+          description: |
+            The total number of consumers matching the request's filter,
+            across every page - not just this page's own count - so a
+            caller can render page-number navigation.
+          minimum: 0
+          maximum: 2147483647
+    AddConsumerRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          maxLength: 128
+          description: The consumer's name. Rejected if it already appears in the directory.
+          examples: [homelab/new-device]
+    UpdateConsumerRequest:
+      type: object
+      minProperties: 1
+      description: |
+        At least one of `name` or `public_key` is required (enforced by
+        `minProperties` above); a field left out leaves that aspect of the
+        consumer unchanged. There is no way to clear a registered public
+        key through this request, only to set or replace one.
+      properties:
+        name:
+          type: string
+          maxLength: 128
+          description: |
+            The consumer's new name. If it already matches another
+            recorded consumer, the two merge - every object recording
+            either ends up recording just the new name, no duplicates. A
+            registered public key survives the merge: the target name's
+            own key wins if it already had one, otherwise the renamed
+            consumer's key carries over.
+          examples: [homelab/vps-docker-2]
+        public_key:
+          type: string
+          maxLength: 2048
+          description: |
+            Registers or replaces the consumer's age public key, safe to
+            store server-side since it's public. Either an X25519
+            recipient (`age1...`) or a post-quantum hybrid one
+            (`age1pq1...`, about 1,960 characters). age seals one file to
+            one kind only, so every consumer a secret is shared with, and
+            the owner's escrowed key if the writer keeps a readable copy,
+            has to be the same kind before that secret can be sealed. A
+            consumer's private key SHALL NOT be sent here or anywhere
+            else in this API - this field only ever accepts a public key. Registering a key
+            doesn't require the consumer to already be recorded anywhere;
+            a name never referenced by any object's `used_by` list yet is
+            accepted the same as an existing one.
+          examples: [age1xl8amwv0vaxfk3gkrsgfv8l9nwkfuyqf448jwauhkn4vsw9jfqzq5290c0]
+    AuditAction:
+      type: string
+      enum:
+        - create
+        - read
+        - update
+        - delete
+        - token_create
+        - token_rotate
+        - token_extend
+        - token_revoke
+        - token_purge
+        - recovery_used
+        - recovery_phrase_replaced
+      description: |
+        What happened. `create`, `read`, `update` and `delete` are about a
+        secret object. The `token_` actions are about a token, and then
+        `object_id` is the token's id and never its secret. The `recovery_`
+        actions are about the owner's recovery phrase, and then `object_id`
+        is the owner's user id.
+    AuditLogEntry:
+      type: object
+      required: [id, object_id, action, timestamp, ip]
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: |
+            This entry's own id - stable and strictly increasing, so it
+            doubles as the cursor for the `after` query parameter.
+          minimum: 1
+          maximum: 9223372036854775807
+        object_id:
+          $ref: "#/components/schemas/ObjectSlug"
+        variant_id:
+          type: string
+          format: uuid
+          maxLength: 36
+          description: The UUID of the object the entry is about. `object_id` is only its name, which several variants can share. Left out of an entry written before this was recorded.
+          examples:
+            - 0b9f6c1e-3c7a-4a52-9d57-4f2a1c8e5b10
+        action:
+          $ref: "#/components/schemas/AuditAction"
+        timestamp:
+          type: string
+          format: date-time
+          maxLength: 64
+        caller:
+          type: string
+          description: The caller's presented identity, if any.
+          maxLength: 128
+        ip:
+          type: string
+          description: |
+            The request's source IP. Unlike caller, this is never
+            self-reported - it's the one piece of the request nobody gets
+            to lie about via a header. It is the immediate TCP peer's
+            address, so behind a reverse proxy or load balancer it is the
+            proxy's: X-Forwarded-For (or similar) isn't read.
+          maxLength: 45
+        actor_type:
+          type: string
+          enum: [token, session, consumer_token, cli]
+          description: |
+            The kind of verified credential that authenticated this call -
+            absent for an unauthenticated read. Unlike caller, this is
+            never self-reported. `cli` is a `hush-hush token` command run on
+            the server's own host, which no credential names.
+        actor_id:
+          type: string
+          description: |
+            The specific token id or admin account this call was
+            authenticated as - absent for an unauthenticated read.
+          maxLength: 128
+    AuditActorOption:
+      type: object
+      required: [value, label]
+      properties:
+        value:
+          type: string
+          description: What to send back as the `actor` query parameter to select this actor.
+          maxLength: 128
+        label:
+          type: string
+          description: |
+            What to show the user - "admin", "token:<id>" for a write token,
+            "consumer-token:<id>" for a consumer token, or "none" for an
+            unauthenticated read.
+          maxLength: 256
+      example:
+        value: a1b2c3d4e5f6a7b8
+        label: "token:a1b2c3d4e5f6a7b8"
+    AuditLogFilterOptions:
+      type: object
+      required: [object_ids, actors, callers]
+      properties:
+        object_ids:
+          type: array
+          items:
+            $ref: "#/components/schemas/ObjectSlug"
+          description: Every distinct object id currently recorded in the audit log.
+        actors:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditActorOption"
+          description: |
+            Every distinct actor currently recorded in the audit log, one
+            option each. Each `value` is unique, so a client can key a list by
+            it. `none` appears at most once and means an unauthenticated read.
+        callers:
+          type: array
+          items:
+            type: string
+            maxLength: 128
+          description: Every distinct caller currently recorded in the audit log.
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          description: |
+            What went wrong, in terms safe to show a caller. Nothing here
+            handles authentication with a detail worth holding back.
+          examples: [unknown object]
+          maxLength: 1024
+    OwnerIdentity:
+      type: object
+      properties:
+        public_key:
+          type: string
+          description: |
+            The session's user's escrowed writer identity public key (an
+            age recipient string), absent if that user hasn't completed a
+            first registration yet.
+          examples:
+            - age1qyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqssgxdaz2
+          maxLength: 512
+        recovery_created_at:
+          type: string
+          format: date-time
+          maxLength: 40
+          description: |
+            When the current recovery phrase was made. Absent for a phrase made
+            before the server kept the date.
+        last_recovery_at:
+          type: string
+          format: date-time
+          maxLength: 40
+          description: |
+            When the recovery phrase last signed the owner in. Absent if it
+            never has.
+    TokenTtlSeconds:
+      type: integer
+      format: int64
+      minimum: 1
+      maximum: 31536000
+      default: 7776000
+      description: |
+        How long a token stays valid for, starting now. The default is 90
+        days (7776000), and the cap is 365 days (31536000): a longer
+        lifetime is a 422 that names the limit. A zero or negative value is
+        a 400. The cap applies when a token is minted or rotated; a token
+        issued before it existed keeps working until it expires.
+
+        The field stays `required` so generated clients keep a plain
+        integer rather than an optional one, which would change their types
+        for a limit they don't need. A request that leaves it out anyway is
+        given the default rather than rejected.
+      examples: [7776000]
+    TokenStatus:
+      type: string
+      enum: [active, expired, revoked]
+      description: |
+        What the token is right now, by the server's own clock: `revoked`
+        if it was revoked (even if it has also expired), `expired` if its
+        `expires_at` has passed, `active` otherwise. Always sent by this
+        server; optional in the schema so a client generated from it still
+        reads a response from an older one.
+    TokenAllowedActions:
+      type: array
+      description: |
+        What may be done to the token in its current state: `rotate` and
+        `revoke` while it is `active`, plus `extend` while it is short of
+        its limit (`extendable_until`), only `purge` once it is `expired` or
+        `revoked`. The endpoints enforce the same rule themselves - a purge
+        of an active token is still a 409 - so a client that acts on a stale
+        view gets the server's answer. Hiding a button is cosmetic; this is
+        what to show.
+      items:
+        type: string
+        enum: [rotate, extend, revoke, purge]
+      maxItems: 4
+    TokenExtendableUntil:
+      type: string
+      format: date-time
+      maxLength: 64
+      description: |
+        The latest `expires_at` this token can be given: 365 days after its
+        current secret was issued. Rotating it restarts the count. Read-only,
+        and absent for a token that is no longer active.
+    ConsumerTokenId:
+      type: string
+      pattern: "^[0-9a-f]{16}$"
+      examples: [b2c3d4e5f6a7b8c9]
+      maxLength: 16
+    CreateConsumerTokenRequest:
+      type: object
+      required: [consumer, description, ttl_seconds]
+      properties:
+        consumer:
+          type: string
+          maxLength: 128
+          description: |
+            The consumer this token is scoped to - it authorizes
+            `getObject` only for an object whose `used_by` list includes
+            this name. Free text, matching how a consumer name is stored
+            elsewhere (`used_by`, `/consumers`); the consumer doesn't have
+            to already exist.
+          examples: [homelab/vps-docker]
+        description:
+          type: string
+          maxLength: 200
+          examples: [deploy read token]
+        ttl_seconds:
+          $ref: "#/components/schemas/TokenTtlSeconds"
+    ConsumerTokenMetadata:
+      type: object
+      required: [id, consumer, description, created_at, expires_at, revoked]
+      properties:
+        id:
+          $ref: "#/components/schemas/ConsumerTokenId"
+        consumer:
+          type: string
+          maxLength: 128
+        description:
+          type: string
+          maxLength: 200
+        created_at:
+          type: string
+          format: date-time
+          maxLength: 64
+        expires_at:
+          type: string
+          format: date-time
+          maxLength: 64
+        revoked:
+          type: boolean
+        last_used_at:
+          type: string
+          format: date-time
+          description: Absent if this token has never authenticated a request.
+          maxLength: 64
+        status:
+          $ref: "#/components/schemas/TokenStatus"
+        allowed_actions:
+          $ref: "#/components/schemas/TokenAllowedActions"
+        extendable_until:
+          $ref: "#/components/schemas/TokenExtendableUntil"
+    RotateConsumerTokenRequest:
+      type: object
+      required: [ttl_seconds]
+      properties:
+        ttl_seconds:
+          $ref: "#/components/schemas/TokenTtlSeconds"
+    ConsumerTokenWithValue:
+      allOf:
+        - $ref: "#/components/schemas/ConsumerTokenMetadata"
+        - type: object
+          required: [value]
+          properties:
+            value:
+              type: string
+              description: |
+                The raw consumer token. Shown here once, at creation, and
+                never again.
+              maxLength: 64
+  headers:
+    TotalCount:
+      description: How many rows there are in all, whatever page was returned. A list is one page, so compare it with the rows you have.
+      schema:
+        type: integer
+        format: int32
+        minimum: 0
+        maximum: 2147483647

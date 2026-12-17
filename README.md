@@ -402,9 +402,12 @@ docker compose exec hush-hush /hush-hush token issue --description "trying it ou
 
 ## SDKs
 
+The SDKs are generated from [`api/openapi.sdk.yaml`](api/openapi.sdk.yaml): the
+API as a program sees it, without the browser sign-in, passkey and settings
+operations, the MCP stream and the health probes.
+
 - [hush-hush-go](https://github.com/alrayyes/hush-hush-go) - a typed Go
-  client generated from [`api/openapi.yaml`](api/openapi.yaml), for
-  programs that want the full API surface without hand-rolling HTTP calls.
+  client, for programs that want the API without hand-rolling HTTP calls.
 - [hush-hush-python](https://github.com/alrayyes/hush-hush-python) - the
   same, generated for Python.
 - [hush-hush-node](https://github.com/alrayyes/hush-hush-node) - the same,
