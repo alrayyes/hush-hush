@@ -4,10 +4,7 @@
 // backticks is code.
 
 export type Block =
-	| { h: string }
-	| { p: string }
-	| { ol: string[] }
-	| { warn: string };
+	{ h: string } | { p: string } | { ol: string[] } | { warn: string };
 
 export type Article = { id: string; title: string; blocks: Block[] };
 
