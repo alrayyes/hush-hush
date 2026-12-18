@@ -34,6 +34,7 @@ jobs:
       - run: apk add --no-cache ca-certificates git nodejs
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # History is read here: git diff base...HEAD needs the merge base.
           fetch-depth: 0
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: bun install --frozen-lockfile --ignore-scripts

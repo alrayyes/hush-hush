@@ -23,6 +23,7 @@ jobs:
       # having scanned nothing.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # History is read here: gitleaks walks the whole history; a shallow clone gives it nothing to scan.
           fetch-depth: 0
       # The image docker/gitleaks pins, run by the wrapper the hooks use. HEAD,
       # because a pull request is checked out as a detached merge commit that no
