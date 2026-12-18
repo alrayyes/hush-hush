@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.21.3](https://github.com/alrayyes/hush-hush/compare/v5.21.2...v5.21.3) (2026-12-18)
+
+
+### Bug Fixes
+
+* bump busybox in / ([#1446](https://github.com/alrayyes/hush-hush/issues/1446)) ([8ebad7d](https://github.com/alrayyes/hush-hush/commit/8ebad7de09dd3ac78b1043369c5f1940a6c45a12))
+
 ## [5.21.2](https://github.com/alrayyes/hush-hush/compare/v5.21.1...v5.21.2) (2026-12-18)
 
 
