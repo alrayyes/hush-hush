@@ -14,7 +14,7 @@
 # ownership into /data for exactly this reason - no separate chown step.
 services:
   hush-hush:
-    image: ghcr.io/alrayyes/hush-hush:5.0.0@sha256:19e13103535192a01a730c7e4c01fe736e6a3ef822f7985872048093c17a975f
+    image: ghcr.io/alrayyes/hush-hush:5.21.1@sha256:0d6e3122ecc9eeaa3346296728a2e650789f16d258672126d9c14eecea7d9d60
     restart: unless-stopped
     ports:
       - "8080:8080"
