@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.21.4](https://github.com/alrayyes/hush-hush/compare/v5.21.3...v5.21.4) (2026-12-18)
+
+
+### Bug Fixes
+
+* bump the minor-and-patch group across 1 directory with 10 updates ([#1445](https://github.com/alrayyes/hush-hush/issues/1445)) ([8c57e94](https://github.com/alrayyes/hush-hush/commit/8c57e949794e9e85d974d9a2a4d65b96949e11c7))
+
 ## [5.21.3](https://github.com/alrayyes/hush-hush/compare/v5.21.2...v5.21.3) (2026-12-18)
 
 
