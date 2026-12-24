@@ -161,3 +161,4 @@ prerendered
 proselint
 JUnit
 gitleaks
+Knip

@@ -253,6 +253,7 @@ const hookToCi: Record<string, string> = {
 	"web-check": "web",
 	"web-lint": "web",
 	"web-lint-tailwind": "web",
+	"web-knip": "web",
 	"web-api-types": "web",
 	biome: "prose",
 	markdownlint: "prose",

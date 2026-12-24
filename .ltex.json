@@ -30,6 +30,7 @@
       "golangci",
       "golangci-lint",
       "hadolint",
+      "Knip",
       "gitleaks",
       "healthcheck",
       "keypair",

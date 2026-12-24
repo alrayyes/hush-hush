@@ -191,6 +191,15 @@ runs for `linux`, the only OS a release builds for.
 <function>` per line. Rewrite it with `./scripts/hook-tool.sh go sh
 scripts/deadcode-report --list`, redirected into the file.
 
+In the web app (`cmd/hush-hush/web`), [Knip](https://knip.dev) runs twice.
+`bun run knip` fails on an unused file, export or dependency, in the pre-push
+hook and in CI. `bun run knip:production` leaves the tests out, so it also lists
+code that only a test reaches. It runs in CI only and never fails on a finding.
+Read a finding before you delete anything: an export a test imports may still be
+used inside its own file. Findings that were there when the check arrived are in
+`.knip-suppressions.json` and `.knip-suppressions.production.json`. Don't add to
+them. In `knip.json`, a trailing `!` marks what counts as production.
+
 ## How it fits together
 
 `internal/api` holds the handler, and `cmd/hush-hush/main.go` is the
