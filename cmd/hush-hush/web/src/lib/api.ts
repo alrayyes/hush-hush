@@ -315,15 +315,6 @@ export async function listVariants(
 	return listAllPages<ObjectMetadata>('/objects', query.toString());
 }
 
-// listConsumers returns every distinct used_by consumer name already
-// recorded across every object - the create/edit form's combobox offers
-// these instead of relying on free-text recall (alrayyes/hush-hush#251).
-export async function listConsumers(): Promise<string[]> {
-	const res = await request('/consumers');
-
-	return res.json();
-}
-
 export type ConsumerEntry = Schemas['ConsumerEntry'];
 
 export type ConsumersPage = Schemas['ConsumersPage'];
@@ -368,7 +359,7 @@ export async function listConsumersPage(
 // across every page,
 // looping past GET /consumers's own page_size cap if the directory
 // is bigger than that. The create/edit form's ConsumerCombobox uses this
-// (rather than listConsumers's plain name array) to resolve each
+// (rather than the names alone) to resolve each
 // selected consumer into a real age sealing recipient
 // (specs/consumers/spec.md's "Secret form offers existing consumers and
 // accepts a new one" requirement).
@@ -585,8 +576,6 @@ function requestAuditLog(query: AuditLogQuery): Promise<Response> {
 }
 
 export type AuditAction = Schemas['AuditAction'];
-
-export type AuditActorOption = Schemas['AuditActorOption'];
 
 export type AuditLogFilterOptions = Schemas['AuditLogFilterOptions'];
 
