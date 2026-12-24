@@ -1,0 +1,9 @@
+{
+	"$schema": "https://unpkg.com/knip@6/schema.json",
+	"entry": ["scripts/generate-api-limits.ts!", "src/lib/webmcp-types.ts!"],
+	"project": [
+		"**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,svelte}!",
+		"!src/**/*.{test,spec}.{js,ts}!",
+		"!e2e/**!"
+	]
+}

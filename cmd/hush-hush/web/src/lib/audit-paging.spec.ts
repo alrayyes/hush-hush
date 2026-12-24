@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-	AUDIT_PAGE_SIZE,
 	flipOrder,
 	latestOnly,
 	pagerState,
@@ -15,15 +14,9 @@ describe('flipOrder', () => {
 	});
 });
 
-// alrayyes/Hush-Hush#895: the audit log shows 25 entries and pages with Newer
-// and Older. The log has no total, so it asks for one row more than a page to
-// learn whether another page exists.
-
-describe('AUDIT_PAGE_SIZE', () => {
-	it('is 25', () => {
-		expect(AUDIT_PAGE_SIZE).toBe(25);
-	});
-});
+// alrayyes/Hush-Hush#895: the audit log pages with Newer and Older. The log has
+// no total, so it asks for one row more than a page to learn whether another
+// page exists.
 
 describe('splitPage', () => {
 	const rows = (n: number) => Array.from({ length: n }, (_, i) => i + 1);

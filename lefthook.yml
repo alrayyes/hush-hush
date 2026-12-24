@@ -271,6 +271,12 @@ pre-push:
     # @shadcn/lint (rules/tailwind.md) via oxlint - a separate job/script
     # from web-lint above rather than folded into `bun run lint`, matching
     # every other tool here having its own named job.
+    # Unused files, exports and dependencies. The production run, which only
+    # reports, is CI's.
+    - name: web-knip
+      glob: *web-files
+      run: cd cmd/hush-hush/web && bun run knip
+
     - name: web-lint-tailwind
       glob: *web-files
       run: cd cmd/hush-hush/web && bun run lint:tailwind
@@ -358,6 +364,8 @@ pre-push:
         - ".github/workflows/**"
         - "lefthook.yml"
         - "scripts/test-ci.ts"
+        - "scripts/deadcode-report"
+        - "scripts/test-deadcode-report"
         - "scripts/build-reports.sh"
         - "scripts/test-build-reports.sh"
         - "scripts/link-coverage-back.sh"
