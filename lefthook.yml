@@ -358,6 +358,8 @@ pre-push:
         - ".github/workflows/**"
         - "lefthook.yml"
         - "scripts/test-ci.ts"
+        - "scripts/deadcode-report"
+        - "scripts/test-deadcode-report"
         - "scripts/build-reports.sh"
         - "scripts/test-build-reports.sh"
         - "scripts/link-coverage-back.sh"

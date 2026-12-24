@@ -70,6 +70,9 @@ jobs:
               - 'docker/golangci-lint/**'
               - 'scripts/hook-tool.sh'
               - 'scripts/link-coverage-back.sh'
+              - '.deadcode-allow'
+              - 'scripts/deadcode-report'
+              - 'scripts/test-deadcode-report'
               - '.github/workflows/ci.yml'
             # web adds CHANGELOG.md and LICENSE, which the web build copies in
             # and a unit test parses; web-src is the sources alone, for the
@@ -145,6 +148,8 @@ jobs:
               - 'CONTRIBUTING.md'
               - 'lefthook.yml'
               - 'scripts/test-ci.ts'
+              - 'scripts/deadcode-report'
+              - 'scripts/test-deadcode-report'
               - 'scripts/build-reports.sh'
               - 'scripts/test-build-reports.sh'
               - 'scripts/link-coverage-back.sh'
@@ -184,6 +189,12 @@ jobs:
         run: ./scripts/hook-tool.sh golangci-lint golangci-lint fmt --diff
       - name: golangci-lint run
         run: ./scripts/hook-tool.sh golangci-lint golangci-lint run
+      # Report-only: prints functions nothing reaches that .deadcode-allow
+      # doesn't list. A finding passes, a broken run fails. Not a hook.
+      - name: deadcode (report-only)
+        run: ./scripts/hook-tool.sh go sh scripts/deadcode-report
+      - name: shellcheck the dead-code report
+        run: ./scripts/hook-tool.sh shellcheck scripts/deadcode-report scripts/test-deadcode-report
 
   # Runs on every push to main, filter or not: `pages` replaces the whole
   # site on each deploy, and the reports it publishes come from this job.

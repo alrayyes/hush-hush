@@ -174,6 +174,23 @@ with no patched release stays in the issue until one ships. To check by hand,
 run `bun audit` (once at the root and once in `cmd/hush-hush/web`, which has its
 own lock file) and `go run golang.org/x/vuln/cmd/govulncheck@v1.7.0 ./...`.
 
+## Dead code
+
+[`deadcode`](https://pkg.go.dev/golang.org/x/tools/cmd/deadcode) reports
+functions no `main` can reach, including exported ones. Tests don't count as
+callers. It's pinned as a tool in `go.mod` and is report-only: CI runs
+`scripts/deadcode-report`, which prints what's new and passes either way. It
+runs for `linux`, the only OS a release builds for.
+
+```sh
+./scripts/hook-tool.sh go sh scripts/deadcode-report        # what's new, report-only
+./scripts/hook-tool.sh go sh scripts/test-deadcode-report   # the report's own cases
+```
+
+`.deadcode-allow` lists the findings to keep quiet about, one `<package>
+<function>` per line. Rewrite it with `./scripts/hook-tool.sh go sh
+scripts/deadcode-report --list`, redirected into the file.
+
 ## How it fits together
 
 `internal/api` holds the handler, and `cmd/hush-hush/main.go` is the
