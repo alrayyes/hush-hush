@@ -194,7 +194,7 @@ jobs:
       - name: deadcode (report-only)
         run: ./scripts/hook-tool.sh go sh scripts/deadcode-report
       - name: shellcheck the dead-code report
-        run: ./scripts/hook-tool.sh shellcheck scripts/deadcode-report scripts/test-deadcode-report
+        run: shellcheck scripts/deadcode-report scripts/test-deadcode-report
 
   # Runs on every push to main, filter or not: `pages` replaces the whole
   # site on each deploy, and the reports it publishes come from this job.
