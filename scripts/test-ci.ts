@@ -264,6 +264,8 @@ const hookToCi: Record<string, string> = {
 	"sort-package-json": "package-json",
 	"container-integration": "container-integration",
 	"ci-config": "ci-config",
+	// The step sits in `changes`, which no filter gates.
+	"bump-go-test": "changes",
 	semgrep: "semgrep",
 	goreleaser: "goreleaser",
 };
