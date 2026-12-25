@@ -58,7 +58,7 @@ updates:
         update-types: ["version-update:semver-major"]
       # 0.4.0 refuses to seal to post-quantum and classic recipients together,
       # which breaks a secret shared by a post-quantum consumer and the X25519
-      # owner key. Lift this with the key decision (alrayyes/hush-hush#1474).
+      # owner key. Lift this with the move ADR 46 describes.
       - dependency-name: age-encryption
         update-types:
           ["version-update:semver-minor", "version-update:semver-major"]
