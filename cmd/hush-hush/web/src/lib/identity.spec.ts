@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { generateEscrowedIdentity } from './identity';
 
 describe('generateEscrowedIdentity', () => {
-	// Consumers hold X25519 keys and the server takes nothing else, and age
+	// The owner key has to stay classic: consumers may hold X25519 keys, and age
 	// refuses to seal to post-quantum and classic recipients together.
 	it('makes a classic X25519 key pair', async () => {
 		const { identity, publicKey } = await generateEscrowedIdentity();
