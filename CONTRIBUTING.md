@@ -21,7 +21,7 @@ for whoever runs it.
   Dockerfile's builder, and `bun run test:ci` fails when they differ. So does
   `scripts/check-image-pins.sh`, which fails when one image, or the bun in the
   workflows and `packageManager`, is pinned at two versions anywhere.
-- **[bun](https://bun.sh) 1.4.x** for the tooling that isn't Go — commitlint,
+- **[bun](https://bun.sh) 1.5.x** for the tooling that isn't Go — commitlint,
   Biome, markdownlint, [Redocly](https://redocly.com/docs/cli), and the
   [lefthook](https://lefthook.dev) that runs the git hooks. There's a
   `package.json`, but the project isn't JavaScript; it exists only so those
@@ -280,7 +280,7 @@ Pact's Go binding statically links a native library into the test binary
 at link time, so it isn't part of the ordinary `go test ./...` run:
 
 ```sh
-go install github.com/pact-foundation/pact-go/v2@v2.9.1
+go install github.com/pact-foundation/pact-go/v2@v2.9.2
 sudo "$(go env GOPATH)"/bin/pact-go install   # writes to /usr/local/lib
 export PACT_DO_NOT_TRACK=true                 # opts out of Pact's own telemetry
 
