@@ -139,7 +139,7 @@ async function deleted() {
 			</ul>
 		</section>
 	{:else}
-		{@const object = data.object}
+		{const object = $derived(data.object)}
 		{#if object.description}
 			<p class="my-3 break-words text-text-muted">{object.description}</p>
 		{/if}

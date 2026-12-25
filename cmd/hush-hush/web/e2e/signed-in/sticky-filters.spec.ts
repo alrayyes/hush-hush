@@ -32,7 +32,7 @@ test('only the search row stays stuck on a phone, and focus never hides under it
 	const headers = { 'X-CSRF-Token': csrf };
 	const encrypter = new age.Encrypter();
 	encrypter.addRecipient(
-		await age.identityToRecipient(await age.generateIdentity()),
+		await age.identityToRecipient(await age.generateX25519Identity()),
 	);
 	const value = btoa(
 		String.fromCharCode(...(await encrypter.encrypt('sticky'))),

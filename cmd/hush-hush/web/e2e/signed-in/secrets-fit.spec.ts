@@ -18,7 +18,7 @@ test('long secrets fit as cards below 1024px and as a table from there', async (
 	const headers = { 'X-CSRF-Token': csrf?.value ?? '' };
 	const encrypter = new age.Encrypter();
 	encrypter.addRecipient(
-		await age.identityToRecipient(await age.generateIdentity()),
+		await age.identityToRecipient(await age.generateX25519Identity()),
 	);
 	const value = Buffer.from(await encrypter.encrypt('v')).toString('base64');
 

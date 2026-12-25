@@ -807,7 +807,7 @@ test('a search that matches nothing says so, and clearing it brings the list bac
 // the browser. The owner's own key is the recipient here (the readable-copy
 // checkbox), so no consumer needs picking; what reaches the API is read back
 // by decrypting it with that key.
-const ownerIdentity = await age.generateIdentity();
+const ownerIdentity = await age.generateX25519Identity();
 const ownerPublicKey = await age.identityToRecipient(ownerIdentity);
 const openCreate = async (screen: Awaited<ReturnType<typeof render>>) => {
 	await screen.getByRole('button', { name: 'New secret' }).click();

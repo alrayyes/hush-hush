@@ -20,7 +20,9 @@ test('one name holds a value per consumer, and each is edited, created and delet
 	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 
 	// Sealing here only needs a well-formed age file, which any recipient gives.
-	const recipient = await age.identityToRecipient(await age.generateIdentity());
+	const recipient = await age.identityToRecipient(
+		await age.generateX25519Identity(),
+	);
 	const sealFor = async (text: string) => {
 		const encrypter = new age.Encrypter();
 		encrypter.addRecipient(recipient);

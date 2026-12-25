@@ -10,7 +10,7 @@ import { expectTouchTargets } from '../layout-parity';
 const seal = async (text: string) => {
 	const encrypter = new age.Encrypter();
 	encrypter.addRecipient(
-		await age.identityToRecipient(await age.generateIdentity()),
+		await age.identityToRecipient(await age.generateX25519Identity()),
 	);
 
 	return btoa(String.fromCharCode(...(await encrypter.encrypt(text))));

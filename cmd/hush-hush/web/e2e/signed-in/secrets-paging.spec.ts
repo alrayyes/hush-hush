@@ -16,7 +16,9 @@ test('the Secrets table pages and sizes through the address', async ({
 	const headers = { 'X-CSRF-Token': csrfToken };
 
 	// Sealing here only needs a well-formed age file, which any recipient gives.
-	const recipient = await age.identityToRecipient(await age.generateIdentity());
+	const recipient = await age.identityToRecipient(
+		await age.generateX25519Identity(),
+	);
 	const sealFor = async (text: string) => {
 		const encrypter = new age.Encrypter();
 		encrypter.addRecipient(recipient);

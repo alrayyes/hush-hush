@@ -43,7 +43,7 @@ describe('resolveRecipients', () => {
 
 describe('sealValue', () => {
 	it('seals to a single recipient, decryptable with the matching identity', async () => {
-		const identity = await age.generateIdentity();
+		const identity = await age.generateX25519Identity();
 		const recipient = await age.identityToRecipient(identity);
 
 		const sealedBase64 = await sealValue('hunter2', [recipient]);
@@ -59,8 +59,8 @@ describe('sealValue', () => {
 	});
 
 	it('seals to multiple recipients, each independently able to decrypt', async () => {
-		const identityA = await age.generateIdentity();
-		const identityB = await age.generateIdentity();
+		const identityA = await age.generateX25519Identity();
+		const identityB = await age.generateX25519Identity();
 		const recipientA = await age.identityToRecipient(identityA);
 		const recipientB = await age.identityToRecipient(identityB);
 
@@ -80,9 +80,9 @@ describe('sealValue', () => {
 	});
 
 	it('is not decryptable with an unrelated identity', async () => {
-		const identity = await age.generateIdentity();
+		const identity = await age.generateX25519Identity();
 		const recipient = await age.identityToRecipient(identity);
-		const stranger = await age.generateIdentity();
+		const stranger = await age.generateX25519Identity();
 
 		const sealedBase64 = await sealValue('hunter2', [recipient]);
 		const ciphertext = Uint8Array.from(atob(sealedBase64), (c) =>
@@ -97,7 +97,7 @@ describe('sealValue', () => {
 
 describe('resealValue', () => {
 	async function keypair() {
-		const identity = await age.generateIdentity();
+		const identity = await age.generateX25519Identity();
 
 		return { identity, recipient: await age.identityToRecipient(identity) };
 	}

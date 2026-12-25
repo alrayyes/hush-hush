@@ -674,7 +674,7 @@ function openConsumers(object: ObjectMetadata) {
 					All ({data.objects.length})
 				</Button>
 				{#each tagPills as pill (pill.tag)}
-					{@const pressed = activeTag === pill.tag}
+					{const pressed = $derived(activeTag === pill.tag)}
 					<Button
 						type="button"
 						size="sm"
@@ -989,7 +989,7 @@ function openConsumers(object: ObjectMetadata) {
 <Dialog.Root bind:open={consumersOpen}>
 	<Dialog.Content>
 		{#if consumersObject}
-			{@const total = consumersObject.used_by?.length ?? 0}
+			{const total = $derived(consumersObject.used_by?.length ?? 0)}
 			<Dialog.Header>
 				<Dialog.Title>Consumers of {consumersObject.slug}</Dialog.Title>
 				<Dialog.Description>

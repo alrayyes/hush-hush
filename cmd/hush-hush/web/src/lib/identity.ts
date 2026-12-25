@@ -19,7 +19,7 @@ import {
 } from '@scure/bip39';
 import { wordlist as englishWordlist } from '@scure/bip39/wordlists/english.js';
 import {
-	generateIdentity as generateAgeIdentity,
+	generateX25519Identity as generateAgeIdentity,
 	identityToRecipient,
 } from 'age-encryption';
 import { listCredentials } from './api';

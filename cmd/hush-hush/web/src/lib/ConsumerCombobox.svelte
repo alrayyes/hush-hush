@@ -192,8 +192,7 @@ function onKeydown(event: KeyboardEvent) {
 						id={`${listboxId}-${i}`}
 						role="option"
 						aria-selected={i === activeIndex}
-						class="cursor-pointer p-2"
-						class:bg-border-subtle={i === activeIndex}
+						class={['cursor-pointer p-2', i === activeIndex && 'bg-border-subtle']}
 						onmousedown={(event) => {
 							event.preventDefault();
 							addConsumer(option);

@@ -84,7 +84,7 @@ for (const theme of ['light', 'dark']) {
 		const headers = { 'X-CSRF-Token': csrf };
 		const encrypter = new age.Encrypter();
 		encrypter.addRecipient(
-			await age.identityToRecipient(await age.generateIdentity()),
+			await age.identityToRecipient(await age.generateX25519Identity()),
 		);
 		const sealed = await encrypter.encrypt('divider');
 		const created = await page.request.post('/objects', {
