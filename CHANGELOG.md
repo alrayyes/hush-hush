@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.21.5](https://github.com/alrayyes/hush-hush/compare/v5.21.4...v5.21.5) (2026-12-25)
+
+
+### Bug Fixes
+
+* **deps:** build with go 1.27.5 ([#1460](https://github.com/alrayyes/hush-hush/issues/1460)) ([853db81](https://github.com/alrayyes/hush-hush/commit/853db81bca3149440546487eb9683c26704b8a11))
+
 ## [5.21.4](https://github.com/alrayyes/hush-hush/compare/v5.21.3...v5.21.4) (2026-12-18)
 
 
