@@ -23,9 +23,7 @@ test('the audit log shows the real events and pages, flips and sizes through the
 	const headers = { 'X-CSRF-Token': csrfToken };
 
 	// Sealing here only needs a well-formed age file, which any recipient gives.
-	const recipient = await age.identityToRecipient(
-		await age.generateX25519Identity(),
-	);
+	const recipient = await age.identityToRecipient(await age.generateIdentity());
 	const sealFor = async (text: string) => {
 		const encrypter = new age.Encrypter();
 		encrypter.addRecipient(recipient);

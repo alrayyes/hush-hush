@@ -33,7 +33,7 @@ test('each list shows its count, and Clear all takes every filter off', async ({
 	const headers = { 'X-CSRF-Token': csrf };
 	const encrypter = new age.Encrypter();
 	encrypter.addRecipient(
-		await age.identityToRecipient(await age.generateX25519Identity()),
+		await age.identityToRecipient(await age.generateIdentity()),
 	);
 	const value = btoa(
 		String.fromCharCode(...(await encrypter.encrypt('count'))),

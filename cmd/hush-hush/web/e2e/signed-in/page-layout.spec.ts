@@ -133,9 +133,7 @@ test('the audit log keeps 24px between what it lists and its pager', async ({
 		(await context.cookies()).find((c) => c.name === 'csrf_token')?.value ?? '';
 	const headers = { 'X-CSRF-Token': csrfToken };
 	const slug = 'layout_pager_secret';
-	const recipient = await age.identityToRecipient(
-		await age.generateX25519Identity(),
-	);
+	const recipient = await age.identityToRecipient(await age.generateIdentity());
 	const encrypter = new age.Encrypter();
 	encrypter.addRecipient(recipient);
 	const value = btoa(String.fromCharCode(...(await encrypter.encrypt('x'))));

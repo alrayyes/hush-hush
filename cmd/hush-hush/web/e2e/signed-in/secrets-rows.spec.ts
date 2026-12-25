@@ -17,9 +17,7 @@ test('the list rows have no a11y violations, fit, and open a secret when pressed
 	const csrf =
 		(await context.cookies()).find((c) => c.name === 'csrf_token')?.value ?? '';
 	const headers = { 'X-CSRF-Token': csrf };
-	const recipient = await age.identityToRecipient(
-		await age.generateX25519Identity(),
-	);
+	const recipient = await age.identityToRecipient(await age.generateIdentity());
 	const encrypter = new age.Encrypter();
 	encrypter.addRecipient(recipient);
 	const value = btoa(String.fromCharCode(...(await encrypter.encrypt('x'))));

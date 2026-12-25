@@ -183,7 +183,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	// create dialog stores is genuinely sealed to it: this identity, and
 	// only this identity, can decrypt it back
 	// (openspec/changes/client-side-encryption/tasks.md's 4.3).
-	const homelabIdentity = await age.generateX25519Identity();
+	const homelabIdentity = await age.generateIdentity();
 	const homelabRecipient = await age.identityToRecipient(homelabIdentity);
 	const csrfToken =
 		(await context.cookies()).find((c) => c.name === 'csrf_token')?.value ?? '';
@@ -879,9 +879,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	// #780: a consumer's public key is registered from the UI. The server
 	// validates it, so a bad key shows the server's own message and
 	// changes nothing; a valid one shows up truncated, with Copy.
-	const keyed = await age.identityToRecipient(
-		await age.generateX25519Identity(),
-	);
+	const keyed = await age.identityToRecipient(await age.generateIdentity());
 	const keyedTruncated = `${keyed.slice(0, 10)}…${keyed.slice(-6)}`;
 	const keyedRow = page
 		.getByRole('row')
@@ -971,7 +969,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 	// typing its value. The browser opens the stored value with the owner's
 	// escrowed key and seals it again, so the new consumer can read it, the
 	// owner still can, and the plaintext is never shown.
-	const newConsumerIdentity = await age.generateX25519Identity();
+	const newConsumerIdentity = await age.generateIdentity();
 	const reseal = await page.request.patch('/consumers/reseal-target', {
 		headers: { 'X-CSRF-Token': csrfToken },
 		data: { public_key: await age.identityToRecipient(newConsumerIdentity) },

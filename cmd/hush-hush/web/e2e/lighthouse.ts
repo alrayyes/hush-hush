@@ -115,7 +115,7 @@ async function seed(
 	const csrf =
 		(await context.cookies()).find((c) => c.name === 'csrf_token')?.value ?? '';
 	const headers = { 'X-CSRF-Token': csrf };
-	const identity = await age.generateX25519Identity();
+	const identity = await age.generateIdentity();
 	const recipient = await age.identityToRecipient(identity);
 	const seal = async (text: string) => {
 		const encrypter = new age.Encrypter();

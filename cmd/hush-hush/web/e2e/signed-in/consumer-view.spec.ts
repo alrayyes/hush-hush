@@ -11,9 +11,7 @@ test('a consumer view names the consumer and goes back to the same list', async 
 	const csrfToken =
 		(await context.cookies()).find((c) => c.name === 'csrf_token')?.value ?? '';
 	const headers = { 'X-CSRF-Token': csrfToken };
-	const recipient = await age.identityToRecipient(
-		await age.generateX25519Identity(),
-	);
+	const recipient = await age.identityToRecipient(await age.generateIdentity());
 	const encrypter = new age.Encrypter();
 	encrypter.addRecipient(recipient);
 	const sealed = await encrypter.encrypt('value');

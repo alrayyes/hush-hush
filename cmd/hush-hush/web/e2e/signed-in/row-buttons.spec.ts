@@ -118,9 +118,7 @@ test('the Secrets and Consumers row buttons are sized the same way', async ({
 	const csrf =
 		(await context.cookies()).find((c) => c.name === 'csrf_token')?.value ?? '';
 	const headers = { 'X-CSRF-Token': csrf };
-	const recipient = await age.identityToRecipient(
-		await age.generateX25519Identity(),
-	);
+	const recipient = await age.identityToRecipient(await age.generateIdentity());
 	const encrypter = new age.Encrypter();
 	encrypter.addRecipient(recipient);
 	const sealed = await encrypter.encrypt('row buttons');

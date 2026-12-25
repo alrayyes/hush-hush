@@ -25,7 +25,7 @@ test('a secret page shows its details and deletes back to the list', async ({
 	const headers = { 'X-CSRF-Token': csrfToken };
 	const encrypter = new age.Encrypter();
 	encrypter.addRecipient(
-		await age.identityToRecipient(await age.generateX25519Identity()),
+		await age.identityToRecipient(await age.generateIdentity()),
 	);
 	const value = btoa(String.fromCharCode(...(await encrypter.encrypt('x'))));
 

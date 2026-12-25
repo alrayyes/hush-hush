@@ -1,6 +1,7 @@
 import * as age from 'age-encryption';
 import { describe, expect, it } from 'vitest';
 import type { ConsumerEntry } from './api';
+import { generateEscrowedIdentity } from './identity';
 import { resealValue, resolveRecipients, sealValue } from './sealing';
 
 describe('resolveRecipients', () => {
@@ -43,7 +44,7 @@ describe('resolveRecipients', () => {
 
 describe('sealValue', () => {
 	it('seals to a single recipient, decryptable with the matching identity', async () => {
-		const identity = await age.generateX25519Identity();
+		const identity = await age.generateIdentity();
 		const recipient = await age.identityToRecipient(identity);
 
 		const sealedBase64 = await sealValue('hunter2', [recipient]);
@@ -59,8 +60,8 @@ describe('sealValue', () => {
 	});
 
 	it('seals to multiple recipients, each independently able to decrypt', async () => {
-		const identityA = await age.generateX25519Identity();
-		const identityB = await age.generateX25519Identity();
+		const identityA = await age.generateIdentity();
+		const identityB = await age.generateIdentity();
 		const recipientA = await age.identityToRecipient(identityA);
 		const recipientB = await age.identityToRecipient(identityB);
 
@@ -79,10 +80,29 @@ describe('sealValue', () => {
 		}
 	});
 
+	// The server accepts post-quantum consumer keys, and the owner's copy is
+	// X25519. age-encryption 0.4.0 refuses that mix.
+	it('seals to a post-quantum consumer and the X25519 owner together', async () => {
+		const consumer = await age.generateHybridIdentity();
+		const owner = (await generateEscrowedIdentity()).identity;
+
+		const sealed = await sealValue('hunter2', [
+			await age.identityToRecipient(consumer),
+			await age.identityToRecipient(owner),
+		]);
+		const ciphertext = Uint8Array.from(atob(sealed), (c) => c.charCodeAt(0));
+
+		for (const identity of [consumer, owner]) {
+			const decrypter = new age.Decrypter();
+			decrypter.addIdentity(identity);
+			expect(await decrypter.decrypt(ciphertext, 'text')).toBe('hunter2');
+		}
+	});
+
 	it('is not decryptable with an unrelated identity', async () => {
-		const identity = await age.generateX25519Identity();
+		const identity = await age.generateIdentity();
 		const recipient = await age.identityToRecipient(identity);
-		const stranger = await age.generateX25519Identity();
+		const stranger = await age.generateIdentity();
 
 		const sealedBase64 = await sealValue('hunter2', [recipient]);
 		const ciphertext = Uint8Array.from(atob(sealedBase64), (c) =>
@@ -97,7 +117,7 @@ describe('sealValue', () => {
 
 describe('resealValue', () => {
 	async function keypair() {
-		const identity = await age.generateX25519Identity();
+		const identity = await age.generateIdentity();
 
 		return { identity, recipient: await age.identityToRecipient(identity) };
 	}
