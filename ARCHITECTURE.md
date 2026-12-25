@@ -28,6 +28,9 @@ UI, and everything - CLI, CI, and the browser - talks to the same API.
   well-formed age file, or whose header names no recipient, is refused with
   a 422. It still never decrypts anything
   ([ADR 28](docs/adr/0028-server-reads-the-age-header-and-nothing-more.md)).
+  The owner's key is X25519, not post-quantum, so it can't share a value with
+  a hybrid recipient on age 1.4.0
+  ([ADR 46](docs/adr/0046-the-owner-key-stays-x25519.md)).
 - **Read path**: a write bearer token, a web-UI session, or a consumer
   read token scoped to that object's recorded consumers - confidentiality
   still comes from who holds a matching age private key, not from this
