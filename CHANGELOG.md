@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.21.6](https://github.com/alrayyes/hush-hush/compare/v5.21.5...v5.21.6) (2026-12-25)
+
+
+### Bug Fixes
+
+* bump pact-go to 2.9.2 ([#1471](https://github.com/alrayyes/hush-hush/issues/1471)) ([4c57740](https://github.com/alrayyes/hush-hush/commit/4c5774092fd118ce3de69f887f7f3262df29e5e1))
+
 ## [5.21.5](https://github.com/alrayyes/hush-hush/compare/v5.21.4...v5.21.5) (2026-12-25)
 
 
