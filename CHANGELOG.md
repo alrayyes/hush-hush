@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.21.7](https://github.com/alrayyes/hush-hush/compare/v5.21.6...v5.21.7) (2026-12-25)
+
+
+### Bug Fixes
+
+* bump bun to 1.5.0 ([#1472](https://github.com/alrayyes/hush-hush/issues/1472)) ([34237fb](https://github.com/alrayyes/hush-hush/commit/34237fbf4e26bc7b3cf1cc9015e075eec460f8cc))
+* bump the web minor-and-patch group, holding age-encryption ([#1473](https://github.com/alrayyes/hush-hush/issues/1473)) ([7d0bb46](https://github.com/alrayyes/hush-hush/commit/7d0bb46a2b803f30c9cb1614c11388cadfe4cd85))
+
 ## [5.21.6](https://github.com/alrayyes/hush-hush/compare/v5.21.5...v5.21.6) (2026-12-25)
 
 
