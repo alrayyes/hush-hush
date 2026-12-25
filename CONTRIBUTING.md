@@ -280,7 +280,7 @@ Pact's Go binding statically links a native library into the test binary
 at link time, so it isn't part of the ordinary `go test ./...` run:
 
 ```sh
-go install github.com/pact-foundation/pact-go/v2@v2.9.1
+go install github.com/pact-foundation/pact-go/v2@v2.9.2
 sudo "$(go env GOPATH)"/bin/pact-go install   # writes to /usr/local/lib
 export PACT_DO_NOT_TRACK=true                 # opts out of Pact's own telemetry
 
