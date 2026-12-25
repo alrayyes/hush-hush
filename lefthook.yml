@@ -161,6 +161,9 @@ commit-msg:
 pre-push:
   parallel: true
   jobs:
+    - name: bump-go-test
+      run: ./scripts/test-bump-go.sh && shellcheck scripts/bump-go.sh scripts/test-bump-go.sh
+
     # CI's `semgrep` job. It runs on every push, as that job does.
     - name: semgrep
       run: ./scripts/semgrep.sh
