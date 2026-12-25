@@ -120,7 +120,7 @@ const finish = () =>
 				>
 					<div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
 						{#each words as _word, index (index)}
-							{@const bad = touched[index] && words[index] !== '' && !isRecoveryWord(words[index])}
+							{const bad = $derived(touched[index] && words[index] !== '' && !isRecoveryWord(words[index]))}
 							<div class="flex flex-col gap-1">
 								<label for="word-{index}" class="text-sm">Word {index + 1}</label>
 								<Input

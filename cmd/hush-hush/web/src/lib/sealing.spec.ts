@@ -1,6 +1,7 @@
 import * as age from 'age-encryption';
 import { describe, expect, it } from 'vitest';
 import type { ConsumerEntry } from './api';
+import { generateEscrowedIdentity } from './identity';
 import { resealValue, resolveRecipients, sealValue } from './sealing';
 
 describe('resolveRecipients', () => {
@@ -76,6 +77,25 @@ describe('sealValue', () => {
 			const decrypter = new age.Decrypter();
 			decrypter.addIdentity(identity);
 			expect(await decrypter.decrypt(ciphertext, 'text')).toBe('shared-secret');
+		}
+	});
+
+	// The server accepts post-quantum consumer keys, and the owner's copy is
+	// X25519. age-encryption 0.4.0 refuses that mix.
+	it('seals to a post-quantum consumer and the X25519 owner together', async () => {
+		const consumer = await age.generateHybridIdentity();
+		const owner = (await generateEscrowedIdentity()).identity;
+
+		const sealed = await sealValue('hunter2', [
+			await age.identityToRecipient(consumer),
+			await age.identityToRecipient(owner),
+		]);
+		const ciphertext = Uint8Array.from(atob(sealed), (c) => c.charCodeAt(0));
+
+		for (const identity of [consumer, owner]) {
+			const decrypter = new age.Decrypter();
+			decrypter.addIdentity(identity);
+			expect(await decrypter.decrypt(ciphertext, 'text')).toBe('hunter2');
 		}
 	});
 

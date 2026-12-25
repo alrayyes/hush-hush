@@ -211,7 +211,7 @@ const section = $derived(
 		class="fixed bottom-0 left-0 right-0 z-50 flex justify-around border-t border-border bg-surface pb-2 md:hidden"
 	>
 		{#each navLinks as link (link.href)}
-			{@const active = section === link.href}
+			{const active = $derived(section === link.href)}
 			<a
 				href={link.href}
 				aria-current={active ? 'page' : undefined}

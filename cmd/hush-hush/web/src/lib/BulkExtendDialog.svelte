@@ -210,7 +210,7 @@ const word = (n: number) => `${String(n)} token${n === 1 ? '' : 's'}`;
 					</div>
 					<ul class="m-0 max-h-64 list-none space-y-2 overflow-y-auto p-0" aria-label="Tokens to extend">
 						{#each rows as token (token.id)}
-							{@const next = preview(token)}
+							{const next = $derived(preview(token))}
 							<li class="relative flex min-h-11 items-start gap-2">
 								<Checkbox
 									id={`bulk-${token.id}`}

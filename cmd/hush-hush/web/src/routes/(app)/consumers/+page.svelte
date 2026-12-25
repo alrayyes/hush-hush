@@ -317,7 +317,7 @@ async function confirmDelete() {
 	{:else}
 		<ul aria-label="Consumers" class="m-0 list-none space-y-3 p-0 md:hidden">
 			{#each data.consumers as consumer (consumer.name)}
-				{@const tokenCount = data.tokenCounts.get(consumer.name) ?? 0}
+				{const tokenCount = $derived(data.tokenCounts.get(consumer.name) ?? 0)}
 				<li class="space-y-2 rounded-lg border border-border bg-background p-4">
 					<a
 						href={secretsOverviewHref(consumer.name, here)}
@@ -332,7 +332,7 @@ async function confirmDelete() {
 						{/if}
 					</p>
 					{#if consumer.public_key}
-						{@const publicKey = consumer.public_key}
+						{const publicKey = $derived(consumer.public_key)}
 						<div class="flex items-center justify-between gap-2">
 							<code class="min-w-0 break-all font-mono text-xs">{truncateKey(publicKey)}</code>
 							<Button
@@ -390,7 +390,7 @@ async function confirmDelete() {
 			</thead>
 			<tbody>
 				{#each data.consumers as consumer (consumer.name)}
-					{@const tokenCount = data.tokenCounts.get(consumer.name) ?? 0}
+					{const tokenCount = $derived(data.tokenCounts.get(consumer.name) ?? 0)}
 					<tr>
 						<td data-label="Consumer">
 							<a href={secretsOverviewHref(consumer.name, here)}>{consumer.name}</a>
@@ -407,7 +407,7 @@ async function confirmDelete() {
 							e2e/layout-parity.ts fails if the two drift (alrayyes/hush-hush#577). -->
 						<td data-label="Public key">
 							{#if consumer.public_key}
-								{@const publicKey = consumer.public_key}
+								{const publicKey = $derived(consumer.public_key)}
 								<div class="flex items-center gap-2">
 									<code class="font-mono text-xs">{truncateKey(publicKey)}</code>
 									<Button
