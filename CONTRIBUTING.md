@@ -21,7 +21,7 @@ for whoever runs it.
   Dockerfile's builder, and `bun run test:ci` fails when they differ. So does
   `scripts/check-image-pins.sh`, which fails when one image, or the bun in the
   workflows and `packageManager`, is pinned at two versions anywhere.
-- **[bun](https://bun.sh) 1.4.x** for the tooling that isn't Go — commitlint,
+- **[bun](https://bun.sh) 1.5.x** for the tooling that isn't Go — commitlint,
   Biome, markdownlint, [Redocly](https://redocly.com/docs/cli), and the
   [lefthook](https://lefthook.dev) that runs the git hooks. There's a
   `package.json`, but the project isn't JavaScript; it exists only so those
