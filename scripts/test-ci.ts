@@ -819,6 +819,18 @@ if (!staged?.run.includes("hook-tool.sh gitleaks git --staged") || staged.glob)
 if (!hookJobs.includes("gitleaks"))
 	fail("lefthook.yml: pre-push should scan the outgoing commits with gitleaks");
 
+// ---- 11. A stale event can't cancel the title check -------------------------
+
+// A late `edited` event carries the old head. Unless the group names the head,
+// it cancels the new head's run and the required check never reports.
+const titleGroup = (
+	Bun.YAML.parse(await read(".github/workflows/pr-title.yml")) as {
+		concurrency: { group: string };
+	}
+).concurrency.group;
+if (!titleGroup.includes("${{ github.event.pull_request.head.sha }}"))
+	fail("pr-title.yml: concurrency.group should name the pull request's head");
+
 // ---- result -----------------------------------------------------------------
 
 if (failures.length > 0) {
