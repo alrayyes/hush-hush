@@ -63,6 +63,11 @@ bun run lint:mechanics     # ltex-cli-plus
 bun run test:ci            # the pipeline's own wiring (see "Which CI jobs run")
 ```
 
+CI's `test` job runs the tests twice: once with `-race`, once for coverage.
+They're apart on purpose. Atomic coverage counters look like synchronization to
+the [race detector](https://go.dev/doc/articles/race_detector), so one run doing
+both misses real races.
+
 Biome formats Markdown, YAML and `scripts/*.ts`, taking its indentation from
 `.editorconfig`. `pre-commit` rewrites a staged file, and `format:check` fails on
 one.

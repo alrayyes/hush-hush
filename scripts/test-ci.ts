@@ -26,6 +26,7 @@ type Workflow = {
 				id?: string;
 				if?: string;
 				uses?: string;
+				run?: string;
 				with?: Record<string, string>;
 			}[];
 		}
@@ -73,6 +74,22 @@ const jobsThatRun = (path: string) =>
 		.filter(([, used]) => used.some((filter) => filterMatches(filter, path)))
 		.map(([name]) => name)
 		.sort();
+
+// ---- The race detector runs without coverage -------------------------------
+
+// Atomic coverage counters look like synchronization to the race detector, so a
+// -race run that also collects coverage misses races.
+const testRuns = (ci.jobs.test.steps ?? []).map((s) => s.run ?? "");
+const hasRace = (run: string) => /\s-race(\s|$)/.test(run);
+if (!testRuns.some(hasRace)) fail("ci.yml: the test job has no -race run");
+if (testRuns.some((run) => hasRace(run) && run.includes("-cover")))
+	fail("ci.yml: the -race run collects coverage, which hides races");
+if (
+	!testRuns.some(
+		(run) => !hasRace(run) && run.includes("-coverprofile=coverage.out"),
+	)
+)
+	fail("ci.yml: no run without -race writes coverage.out");
 
 // ---- 1. One case per path: which CI jobs run -------------------------------
 

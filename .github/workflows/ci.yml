@@ -211,14 +211,17 @@ jobs:
       - run: apt-get update && apt-get install -y --no-install-recommends ca-certificates git nodejs
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - name: go test
+      # Two runs on purpose: atomic coverage counters look like synchronization
+      # to the race detector, so a -race run that collects coverage misses
+      # races. scripts/test-ci.ts keeps them apart.
+      - name: go test -race
+        # gotestsum wraps it for the JUnit report Test Analytics needs.
+        run: go tool gotestsum --junitfile junit.xml -- -race ./...
+      - name: go test (coverage)
         # -coverpkg=./..., not the default: without it, coverage only counts
         # each package's own tests, and a thin handler package under-reports
-        # since the logic it calls lives elsewhere. gotestsum wraps it for
-        # the JUnit report Test Analytics needs.
-        run: >-
-          go tool gotestsum --junitfile junit.xml --
-          -race -covermode=atomic -coverprofile=coverage.out -coverpkg=./... ./...
+        # since the logic it calls lives elsewhere.
+        run: go test -coverprofile=coverage.out -coverpkg=./... ./...
       - name: Report coverage
         run: |
           go tool cover -func=coverage.out | tail -1 |
