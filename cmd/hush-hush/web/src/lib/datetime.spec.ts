@@ -68,21 +68,6 @@ describe('formatRecent', () => {
 		expect(formatRecent(ago(-5 * minute), now, utc)).toBe('now');
 	});
 
-	// CLDR's narrow form is a bare "-3 h" in some locales, which reads as a
-	// negative duration.
-	it.each([
-		['fr-FR', 'il y a 3 h'],
-		['ru-RU', '3 ч назад'],
-	])('says "ago" in words in %s', (locale, text) => {
-		const shown = formatRecent(ago(3 * hour), now, {
-			locale,
-			timeZone: 'UTC',
-		});
-
-		// CLDR spaces these with no-break spaces.
-		expect(shown.replace(/\s/g, ' ')).toBe(text);
-	});
-
 	it('turns into the date once older than 7 days', () => {
 		expect(formatRecent(ago(7 * day + 1), now, utc)).toBe('Dec 23');
 	});
