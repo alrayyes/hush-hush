@@ -1024,8 +1024,13 @@ $effect(() => {
 									{#if duplicateConsumerToken}
 										<p role="alert" class="text-warning">
 											{duplicateConsumerToken.consumer} already has an active token with
-											this description: ID {duplicateConsumerToken.id}, created
-											<ExactTime iso={duplicateConsumerToken.created_at} />. Create another only if you mean to have two.
+											this description: ID {duplicateConsumerToken.id}. Create another only if you mean to have
+											two.
+										</p>
+										<!-- Outside the alert: an alert is read whole each time any of it
+											changes, and this value ticks. -->
+										<p class="m-0 text-sm text-text-muted">
+											Created <ExactTime iso={duplicateConsumerToken.created_at} />
 										</p>
 									{/if}
 

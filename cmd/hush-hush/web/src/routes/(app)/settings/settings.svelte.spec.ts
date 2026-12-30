@@ -188,7 +188,9 @@ test('token tables show Created and Last used as past times and Expires as a dat
 	expect(cell('Last used')).toBe('3h ago');
 
 	await row(screen, /used token/)
-		.getByRole('button', { name: formatDate(used.expires_at) })
+		.getByRole('button', {
+			name: `${formatDate(used.expires_at)}, show exact time`,
+		})
 		.click();
 	await expect
 		.element(screen.getByText(formatExact(used.expires_at)))
@@ -706,8 +708,13 @@ test('repeating an active token warns, naming it, and Create becomes Create anyw
 	await expect
 		.poll(() => dialog.getByRole('alert').element().textContent)
 		.toContain('ci-runner already has an active token');
-	expect(dialog.getByRole('alert').element().textContent).toContain(
-		'ID cccccccccccccccc',
+	const alert = dialog.getByRole('alert').element();
+	expect(alert.textContent).toContain('ID cccccccccccccccc');
+	// A value that ticks inside an alert re-announces all of it (#1483 review).
+	expect(alert.querySelector('time')).toBeNull();
+	const created = dialog.getByText(/^Created/).element();
+	expect(created.querySelector('time')?.getAttribute('datetime')).toBe(
+		'2026-01-01T00:00:00Z',
 	);
 	await expect
 		.element(dialog.getByRole('button', { name: 'Create anyway' }))

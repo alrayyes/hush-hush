@@ -27,11 +27,11 @@ let open = $state(false);
 
 <button
 	type="button"
-	class="inline-flex min-h-11 compact:min-h-9 items-center underline decoration-dotted underline-offset-4"
+	class="relative inline-flex min-h-11 compact:min-h-9 items-center underline decoration-dotted underline-offset-4"
 	aria-expanded={open}
 	onclick={() => (open = !open)}
 >
-	<time datetime={iso} title={exact}>{short}</time>
+	<time datetime={iso} title={exact}>{short}</time><span class="sr-only">, show exact time</span>
 </button>
 {#if open}
 	<span data-testid="exact-time" class="block whitespace-normal text-sm text-text-muted">{exact}</span>

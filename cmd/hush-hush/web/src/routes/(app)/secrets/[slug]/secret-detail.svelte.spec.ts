@@ -113,10 +113,10 @@ test('shows the description, tags, consumers and both dates', async () => {
 	expect(text()).toContain('homelab');
 	expect(text()).toContain('ci');
 	expect(text()).toContain(
-		`Created ${formatRecent('2026-01-02T09:12:00Z', new Date())} by admin`,
+		`Created ${formatRecent('2026-01-02T09:12:00Z', new Date())}, show exact time by admin`,
 	);
 	expect(text()).toContain(
-		`Updated ${formatRecent('2026-02-04T10:34:00Z', new Date())} by token:7e5c3a18`,
+		`Updated ${formatRecent('2026-02-04T10:34:00Z', new Date())}, show exact time by token:7e5c3a18`,
 	);
 });
 

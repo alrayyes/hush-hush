@@ -147,9 +147,13 @@ function finish() {
 		{/if}
 	</div>
 	{#if status?.lastRecoveryAt}
-		<p class="m-0 mt-4 border-t border-border pt-3 text-warning">
-			A recovery phrase was used to sign in on <ExactTime iso={status.lastRecoveryAt} as="date" />. If that wasn't
-			you, create a new phrase and check your passkeys.
-		</p>
+		<div class="mt-4 border-t border-border pt-3 text-warning">
+			<p class="m-0">
+				A recovery phrase was used to sign in. If that wasn't you, create a new phrase and check
+				your passkeys.
+			</p>
+			<!-- On its own line, so opening the exact time splits no sentence. -->
+			<p class="m-0">Used <ExactTime iso={status.lastRecoveryAt} as="date" /></p>
+		</div>
 	{/if}
 </section>

@@ -71,8 +71,11 @@ export function formatRecent(
 
 	if (age > RELATIVE_FOR) return formatShortDate(iso, now, options);
 
+	// narrow is "3h ago" in English, but a bare "-3 h" in French and Russian.
+	const resolved = new Intl.RelativeTimeFormat(options?.locale);
+	const english = resolved.resolvedOptions().locale.startsWith('en');
 	const relative = new Intl.RelativeTimeFormat(options?.locale, {
-		style: 'narrow',
+		style: english ? 'narrow' : 'short',
 	});
 
 	if (age >= DAY) return relative.format(-Math.floor(age / DAY), 'day');

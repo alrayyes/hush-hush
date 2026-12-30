@@ -15,7 +15,9 @@ afterEach(() => vi.useRealTimers());
 describe('ExactTime', () => {
 	it('shows how long ago inside a time element, the exact time on demand', async () => {
 		const screen = await render(ExactTime, { iso: ISO });
-		const button = screen.getByRole('button', { name: '3h ago' });
+		const button = screen.getByRole('button', {
+			name: '3h ago, show exact time',
+		});
 
 		expect(screen.container.querySelector('time')?.dateTime).toBe(ISO);
 		await expect.element(button).toHaveAttribute('aria-expanded', 'false');
@@ -61,7 +63,9 @@ describe('ExactTime', () => {
 		});
 
 		await expect
-			.element(screen.getByRole('button', { name: 'Mar 12, 2027' }))
+			.element(
+				screen.getByRole('button', { name: 'Mar 12, 2027, show exact time' }),
+			)
 			.toBeVisible();
 	});
 });
