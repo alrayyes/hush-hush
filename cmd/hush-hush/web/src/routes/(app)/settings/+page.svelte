@@ -29,7 +29,7 @@ import { Input } from '#lib/components/ui/input/index.js';
 import { Label } from '#lib/components/ui/label/index.js';
 import * as Tabs from '#lib/components/ui/tabs/index.js';
 import { countLabel } from '#lib/count.js';
-import { formatDate, formatTimestamp } from '#lib/datetime.js';
+import ExactTime from '#lib/ExactTime.svelte';
 import ExpiryCell from '#lib/ExpiryCell.svelte';
 import ExtendDialog from '#lib/ExtendDialog.svelte';
 import HelpButton from '#lib/help/HelpButton.svelte';
@@ -652,19 +652,15 @@ $effect(() => {
 				{#each pagedCredentials as credential (credential.id)}
 					<li class="space-y-2 rounded-lg border border-border bg-background p-4">
 						<span class="block min-w-0 break-words font-semibold">{credential.nickname ?? ''}</span>
-						<dl class="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+						<dl class="m-0 grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1 text-sm">
 							<dt class="text-text-muted">Added</dt>
 							<dd class="m-0">
-								<time datetime={credential.created_at} title={credential.created_at}>
-									{formatDate(credential.created_at)}
-								</time>
+								<ExactTime iso={credential.created_at} />
 							</dd>
 							<dt class="text-text-muted">Last used</dt>
 							<dd class="m-0">
 								{#if credential.last_used_at}
-									<time datetime={credential.last_used_at} title={credential.last_used_at}>
-										{formatTimestamp(credential.last_used_at)}
-									</time>
+									<ExactTime iso={credential.last_used_at} />
 								{:else}
 									never
 								{/if}
@@ -723,15 +719,11 @@ $effect(() => {
 						<tr>
 							<td data-label="Nickname">{credential.nickname ?? ''}</td>
 							<td data-label="Added">
-								<time datetime={credential.created_at} title={credential.created_at}>
-									{formatDate(credential.created_at)}
-								</time>
+								<ExactTime iso={credential.created_at} />
 							</td>
 							<td data-label="Last used" class="whitespace-nowrap">
 								{#if credential.last_used_at}
-									<time datetime={credential.last_used_at} title={credential.last_used_at}>
-										{formatTimestamp(credential.last_used_at)}
-									</time>
+									<ExactTime iso={credential.last_used_at} />
 								{:else}
 									never
 								{/if}
@@ -913,9 +905,7 @@ $effect(() => {
 							<td data-label="Description">{token.description}</td>
 							<td data-label="Owner">{token.owner ?? 'cli'}</td>
 							<td data-label="Created" class="whitespace-nowrap">
-								<time datetime={token.created_at} title={token.created_at}>
-									{formatDate(token.created_at)}
-								</time>
+								<ExactTime iso={token.created_at} />
 							</td>
 							<!-- The cards show the same time left as a badge
 								(lib/TokenCard.svelte); e2e/layout-parity.ts fails if they drift
@@ -925,9 +915,7 @@ $effect(() => {
 							</td>
 							<td data-label="Last used" class="xl:whitespace-nowrap">
 								{#if token.last_used_at}
-									<time datetime={token.last_used_at} title={token.last_used_at}>
-										{formatTimestamp(token.last_used_at)}
-									</time>
+									<ExactTime iso={token.last_used_at} />
 								{:else}
 									never
 								{/if}
@@ -1036,13 +1024,13 @@ $effect(() => {
 									{#if duplicateConsumerToken}
 										<p role="alert" class="text-warning">
 											{duplicateConsumerToken.consumer} already has an active token with
-											this description: ID {duplicateConsumerToken.id}, created
-											<time
-												datetime={duplicateConsumerToken.created_at}
-												title={duplicateConsumerToken.created_at}
-											>
-												{formatTimestamp(duplicateConsumerToken.created_at)}
-											</time>. Create another only if you mean to have two.
+											this description: ID {duplicateConsumerToken.id}. Create another only if you mean to have
+											two.
+										</p>
+										<!-- Outside the alert: an alert is read whole each time any of it
+											changes, and this value ticks. -->
+										<p class="m-0 text-sm text-text-muted">
+											Created <ExactTime iso={duplicateConsumerToken.created_at} />
 										</p>
 									{/if}
 
@@ -1136,9 +1124,7 @@ $effect(() => {
 								</span>
 							</td>
 							<td data-label="Created" class="xl:whitespace-nowrap">
-								<time datetime={token.created_at} title={token.created_at}>
-									{formatDate(token.created_at)}
-								</time>
+								<ExactTime iso={token.created_at} />
 							</td>
 							<!-- The cards show the same time left as a badge
 								(lib/TokenCard.svelte); e2e/layout-parity.ts fails if they drift
@@ -1148,9 +1134,7 @@ $effect(() => {
 							</td>
 							<td data-label="Last used" class="xl:whitespace-nowrap">
 								{#if token.last_used_at}
-									<time datetime={token.last_used_at} title={token.last_used_at}>
-										{formatTimestamp(token.last_used_at)}
-									</time>
+									<ExactTime iso={token.last_used_at} />
 								{:else}
 									never
 								{/if}

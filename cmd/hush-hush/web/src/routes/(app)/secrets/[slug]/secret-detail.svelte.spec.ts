@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import type { AuditLogEntry, ObjectMetadata } from '#lib/api.js';
-import { formatTimestamp } from '#lib/datetime.js';
+import { formatRecent } from '#lib/datetime.js';
 import '../../../../app.css';
 import SecretDetail from './+page.svelte';
 
@@ -113,10 +113,10 @@ test('shows the description, tags, consumers and both dates', async () => {
 	expect(text()).toContain('homelab');
 	expect(text()).toContain('ci');
 	expect(text()).toContain(
-		`Created ${formatTimestamp('2026-01-02T09:12:00Z')} by admin`,
+		`Created ${formatRecent('2026-01-02T09:12:00Z', new Date())}, show exact time by admin`,
 	);
 	expect(text()).toContain(
-		`Updated ${formatTimestamp('2026-02-04T10:34:00Z')} by token:7e5c3a18`,
+		`Updated ${formatRecent('2026-02-04T10:34:00Z', new Date())}, show exact time by token:7e5c3a18`,
 	);
 });
 

@@ -1,7 +1,8 @@
 <script lang="ts">
 import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 import type { TokenAction, TokenStatus } from '#lib/api.js';
-import { formatDate, formatTimestamp } from '#lib/datetime.js';
+import { formatDate } from '#lib/datetime.js';
+import ExactTime from '#lib/ExactTime.svelte';
 import TokenActions from '#lib/TokenActions.svelte';
 import {
 	atLimit,
@@ -75,25 +76,19 @@ const badgeClass = $derived(
 			ID <code data-testid="token-id" class="font-mono select-all">{token.id}</code>
 		</p>
 	{/if}
-	<dl class="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+	<dl class="m-0 grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1 text-sm">
 		<dt class="text-text-muted">Created</dt>
 		<dd class="m-0">
-			<time datetime={token.created_at} title={token.created_at}>
-				{formatDate(token.created_at)}
-			</time>
+			<ExactTime iso={token.created_at} />
 		</dd>
 		<dt class="text-text-muted">Expires</dt>
 		<dd class="m-0">
-			<time datetime={token.expires_at} title={token.expires_at}>
-				{formatDate(token.expires_at)}
-			</time>
+			<ExactTime iso={token.expires_at} text={formatDate(token.expires_at)} />
 		</dd>
 		<dt class="text-text-muted">Last used</dt>
 		<dd class="m-0">
 			{#if token.last_used_at}
-				<time datetime={token.last_used_at} title={token.last_used_at}>
-					{formatTimestamp(token.last_used_at)}
-				</time>
+				<ExactTime iso={token.last_used_at} />
 			{:else}
 				never
 			{/if}

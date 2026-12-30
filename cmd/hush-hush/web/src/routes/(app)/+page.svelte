@@ -24,8 +24,8 @@ import { Label } from '#lib/components/ui/label/index.js';
 import { Textarea } from '#lib/components/ui/textarea/index.js';
 import { variantLabel } from '#lib/consumers.js';
 import { countLabel } from '#lib/count.js';
-import { formatTimestamp } from '#lib/datetime.js';
 import EditSecretDialog from '#lib/EditSecretDialog.svelte';
+import ExactTime from '#lib/ExactTime.svelte';
 import HelpButton from '#lib/help/HelpButton.svelte';
 import {
 	hasActiveFilters,
@@ -832,9 +832,7 @@ function openConsumers(object: ObjectMetadata) {
 					{#if object.updated_at}
 						<p class="m-0 text-sm text-text-muted">
 							Updated
-							<time datetime={object.updated_at} title={object.updated_at}>
-								{formatTimestamp(object.updated_at)}
-							</time>
+							<ExactTime iso={object.updated_at} />
 							{#if object.updated_by}
 								by {actorName(object.updated_by)}
 							{/if}
@@ -935,9 +933,7 @@ function openConsumers(object: ObjectMetadata) {
 						</td>
 						<td data-label="Updated">
 							{#if object.updated_at}
-								<time class="whitespace-nowrap" datetime={object.updated_at} title={object.updated_at}>
-									{formatTimestamp(object.updated_at)}
-								</time>
+								<ExactTime iso={object.updated_at} />
 							{/if}
 							{#if object.updated_by}
 								<span

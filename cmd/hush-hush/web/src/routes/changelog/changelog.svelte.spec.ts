@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import Changelog from './+page.svelte';
 
@@ -53,14 +53,17 @@ function manyReleases(count: number): string {
 }
 
 test('releases sit under their date, newest first, version as the heading', async () => {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	vi.setSystemTime(new Date('2026-12-30T12:00:00Z'));
 	const screen = await render(Changelog, { data });
 
 	await expect
 		.element(screen.getByRole('heading', { level: 2 }).first())
-		.toHaveTextContent('2026-02-01');
+		.toHaveTextContent('Feb 1');
 	await expect
 		.element(screen.getByRole('heading', { level: 3 }).first())
 		.toHaveTextContent('v2.0.0');
+	vi.useRealTimers();
 });
 
 test('the version links to its GitHub release page', async () => {

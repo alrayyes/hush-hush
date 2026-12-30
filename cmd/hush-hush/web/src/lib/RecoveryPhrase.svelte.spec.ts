@@ -44,9 +44,14 @@ test('says when the phrase was last used to sign in', async () => {
 	});
 	const screen = await render(RecoveryPhrase);
 
-	await expect
-		.element(screen.getByText(/phrase was used to sign in on/))
-		.toBeVisible();
+	const warning = screen.getByText(/phrase was used to sign in\./);
+	await expect.element(warning).toBeVisible();
+	// The date sits after the sentences, so opening it splits none of them.
+	expect(warning.element().querySelector('time')).toBeNull();
+	await expect.element(screen.getByText(/^Used/)).toBeVisible();
+	expect(screen.container.querySelector('time')?.getAttribute('datetime')).toBe(
+		'2026-04-05T10:00:00Z',
+	);
 });
 
 test('says nothing about use when the phrase was never used', async () => {

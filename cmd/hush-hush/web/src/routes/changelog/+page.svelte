@@ -11,6 +11,7 @@ import {
 } from '#lib/changelog.js';
 import { createCopier } from '#lib/clipboard.js';
 import { Button } from '#lib/components/ui/button/index.js';
+import { formatShortDate } from '#lib/datetime.js';
 import type { PageData } from './$types';
 
 let { data }: { data: PageData } = $props();
@@ -100,7 +101,7 @@ onDestroy(copier.dispose);
 		{#each days as day (day.date)}
 			<section class="mb-6">
 				<h2 class="m-0 mb-2 text-base font-semibold">
-					<time datetime={day.date}>{day.date}</time>
+					<time datetime={day.date}>{formatShortDate(day.date, new Date(), { timeZone: 'UTC' })}</time>
 				</h2>
 				<div class="space-y-3">
 					{#each day.releases as release (release.version)}

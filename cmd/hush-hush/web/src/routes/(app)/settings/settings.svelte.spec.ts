@@ -2,6 +2,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import type { ConsumerTokenMetadata, TokenMetadata } from '#lib/api.js';
+import { formatDate, formatExact, formatRecent } from '#lib/datetime.js';
 import Settings from './+page.svelte';
 
 // The page reads the address through $app/state, refreshes through
@@ -164,13 +165,13 @@ test.each([
 	expect(headers).toContain('Expires');
 });
 
-// alrayyes/hush-hush#1132: nobody acts on the minute a token was made or runs
-// out, so Created and Expires are dates. Last used keeps its time of day.
-test('token tables show Created and Expires as dates and Last used with its time', async () => {
+// alrayyes/hush-hush#1483: a past time says how recent, then gives the date.
+// Expires keeps its date (#1132). Each has the exact instant a press away.
+test('token tables show Created and Last used as past times and Expires as a date', async () => {
 	const used = token({
 		id: 'used',
 		description: 'used token',
-		last_used_at: '2026-06-01T09:37:00Z',
+		last_used_at: new Date(Date.now() - 3 * 60 * 60_000).toISOString(),
 	});
 	showTab('tokens');
 	const screen = await render(Settings, {
@@ -181,11 +182,19 @@ test('token tables show Created and Expires as dates and Last used with its time
 			.element()
 			.querySelector(`td[data-label="${label}"] time`)
 			?.textContent?.trim() ?? '';
-	const clock = /\d{1,2}[:.]\d{2}/;
 
-	expect(cell('Created')).not.toMatch(clock);
-	expect(cell('Expires')).not.toMatch(clock);
-	expect(cell('Last used')).toMatch(clock);
+	expect(cell('Created')).toBe(formatRecent(used.created_at, new Date()));
+	expect(cell('Expires')).toBe(formatDate(used.expires_at));
+	expect(cell('Last used')).toBe('3h ago');
+
+	await row(screen, /used token/)
+		.getByRole('button', {
+			name: `${formatDate(used.expires_at)}, show exact time`,
+		})
+		.click();
+	await expect
+		.element(screen.getByText(formatExact(used.expires_at)))
+		.toBeVisible();
 });
 
 test('a token the server calls active shows Rotate and Revoke, whatever the browser clock says', async () => {
@@ -699,8 +708,13 @@ test('repeating an active token warns, naming it, and Create becomes Create anyw
 	await expect
 		.poll(() => dialog.getByRole('alert').element().textContent)
 		.toContain('ci-runner already has an active token');
-	expect(dialog.getByRole('alert').element().textContent).toContain(
-		'ID cccccccccccccccc',
+	const alert = dialog.getByRole('alert').element();
+	expect(alert.textContent).toContain('ID cccccccccccccccc');
+	// A value that ticks inside an alert re-announces all of it (#1483 review).
+	expect(alert.querySelector('time')).toBeNull();
+	const created = dialog.getByText(/^Created/).element();
+	expect(created.querySelector('time')?.getAttribute('datetime')).toBe(
+		'2026-01-01T00:00:00Z',
 	);
 	await expect
 		.element(dialog.getByRole('button', { name: 'Create anyway' }))

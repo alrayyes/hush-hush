@@ -5,7 +5,7 @@ import { replaceRecoveryPhrase } from '#lib/auth.js';
 import CopyableValue from '#lib/CopyableValue.svelte';
 import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
 import * as Dialog from '#lib/components/ui/dialog/index.js';
-import { formatDate } from '#lib/datetime.js';
+import ExactTime from '#lib/ExactTime.svelte';
 import LearnMore from '#lib/help/LearnMore.svelte';
 
 let { onchange }: { onchange?: () => void } = $props();
@@ -105,10 +105,10 @@ function finish() {
 		{:else if status}
 			<div class="flex shrink-0 flex-col gap-4 md:flex-row md:items-center md:gap-6">
 				{#if works}
-					<dl class="m-0 flex gap-3">
+					<dl class="m-0 flex items-baseline gap-3">
 						<dt class="text-text-muted">Created</dt>
 						<dd class="m-0">
-							<time datetime={status.createdAt} title={status.createdAt}>{formatDate(status.createdAt ?? '')}</time>
+							<ExactTime iso={status.createdAt ?? ''} />
 						</dd>
 					</dl>
 				{/if}
@@ -147,9 +147,13 @@ function finish() {
 		{/if}
 	</div>
 	{#if status?.lastRecoveryAt}
-		<p class="m-0 mt-4 border-t border-border pt-3 text-warning">
-			A recovery phrase was used to sign in on {formatDate(status.lastRecoveryAt)}. If that wasn't
-			you, create a new phrase and check your passkeys.
-		</p>
+		<div class="mt-4 border-t border-border pt-3 text-warning">
+			<p class="m-0">
+				A recovery phrase was used to sign in. If that wasn't you, create a new phrase and check
+				your passkeys.
+			</p>
+			<!-- On its own line, so opening the exact time splits no sentence. -->
+			<p class="m-0">Used <ExactTime iso={status.lastRecoveryAt} as="date" /></p>
+		</div>
 	{/if}
 </section>

@@ -2,6 +2,7 @@
 import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 import type { TokenStatus } from '#lib/api.js';
 import { formatDate } from '#lib/datetime.js';
+import ExactTime from '#lib/ExactTime.svelte';
 import {
 	atLimit,
 	expiryWarning,
@@ -34,13 +35,9 @@ const remaining = $derived(warning ? '' : tokenRemaining(token));
 		{warning}
 	</span>
 {/if}
-<time
-	datetime={token.expires_at}
-	title={token.expires_at}
-	class={warning ? 'block text-sm text-text-muted' : ''}
->
-	{formatDate(token.expires_at)}
-</time>
+<div class={warning ? 'text-sm text-text-muted' : ''}>
+	<ExactTime iso={token.expires_at} text={formatDate(token.expires_at)} />
+</div>
 {#if remaining}
 	<span class="block text-sm {tokenIsDead(token) ? 'text-error' : 'text-text-muted'}">
 		{remaining}

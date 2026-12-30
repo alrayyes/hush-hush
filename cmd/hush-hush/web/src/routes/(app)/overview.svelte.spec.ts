@@ -637,7 +637,8 @@ test('pressing a row, away from its buttons and links, opens that variant', asyn
 
 	await variantCard(screen, 'consumer_d')
 		.getByText(/^Updated/)
-		.click();
+		// On the word, not the middle: the date after it is a button (#1483).
+		.click({ position: { x: 4, y: 4 } });
 
 	expect(router.goto).toHaveBeenCalledWith(
 		`/secrets/release_token?id=${variantD.id}`,
