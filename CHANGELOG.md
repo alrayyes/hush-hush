@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.22.0](https://github.com/alrayyes/hush-hush/compare/v5.21.7...v5.22.0) (2026-12-30)
+
+
+### Features
+
+* **web:** show recent times as relative, with the exact time on demand ([#1484](https://github.com/alrayyes/hush-hush/issues/1484)) ([63f2dc7](https://github.com/alrayyes/hush-hush/commit/63f2dc7da67741a145f1b8ae0199c8e6381e6690))
+
 ## [5.21.7](https://github.com/alrayyes/hush-hush/compare/v5.21.6...v5.21.7) (2026-12-25)
 
 
