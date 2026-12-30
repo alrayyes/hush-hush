@@ -12,6 +12,8 @@ import { SESSION_FILE } from './session';
 
 // A timestamp as formatTimestamp writes it, for the parity checks.
 const TIMESTAMP = /[A-Z][a-z]{2} \d{1,2}, \d{4}/;
+// A time this run just wrote, as formatRecent reads it (#1483).
+const AGO = /\bnow\b|\d+[mhd] ago/;
 
 // alrayyes/hush-hush#661: a secret's plaintext is typed or pasted into these
 // fields before it is sealed, so they opt out of everything a browser might
@@ -394,7 +396,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		facts: {
 			description: { pattern: /prod deploy webhook for homelab\/vps-docker/ },
 			'updated by': { pattern: /admin/ },
-			updated: { pattern: TIMESTAMP },
+			updated: { pattern: AGO },
 			tags: { pattern: /homelab/ },
 		},
 	});
@@ -1120,7 +1122,7 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		list: 'Passkey list',
 		ids: [],
 		facts: {
-			added: { pattern: TIMESTAMP },
+			added: { pattern: AGO },
 			'last used': { pattern: /never/ },
 		},
 	});
@@ -1292,7 +1294,8 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		ids: ['ci-runner'],
 		facts: {
 			description: { pattern: /deploy read token for ci-runner/ },
-			'created and expires': { pattern: TIMESTAMP, times: 2 },
+			created: { pattern: AGO },
+			expires: { pattern: TIMESTAMP },
 			'last used': { pattern: /never/ },
 			'time left': { pattern: /Expires in \d+ days/ },
 			'token id': { pattern: /ID [0-9a-f]{16}/ },
@@ -1508,7 +1511,8 @@ test('an authenticated visitor keeps the nav across pages, an anonymous one neve
 		facts: {
 			description: { pattern: /revoked token/ },
 			status: { pattern: /Revoked/ },
-			'created and expires': { pattern: TIMESTAMP, times: 2 },
+			created: { pattern: AGO },
+			expires: { pattern: TIMESTAMP },
 			'last used': { pattern: /never/ },
 		},
 	});

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatRemaining, formatTimestamp } from './datetime';
+import {
+	formatDate,
+	formatExact,
+	formatRecent,
+	formatRemaining,
+	formatShortDate,
+	formatTimestamp,
+} from './datetime';
 
 describe('formatTimestamp', () => {
 	it('formats an ISO instant as a medium date + short time', () => {
@@ -35,6 +42,65 @@ describe('formatDate', () => {
 				timeZone: 'Europe/Amsterdam',
 			}),
 		).toBe('Oct 12, 2026');
+	});
+});
+
+const utc = { locale: 'en-US', timeZone: 'UTC' };
+
+describe('formatRecent', () => {
+	const now = new Date('2026-12-30T12:00:00Z');
+	const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
+	const minute = 60_000;
+	const hour = 60 * minute;
+	const day = 24 * hour;
+
+	it.each([
+		[30_000, 'now'],
+		[5 * minute, '5m ago'],
+		[3 * hour + 59 * minute, '3h ago'],
+		[day, '1d ago'],
+		[7 * day, '7d ago'],
+	])('reads %i ms old as %s', (age, text) => {
+		expect(formatRecent(ago(age), now, utc)).toBe(text);
+	});
+
+	it('reads an instant ahead of the browser clock as now', () => {
+		expect(formatRecent(ago(-5 * minute), now, utc)).toBe('now');
+	});
+
+	it('turns into the date once older than 7 days', () => {
+		expect(formatRecent(ago(7 * day + 1), now, utc)).toBe('Dec 23');
+	});
+});
+
+describe('formatShortDate', () => {
+	const now = new Date('2026-12-30T12:00:00Z');
+
+	it('leaves out the current year', () => {
+		expect(formatShortDate('2026-03-12T10:00:00Z', now, utc)).toBe('Mar 12');
+	});
+
+	it('names any other year', () => {
+		expect(formatShortDate('2025-03-12T10:00:00Z', now, utc)).toBe(
+			'Mar 12, 2025',
+		);
+	});
+
+	it('compares years in the viewer timezone', () => {
+		expect(
+			formatShortDate('2025-12-31T23:30:00Z', now, {
+				locale: 'en-US',
+				timeZone: 'Europe/Amsterdam',
+			}),
+		).toBe('Jan 1');
+	});
+});
+
+describe('formatExact', () => {
+	it('gives the date, the time to the second and the zone', () => {
+		expect(formatExact('2026-09-20T14:53:07Z', utc)).toBe(
+			'Sep 20, 2026, 2:53:07 PM UTC',
+		);
 	});
 });
 

@@ -16,6 +16,7 @@ import {
 import DeleteSecretDialog from '#lib/DeleteSecretDialog.svelte';
 import { formatTimestamp } from '#lib/datetime.js';
 import EditSecretDialog from '#lib/EditSecretDialog.svelte';
+import ExactTime from '#lib/ExactTime.svelte';
 import HelpButton from '#lib/help/HelpButton.svelte';
 import LearnMore from '#lib/help/LearnMore.svelte';
 import TagDot from '#lib/TagDot.svelte';
@@ -181,7 +182,7 @@ async function deleted() {
 					<div>
 						<dt class="text-xs text-text-muted">Created</dt>
 						<dd class="m-0">
-							<time datetime={object.created_at} title={object.created_at}>{formatTimestamp(object.created_at)}</time>
+							<ExactTime iso={object.created_at} />
 							{#if object.created_by}
 								by <span class="break-all">{actorName(object.created_by)}</span>
 							{/if}
@@ -192,7 +193,7 @@ async function deleted() {
 					<div>
 						<dt class="text-xs text-text-muted">Updated</dt>
 						<dd class="m-0">
-							<time datetime={object.updated_at} title={object.updated_at}>{formatTimestamp(object.updated_at)}</time>
+							<ExactTime iso={object.updated_at} />
 							{#if object.updated_by}
 								by <span class="break-all">{actorName(object.updated_by)}</span>
 							{/if}

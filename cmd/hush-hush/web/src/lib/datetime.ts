@@ -1,21 +1,18 @@
-// formatTimestamp renders an ISO 8601 instant as a locale-formatted date
-// + time for display - every timestamp in the app (secrets
-// Created/Updated, settings tables, audit-log) rendered the raw ISO
-// string with no formatting utility anywhere until now
-// (alrayyes/hush-hush#426). Absolute, not relative - user-confirmed over
-// "3 days ago" style timestamps: it needs no live-refresh timer, and an
-// audit log entry is a record, not a feed
-// (https://cloudscape.design/patterns/general/timestamps/). Callers
-// already hold the original ISO string for a <time datetime>/title
-// tooltip, so this only ever needs to return the display text.
+// Which of these a display uses (alrayyes/hush-hush#1483, superseding the
+// absolute-everywhere choice of #426): a past time that answers "how recent?"
+// is formatRecent, relative for a week and then a date. A record, such as the
+// audit log, keeps formatTimestamp or a date, since it is read to place an
+// event in time. Whatever isn't already exact is shown through
+// ExactTime.svelte, which puts formatExact a tap or a key press away.
 //
 // options exists so a test can pin the locale/timezone for a
 // deterministic assertion - real call sites always omit it and get the
 // viewer's own browser locale and local timezone.
-export function formatTimestamp(
-	iso: string,
-	options?: { locale?: string; timeZone?: string },
-): string {
+type Options = { locale?: string; timeZone?: string };
+
+// formatTimestamp renders an ISO 8601 instant as a locale-formatted date
+// + time, for a record.
+export function formatTimestamp(iso: string, options?: Options): string {
 	return new Intl.DateTimeFormat(options?.locale, {
 		dateStyle: 'medium',
 		timeStyle: 'short',
@@ -29,12 +26,72 @@ export function formatTimestamp(
 // alone when a value doesn't need time precision
 // (https://cloudscape.design/patterns/general/timestamps/). The day is the
 // viewer's own, and the caller's <time> keeps the full instant in its title.
-export function formatDate(
-	iso: string,
-	options?: { locale?: string; timeZone?: string },
-): string {
+export function formatDate(iso: string, options?: Options): string {
 	return new Intl.DateTimeFormat(options?.locale, {
 		dateStyle: 'medium',
+		timeZone: options?.timeZone,
+	}).format(new Date(iso));
+}
+
+// formatShortDate is a past date: the year only once it isn't the current one,
+// both as the viewer's own timezone counts them.
+export function formatShortDate(
+	iso: string,
+	now: Date,
+	options?: Options,
+): string {
+	const date = new Date(iso);
+	const year = new Intl.DateTimeFormat('en-US', {
+		year: 'numeric',
+		timeZone: options?.timeZone,
+	});
+
+	return new Intl.DateTimeFormat(options?.locale, {
+		day: 'numeric',
+		month: 'short',
+		year: year.format(date) === year.format(now) ? undefined : 'numeric',
+		timeZone: options?.timeZone,
+	}).format(date);
+}
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+const RELATIVE_FOR = 7 * DAY;
+
+// formatRecent says how long ago something happened ("3h ago") while it is at
+// most 7 days old, then gives the date. An instant ahead of the browser's
+// clock is that clock being off, so it reads as now.
+export function formatRecent(
+	iso: string,
+	now: Date,
+	options?: Options,
+): string {
+	const age = Math.max(0, now.getTime() - new Date(iso).getTime());
+
+	if (age > RELATIVE_FOR) return formatShortDate(iso, now, options);
+
+	const relative = new Intl.RelativeTimeFormat(options?.locale, {
+		style: 'narrow',
+	});
+
+	if (age >= DAY) return relative.format(-Math.floor(age / DAY), 'day');
+	if (age >= HOUR) return relative.format(-Math.floor(age / HOUR), 'hour');
+	if (age >= MINUTE) {
+		return relative.format(-Math.floor(age / MINUTE), 'minute');
+	}
+
+	return new Intl.RelativeTimeFormat(options?.locale, {
+		numeric: 'auto',
+	}).format(0, 'second');
+}
+
+// formatExact is the instant behind a shortened value: to the second, with the
+// zone it is given in.
+export function formatExact(iso: string, options?: Options): string {
+	return new Intl.DateTimeFormat(options?.locale, {
+		dateStyle: 'medium',
+		timeStyle: 'long',
 		timeZone: options?.timeZone,
 	}).format(new Date(iso));
 }
