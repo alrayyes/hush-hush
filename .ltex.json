@@ -154,7 +154,8 @@
       "RELY_ON",
       "A_INSTALL",
       "PCT_SINGULAR_NOUN_PLURAL_VERB_AGREEMENT",
-      "SPURIOUS_APOSTROPHE"
+      "SPURIOUS_APOSTROPHE",
+      "DATE_NEW_YEAR"
     ]
   },
   "ltex.hiddenFalsePositives": {
